@@ -1,0 +1,394 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0b1222" />
+  <title>STARSHIP 3D - 1인칭 우주선 마피아</title>
+  <link rel="stylesheet" href="/css/style.css" />
+</head>
+<body>
+  <!-- Toast notification -->
+  <div id="toastContainer" class="toast-container"></div>
+
+  <!-- ================= 1. HOME SCREEN ================= -->
+  <section id="screenHome" class="screen active">
+    <div class="home-card">
+      <div class="logo-badge">🚀 1인칭 3D 멀티플레이어</div>
+      <h1 class="game-title">STARSHIP <span>3D</span></h1>
+      <p class="game-sub">모바일 &amp; PC 함께하는 1인칭 우주선 마피아 (최대 6명 + AI 봇)</p>
+
+      <div class="form-group">
+        <label for="inputNickname">닉네임</label>
+        <input id="inputNickname" type="text" maxlength="12" placeholder="친구들이 알아볼 이름 입력" autocomplete="off" />
+      </div>
+
+      <button id="btnCreateRoom" class="btn primary big full">✨ 새 방 만들기 (방장)</button>
+
+      <div class="divider"><span>또는 코드로 참여</span></div>
+
+      <div class="join-row">
+        <input id="inputRoomCode" type="text" maxlength="6" placeholder="방 코드 (예: A7K2)" autocomplete="off" />
+        <button id="btnJoinRoom" class="btn accent big">입장</button>
+      </div>
+
+      <p id="homeError" class="error-text hidden"></p>
+
+      <div class="home-tips">
+        <span>📱 모바일: 왼쪽 조이스틱 이동 · 오른쪽 드래그 시점</span>
+        <span>💻 PC: WASD 이동 · 화면 클릭 후 마우스 시점 · E 사용</span>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= 2. LOBBY SCREEN ================= -->
+  <section id="screenLobby" class="screen">
+    <div class="lobby-wrap">
+      <header class="lobby-header">
+        <div class="room-code-box">
+          <span class="label">방 코드</span>
+          <strong id="lobbyRoomCode">----</strong>
+          <button id="btnCopyLink" class="btn small secondary">🔗 초대 링크 복사</button>
+          <button id="btnShowQr" class="btn small secondary">📷 QR 크게 보기</button>
+        </div>
+        <button id="btnLeaveRoom" class="btn small danger-outline">나가기</button>
+      </header>
+
+      <div class="lobby-grid">
+        <!-- Players + AI controls -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2>참가자 <span id="lobbyPlayerCount">0 / 6</span></h2>
+            <div id="hostAiControls" class="ai-controls hidden">
+              <button id="btnAddAI" class="btn small accent">+ AI 추가</button>
+              <button id="btnRemoveAI" class="btn small secondary">- AI 제거</button>
+            </div>
+          </div>
+          <div id="lobbyPlayerList" class="player-grid"></div>
+          <div class="qr-mini-box" id="lobbyQrPreview">
+            <img id="lobbyQrImg" alt="방 초대 QR코드" />
+            <div>
+              <strong>친구 폰 카메라로 QR 스캔!</strong>
+              <p id="lobbyJoinUrlText" class="muted-url"></p>
+            </div>
+          </div>
+        </div>
+
+        <!-- Character Customization -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2>내 캐릭터 꾸미기</h2>
+          </div>
+          <div class="custom-section">
+            <label>우주복 색상</label>
+            <div id="colorPicker" class="color-picker"></div>
+          </div>
+          <div class="custom-section">
+            <label>모자 꾸미기</label>
+            <div id="hatPicker" class="hat-picker"></div>
+          </div>
+        </div>
+
+        <!-- Host Game Settings -->
+        <div class="panel">
+          <div class="panel-head">
+            <h2>게임 규칙 설정</h2>
+            <span id="settingsLockBadge" class="badge">방장 전용</span>
+          </div>
+          <div class="settings-list">
+            <div class="setting-row">
+              <span>🤖 AI 임포스터 허용</span>
+              <label class="switch">
+                <input type="checkbox" id="setAiImpostor" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
+              <span>🔪 임포스터 수</span>
+              <select id="setImpostorCount">
+                <option value="1">1명</option>
+                <option value="2">2명 (5~6명일 때)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>⏱️ 킬 쿨타임</span>
+              <select id="setKillCooldown">
+                <option value="15">15초</option>
+                <option value="20" selected>20초</option>
+                <option value="25">25초</option>
+                <option value="30">30초</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>🏃 이동 속도</span>
+              <select id="setMoveSpeed">
+                <option value="0.8">0.8x (느림)</option>
+                <option value="1" selected>1.0x (기본)</option>
+                <option value="1.25">1.25x (빠름)</option>
+                <option value="1.5">1.5x (초고속)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>💬 회의/투표 시간</span>
+              <select id="setMeetingTime">
+                <option value="30">30초</option>
+                <option value="45">45초</option>
+                <option value="60" selected>60초</option>
+                <option value="90">90초</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>🛠️ 크루원 미션 수</span>
+              <select id="setTasksPerCrew">
+                <option value="3">3개</option>
+                <option value="4" selected>4개</option>
+                <option value="5">5개</option>
+              </select>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <footer class="lobby-footer">
+        <button id="btnStartGame" class="btn primary big hidden">🚀 게임 시작!</button>
+        <div id="waitingHostMsg" class="waiting-msg">방장이 게임을 시작하기를 기다리는 중...</div>
+      </footer>
+    </div>
+  </section>
+
+  <!-- ================= 3. GAMEPLAY 3D SCREEN ================= -->
+  <section id="screenGame" class="screen game-screen">
+    <canvas id="gameCanvas"></canvas>
+
+    <!-- Crosshair -->
+    <div id="crosshair" class="crosshair"></div>
+
+    <!-- Top-Left HUD: Task Progress & My Tasks -->
+    <div class="hud-top-left">
+      <div class="task-bar-box">
+        <div class="task-bar-label">
+          <span>전체 미션 진행도</span>
+          <span id="hudTaskPct">0%</span>
+        </div>
+        <div class="task-bar-track"><div id="hudTaskBarFill" class="task-bar-fill"></div></div>
+      </div>
+      <div class="room-pill" id="hudRoomName">📍 식당</div>
+      <div id="hudRolePill" class="role-pill">크루원</div>
+      <button id="btnToggleTaskList" class="mini-pill-btn">📋 내 미션 목록</button>
+      <ul id="hudTaskList" class="task-list"></ul>
+    </div>
+
+    <!-- Top-Center Banner (Sabotage / Ghost / Hint) -->
+    <div class="hud-top-center">
+      <div id="sabotageBanner" class="sabotage-banner hidden"></div>
+      <div id="ghostBanner" class="ghost-banner hidden">👻 유령 상태입니다 (남은 미션을 완료하거나 관전하세요)</div>
+      <div id="pcLookHint" class="pc-hint hidden">화면을 클릭하면 마우스로 시점 회전 (ESC로 해제)</div>
+    </div>
+
+    <!-- Top-Right HUD Buttons -->
+    <div class="hud-top-right">
+      <button id="btnOpenMap" class="hud-icon-btn" title="미니맵 (M / Tab)">🗺️<span>지도</span></button>
+      <button id="btnOpenSettings" class="hud-icon-btn" title="조작 설정">⚙️<span>설정</span></button>
+    </div>
+
+    <!-- Bottom-Left: Touch Virtual Joystick -->
+    <div id="joystickZone" class="joystick-zone">
+      <div id="joystickBase" class="joystick-base">
+        <div id="joystickKnob" class="joystick-knob"></div>
+      </div>
+    </div>
+
+    <!-- Bottom-Center: Vent Navigation Bar (when Impostor is inside a vent) -->
+    <div id="ventNavBar" class="vent-nav-bar hidden">
+      <button id="btnVentPrev" class="btn secondary">◀ 이전 벤트</button>
+      <div id="ventCurrentLabel" class="vent-label">벤트 내부</div>
+      <button id="btnVentNext" class="btn secondary">다음 벤트 ▶</button>
+      <button id="btnVentExit" class="btn danger">나가기 (V)</button>
+    </div>
+
+    <!-- Bottom-Right: Action Buttons -->
+    <div class="action-buttons">
+      <button id="btnSabotage" class="act-btn sabotage hidden">⚡<span>사보타지</span></button>
+      <button id="btnVent" class="act-btn vent hidden">🕳️<span>벤트</span></button>
+      <button id="btnKill" class="act-btn kill hidden">🔪<span id="btnKillLabel">킬</span></button>
+      <button id="btnReport" class="act-btn report disabled">📢<span>신고</span></button>
+      <button id="btnUse" class="act-btn use disabled">🖐️<span id="btnUseLabel">사용</span></button>
+    </div>
+
+    <!-- CCTV Overlay -->
+    <div id="cctvOverlay" class="cctv-overlay hidden">
+      <div class="cctv-top">
+        <span class="rec-dot">● REC</span>
+        <span id="cctvCamName">CAM 1</span>
+        <button id="btnCloseCctv" class="btn small danger">CCTV 닫기</button>
+      </div>
+      <div class="cctv-controls">
+        <button class="btn small secondary cctv-switch" data-idx="0">CAM 1 식당/중앙</button>
+        <button class="btn small secondary cctv-switch" data-idx="1">CAM 2 서쪽 복도</button>
+        <button class="btn small secondary cctv-switch" data-idx="2">CAM 3 남쪽 창고</button>
+        <button class="btn small secondary cctv-switch" data-idx="3">CAM 4 동쪽 복도</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= OVERLAYS & MODALS ================= -->
+
+  <!-- Role Reveal Intro Overlay -->
+  <div id="overlayRoleReveal" class="full-overlay hidden">
+    <div class="role-reveal-card">
+      <div id="revealTitle" class="reveal-title">크루원</div>
+      <p id="revealSub" class="reveal-sub"></p>
+      <div id="revealPartners" class="reveal-partners"></div>
+    </div>
+  </div>
+
+  <!-- Death Flash Overlay -->
+  <div id="overlayDeathFlash" class="full-overlay death-overlay hidden">
+    <div class="death-card">
+      <h2>💀 처치당했습니다!</h2>
+      <p id="deathKillerText"></p>
+      <p class="small-note">유령 상태로 돌아다니며 남은 미션을 마저 완료할 수 있습니다.</p>
+    </div>
+  </div>
+
+  <!-- QR Fullscreen Modal -->
+  <div id="modalQr" class="modal hidden">
+    <div class="modal-card center">
+      <h3>📷 친구 폰으로 스캔해서 바로 입장!</h3>
+      <div class="qr-big-code">방 코드: <strong id="qrModalCode">----</strong></div>
+      <img id="qrModalImg" class="qr-big-img" alt="QR Code" />
+      <p id="qrModalUrl" class="muted-url"></p>
+      <div class="modal-actions">
+        <button id="btnQrCopy" class="btn primary">링크 복사</button>
+        <button id="btnCloseQr" class="btn secondary">닫기</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Minimap Modal -->
+  <div id="modalMinimap" class="modal hidden">
+    <div class="modal-card map-card">
+      <div class="modal-head">
+        <h3>🗺️ 우주선 미니맵</h3>
+        <button id="btnCloseMap" class="btn small secondary">닫기</button>
+      </div>
+      <canvas id="minimapCanvas" width="620" height="440"></canvas>
+      <div class="map-legend">
+        <span>🟡 ! : 내 미션</span>
+        <span>🟣 점 : 보안실 CCTV</span>
+        <span>🔴 ⚡ : 긴급 사보타지</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- In-Game Controls & Audio Settings Modal -->
+  <div id="modalSettings" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚙️ 조작 및 사운드 설정</h3>
+        <button id="btnCloseSettings" class="btn small secondary">닫기</button>
+      </div>
+      <div class="setting-row">
+        <span>시점 회전 감도 (<span id="sensVal">1.0</span>)</span>
+        <input type="range" id="inputSens" min="0.3" max="2.5" step="0.1" value="1.0" />
+      </div>
+      <div class="setting-row">
+        <span>효과음 켜기</span>
+        <label class="switch">
+          <input type="checkbox" id="inputSound" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+      <div class="setting-row">
+        <span>터치 조이스틱 표시</span>
+        <label class="switch">
+          <input type="checkbox" id="inputShowJoy" checked />
+          <span class="slider"></span>
+        </label>
+      </div>
+    </div>
+  </div>
+
+  <!-- Task / Sabotage Mini-Game Modal -->
+  <div id="modalTask" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3 id="taskModalTitle">미션</h3>
+        <button id="btnCloseTask" class="btn small secondary">닫기</button>
+      </div>
+      <div id="taskModalBody"></div>
+    </div>
+  </div>
+
+  <!-- Impostor Sabotage Picker Modal -->
+  <div id="modalSabotage" class="modal hidden">
+    <div class="modal-card">
+      <div class="modal-head">
+        <h3>⚡ 사보타지 발동</h3>
+        <button id="btnCloseSabotage" class="btn small secondary">닫기</button>
+      </div>
+      <p class="task-hint">발동할 방해 공작을 선택하세요!</p>
+      <div class="sabotage-choices">
+        <button id="btnSabLights" class="btn danger full big">💡 정전 (크루원 시야 대폭 차단)</button>
+        <button id="btnSabReactor" class="btn danger full big">☢️ 원자로/산소 경보 (40초 내 미해제 시 승리)</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Meeting & Voting Overlay -->
+  <div id="overlayMeeting" class="full-overlay meeting-overlay hidden">
+    <div class="meeting-panel">
+      <div class="meeting-header">
+        <div>
+          <h2 id="meetingTitle">🚨 긴급 회의!</h2>
+          <p id="meetingSub" class="meeting-sub"></p>
+        </div>
+        <div class="meeting-timer" id="meetingTimer">60초</div>
+      </div>
+
+      <div class="meeting-body">
+        <!-- Players voting grid -->
+        <div class="vote-section">
+          <div id="voteList" class="vote-list"></div>
+          <div class="vote-footer">
+            <button id="btnSkipVote" class="btn secondary">⏭️ 스킵 투표</button>
+            <div id="voteStatusMsg" class="vote-status-msg">의심되는 플레이어를 눌러 투표하세요!</div>
+          </div>
+          <div id="voteResultBanner" class="vote-result-banner hidden"></div>
+        </div>
+
+        <!-- Simple In-Game Chat (works alongside talking in person!) -->
+        <div class="chat-section">
+          <div class="chat-title">💬 회의 채팅 (AI 발언 &amp; 메모)</div>
+          <div id="chatMessages" class="chat-messages"></div>
+          <form id="chatForm" class="chat-form">
+            <input id="chatInput" type="text" maxlength="100" placeholder="메시지 입력..." autocomplete="off" />
+            <button type="submit" class="btn small primary">전송</button>
+          </form>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Game Over Overlay -->
+  <div id="overlayGameOver" class="full-overlay hidden">
+    <div class="gameover-card">
+      <h1 id="gameOverTitle">크루원 승리!</h1>
+      <p id="gameOverReason" class="gameover-reason"></p>
+      <div class="gameover-roles">
+        <h3>임포스터 정체 공개</h3>
+        <div id="gameOverImpostors" class="impostor-reveal-row"></div>
+      </div>
+      <div class="gameover-actions">
+        <button id="btnReturnLobby" class="btn primary big hidden">🔄 로비로 돌아가기 (한 판 더!)</button>
+        <div id="waitingReturnMsg" class="waiting-msg hidden">방장이 로비로 돌아가기를 기다리는 중...</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Scripts -->
+  <script src="/socket.io/socket.io.js"></script>
+  <script src="/shared/mapData.js"></script>
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

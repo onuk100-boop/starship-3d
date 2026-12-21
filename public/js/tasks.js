@@ -1,0 +1,344 @@
+/**
+ * Interactive Touch & Mouse Friendly Task + Sabotage Mini-Games
+ */
+export class TaskMiniGame {
+  constructor(modalEl, titleEl, bodyEl, onComplete, onCancel, sound) {
+    this.modalEl = modalEl;
+    this.titleEl = titleEl;
+    this.bodyEl = bodyEl;
+    this.onComplete = onComplete;
+    this.onCancel = onCancel;
+    this.sound = sound;
+    this.activeTimer = null;
+  }
+
+  close() {
+    if (this.activeTimer) {
+      clearInterval(this.activeTimer);
+      this.activeTimer = null;
+    }
+    this.modalEl.classList.add('hidden');
+    this.bodyEl.innerHTML = '';
+  }
+
+  openTask(taskDef) {
+    this.close();
+    this.titleEl.textContent = taskDef.title;
+    this.modalEl.classList.remove('hidden');
+
+    const finish = () => {
+      this.sound?.playTaskComplete();
+      this.bodyEl.innerHTML = `<div class="task-done-banner">✅ 미션 완료!</div>`;
+      setTimeout(() => {
+        this.close();
+        this.onComplete(taskDef.id, false);
+      }, 650);
+    };
+
+    if (taskDef.type === 'wiring') this.renderWiring(finish);
+    else if (taskDef.type === 'card') this.renderCardSwipe(finish);
+    else if (taskDef.type === 'sequence') this.renderSequence(finish);
+    else if (taskDef.type === 'scan') this.renderMedScan(finish);
+    else this.renderDownload(finish);
+  }
+
+  openSabotageFix(sabotageType) {
+    this.close();
+    const MAP = window.MAP_DATA;
+    const def = MAP.SABOTAGES[sabotageType];
+    this.titleEl.textContent = `🚨 ${def ? def.name : '긴급 수리'}`;
+    this.modalEl.classList.remove('hidden');
+
+    const finish = () => {
+      this.sound?.playTaskComplete();
+      this.bodyEl.innerHTML = `<div class="task-done-banner">⚡ 복구 완료!</div>`;
+      setTimeout(() => {
+        this.close();
+        this.onComplete(sabotageType, true);
+      }, 500);
+    };
+
+    if (sabotageType === 'lights') {
+      this.renderLightsFix(finish);
+    } else {
+      this.renderReactorFix(finish);
+    }
+  }
+
+  // 1. Fix Wiring: tap matching left/right wire colors
+  renderWiring(finish) {
+    const colors = [
+      { id: 'red', label: '빨강', hex: '#ef4444' },
+      { id: 'blue', label: '파랑', hex: '#3b82f6' },
+      { id: 'yellow', label: '노랑', hex: '#eab308' },
+      { id: 'pink', label: '분홍', hex: '#ec4899' }
+    ];
+    const leftOrder = [...colors].sort(() => Math.random() - 0.5);
+    const rightOrder = [...colors].sort(() => Math.random() - 0.5);
+    let selectedLeft = null;
+    const matched = new Set();
+
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">왼쪽 전선과 같은 색의 오른쪽 단자를 차례로 누르세요!</p>
+      <div class="wire-grid">
+        <div class="wire-col" id="wireLeft"></div>
+        <div class="wire-col" id="wireRight"></div>
+      </div>
+    `;
+    const leftEl = this.bodyEl.querySelector('#wireLeft');
+    const rightEl = this.bodyEl.querySelector('#wireRight');
+
+    const redraw = () => {
+      leftEl.innerHTML = '';
+      rightEl.innerHTML = '';
+      leftOrder.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = 'wire-btn' + (selectedLeft === c.id ? ' selected' : '') + (matched.has(c.id) ? ' matched' : '');
+        btn.style.background = c.hex;
+        btn.textContent = matched.has(c.id) ? '✓ 연결됨' : c.label;
+        btn.disabled = matched.has(c.id);
+        btn.onclick = () => {
+          this.sound?.playClick();
+          selectedLeft = c.id;
+          redraw();
+        };
+        leftEl.appendChild(btn);
+      });
+      rightOrder.forEach(c => {
+        const btn = document.createElement('button');
+        btn.className = 'wire-btn' + (matched.has(c.id) ? ' matched' : '');
+        btn.style.background = c.hex;
+        btn.textContent = matched.has(c.id) ? '✓ 연결됨' : c.label;
+        btn.disabled = matched.has(c.id);
+        btn.onclick = () => {
+          this.sound?.playClick();
+          if (selectedLeft === c.id) {
+            matched.add(c.id);
+            selectedLeft = null;
+            redraw();
+            if (matched.size === colors.length) finish();
+          } else {
+            selectedLeft = null;
+            redraw();
+          }
+        };
+        rightEl.appendChild(btn);
+      });
+    };
+    redraw();
+  }
+
+  // 2. Swipe Card: slide range slider smoothly across!
+  renderCardSwipe(finish) {
+    let startTime = 0;
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">카드를 왼쪽에서 오른쪽 끝까지 적당한 속도로 밀어주세요!</p>
+      <div class="card-reader">
+        <div class="card-status" id="cardStatus">대기 중...</div>
+        <input type="range" id="cardSlider" min="0" max="100" value="0" class="card-slider" />
+      </div>
+    `;
+    const slider = this.bodyEl.querySelector('#cardSlider');
+    const status = this.bodyEl.querySelector('#cardStatus');
+
+    slider.addEventListener('input', () => {
+      const val = Number(slider.value);
+      if (val > 5 && !startTime) startTime = performance.now();
+      if (val >= 98) {
+        const elapsed = performance.now() - startTime;
+        if (elapsed < 180) {
+          status.textContent = '❌ 너무 빠릅니다! 다시 천천히 밀어주세요.';
+          status.style.color = '#f87171';
+          slider.value = 0;
+          startTime = 0;
+        } else if (elapsed > 2600) {
+          status.textContent = '❌ 너무 느립니다! 조금 더 빠르게 밀어주세요.';
+          status.style.color = '#f87171';
+          slider.value = 0;
+          startTime = 0;
+        } else {
+          status.textContent = '✅ 인식 성공!';
+          status.style.color = '#4ade80';
+          slider.disabled = true;
+          finish();
+        }
+      }
+    });
+  }
+
+  // 3. Number Sequence (1 to 6)
+  renderSequence(finish) {
+    const nums = [1, 2, 3, 4, 5, 6].sort(() => Math.random() - 0.5);
+    let nextExpected = 1;
+
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">숫자 1부터 6까지 순서대로 누르세요!</p>
+      <div class="seq-grid" id="seqGrid"></div>
+    `;
+    const grid = this.bodyEl.querySelector('#seqGrid');
+
+    const redraw = () => {
+      grid.innerHTML = '';
+      nums.forEach(n => {
+        const btn = document.createElement('button');
+        const done = n < nextExpected;
+        btn.className = 'seq-btn' + (done ? ' done' : '');
+        btn.textContent = String(n);
+        btn.disabled = done;
+        btn.onclick = () => {
+          this.sound?.playClick();
+          if (n === nextExpected) {
+            nextExpected++;
+            redraw();
+            if (nextExpected > 6) finish();
+          } else {
+            nextExpected = 1;
+            redraw();
+          }
+        };
+        grid.appendChild(btn);
+      });
+    };
+    redraw();
+  }
+
+  // 4. MedBay Scan
+  renderMedScan(finish) {
+    let progress = 0;
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">생체 스캔 진행 중... 완료될 때까지 기다리세요!</p>
+      <div class="scan-box">
+        <div class="scan-beam"></div>
+        <div class="scan-text" id="scanPct">스캔 중... 0%</div>
+      </div>
+      <div class="progress-bar"><div class="progress-fill" id="scanFill" style="width:0%"></div></div>
+    `;
+    const pctEl = this.bodyEl.querySelector('#scanPct');
+    const fillEl = this.bodyEl.querySelector('#scanFill');
+
+    this.activeTimer = setInterval(() => {
+      progress += 4;
+      if (progress >= 100) {
+        progress = 100;
+        clearInterval(this.activeTimer);
+        this.activeTimer = null;
+        pctEl.textContent = '생체 확인 완료! (크루원 인증)';
+        fillEl.style.width = '100%';
+        finish();
+      } else {
+        pctEl.textContent = `스캔 중... ${progress}%`;
+        fillEl.style.width = `${progress}%`;
+      }
+    }, 110);
+  }
+
+  // 5. Fuel / Download Transfer
+  renderDownload(finish) {
+    let progress = 0;
+    let started = false;
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">버튼을 눌러 데이터/연료 전송을 시작하세요!</p>
+      <div class="progress-bar"><div class="progress-fill" id="dlFill" style="width:0%"></div></div>
+      <div class="scan-text" id="dlText">대기 중 (0%)</div>
+      <button class="btn primary full" id="dlBtn">전송 시작</button>
+    `;
+    const fill = this.bodyEl.querySelector('#dlFill');
+    const text = this.bodyEl.querySelector('#dlText');
+    const btn = this.bodyEl.querySelector('#dlBtn');
+
+    btn.onclick = () => {
+      if (started) return;
+      started = true;
+      this.sound?.playClick();
+      btn.disabled = true;
+      btn.textContent = '전송 중...';
+      this.activeTimer = setInterval(() => {
+        progress += 5;
+        if (progress >= 100) {
+          progress = 100;
+          clearInterval(this.activeTimer);
+          this.activeTimer = null;
+          fill.style.width = '100%';
+          text.textContent = '전송 완료 (100%)';
+          finish();
+        } else {
+          fill.style.width = `${progress}%`;
+          text.textContent = `전송 중... ${progress}%`;
+        }
+      }, 120);
+    };
+  }
+
+  // Sabotage Fix 1: Lights breakers (turn all 5 switches ON)
+  renderLightsFix(finish) {
+    const switches = [false, true, false, false, true].sort(() => Math.random() - 0.5);
+    if (switches.every(Boolean)) switches[0] = false;
+
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">꺼진 차단기 스위치를 모두 켜서(초록불) 전력을 복구하세요!</p>
+      <div class="breaker-row" id="breakerRow"></div>
+    `;
+    const row = this.bodyEl.querySelector('#breakerRow');
+
+    const redraw = () => {
+      row.innerHTML = '';
+      switches.forEach((on, idx) => {
+        const btn = document.createElement('button');
+        btn.className = 'breaker-btn ' + (on ? 'on' : 'off');
+        btn.innerHTML = `<span class="led"></span><span>${on ? 'ON' : 'OFF'}</span>`;
+        btn.onclick = () => {
+          this.sound?.playClick();
+          switches[idx] = !switches[idx];
+          redraw();
+          if (switches.every(Boolean)) finish();
+        };
+        row.appendChild(btn);
+      });
+    };
+    redraw();
+  }
+
+  // Sabotage Fix 2: Reactor / O2 emergency keypad code
+  renderReactorFix(finish) {
+    const code = String(Math.floor(1000 + Math.random() * 9000));
+    let entered = '';
+
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">비상 해제 코드 <strong>${code}</strong> 를 입력하세요!</p>
+      <div class="keypad-display" id="kpDisp">____</div>
+      <div class="keypad-grid" id="kpGrid"></div>
+    `;
+    const disp = this.bodyEl.querySelector('#kpDisp');
+    const grid = this.bodyEl.querySelector('#kpGrid');
+
+    const updateDisp = () => {
+      disp.textContent = entered.padEnd(4, '_');
+    };
+
+    const keys = ['1','2','3','4','5','6','7','8','9','C','0','✓'];
+    keys.forEach(k => {
+      const btn = document.createElement('button');
+      btn.className = 'kp-btn';
+      btn.textContent = k;
+      btn.onclick = () => {
+        this.sound?.playClick();
+        if (k === 'C') {
+          entered = '';
+          updateDisp();
+        } else if (k === '✓') {
+          if (entered === code) finish();
+          else {
+            entered = '';
+            disp.textContent = '오류! 다시 입력';
+            setTimeout(updateDisp, 500);
+          }
+        } else if (entered.length < 4) {
+          entered += k;
+          updateDisp();
+          if (entered === code) finish();
+        }
+      };
+      grid.appendChild(btn);
+    });
+  }
+}
