@@ -14,7 +14,10 @@ if (!sessionId) {
   sessionStorage.setItem('starship_sid', sessionId);
 }
 
-// App State
+// Auth & App State
+let authToken = localStorage.getItem('starship_token') || '';
+let currentUser = null;
+let pendingSetupUsername = '';
 let myId = null;
 let roomState = null;
 let myRole = null;
@@ -40,10 +43,18 @@ function serverNow() {
 const $ = (id) => document.getElementById(id);
 
 const screens = {
+  auth: $('screenAuth'),
   home: $('screenHome'),
   lobby: $('screenLobby'),
   game: $('screenGame')
 };
+
+async function apiFetch(url, options = {}) {
+  const headers = { 'Content-Type': 'application/json', ...(options.headers || {}) };
+  if (authToken) headers['Authorization'] = `Bearer ${authToken}`;
+  const res = await fetch(url, { ...options, headers });
+  return res.json();
+}
 
 function showScreen(name) {
   Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
@@ -146,9 +157,419 @@ $('joystickZone').classList.toggle('hidden', !showJoyDefault);
 $('inputSens').value = String(controls.sensitivity);
 $('sensVal').textContent = controls.sensitivity.toFixed(1);
 
+// ================= AUTH, ACCOUNT & ADMIN LOGIC =================
+function setAuthMsg(msg, isGood = false) {
+  const el = $('authMsg');
+  if (!msg) {
+    el.classList.add('hidden');
+    return;
+  }
+  el.textContent = msg;
+  el.classList.toggle('good', isGood);
+  el.classList.remove('hidden');
+}
+
+function showAuthTab(tab) {
+  setAuthMsg('');
+  $('formSetupPw').classList.add('hidden');
+  $('authTabs').classList.remove('hidden');
+  const isLogin = tab === 'login';
+  $('tabLogin').classList.toggle('active', isLogin);
+  $('tabRegister').classList.toggle('active', !isLogin);
+  $('formLogin').classList.toggle('hidden', !isLogin);
+  $('formRegister').classList.toggle('hidden', isLogin);
+}
+
+$('tabLogin').onclick = () => showAuthTab('login');
+$('tabRegister').onclick = () => showAuthTab('register');
+$('btnCancelSetupPw').onclick = () => {
+  pendingSetupUsername = '';
+  showAuthTab('login');
+};
+
+function enterLoggedInHome(user, pendingCount = 0) {
+  currentUser = user;
+  $('homeUserNick').textContent = `${user.nickname} (@${user.username})`;
+  const isAdmin = user.role === 'admin';
+  $('homeUserRoleBadge').textContent = isAdmin ? '👑 관리자' : '승인 회원';
+  $('btnOpenAdmin').classList.toggle('hidden', !isAdmin);
+  updateAdminBadge(pendingCount);
+
+  if (!$('inputNickname').value.trim()) {
+    $('inputNickname').value = user.nickname;
+  } else {
+    $('inputNickname').value = user.nickname;
+  }
+  localStorage.setItem('starship_nick', user.nickname);
+
+  showScreen('home');
+
+  // Auto-reconnect into active room if page refreshed mid-game
+  const lastRoom = sessionStorage.getItem('starship_last_room');
+  if (lastRoom && !roomState && socket.connected) {
+    socket.emit('join_room', { code: lastRoom, name: user.nickname, sessionId, authToken }, (res) => {
+      if (res?.ok && res.reconnected) {
+        myId = res.playerId;
+        showToast('연결이 복구되었습니다!', 'good');
+      } else if (!res?.ok) {
+        sessionStorage.removeItem('starship_last_room');
+      }
+    });
+  }
+}
+
+function updateAdminBadge(count) {
+  const badge = $('adminPendingBadge');
+  if (count > 0) {
+    badge.textContent = String(count);
+    badge.classList.remove('hidden');
+  } else {
+    badge.classList.add('hidden');
+  }
+}
+
+$('formLogin').onsubmit = async (e) => {
+  e.preventDefault();
+  sound.unlock();
+  sound.playClick();
+  setAuthMsg('');
+  const username = $('loginUsername').value.trim();
+  const password = $('loginPassword').value;
+  if (!username) { setAuthMsg('아이디를 입력해 주세요!'); return; }
+
+  try {
+    const res = await apiFetch('/api/auth/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password })
+    });
+    if (!res.ok) {
+      setAuthMsg(res.error || '로그인에 실패했습니다.');
+      return;
+    }
+    if (res.requirePasswordSetup) {
+      pendingSetupUsername = res.username;
+      $('authTabs').classList.add('hidden');
+      $('formLogin').classList.add('hidden');
+      $('formRegister').classList.add('hidden');
+      $('formSetupPw').classList.remove('hidden');
+      $('setupPwTitle').textContent = res.isAdmin
+        ? '🔐 관리자(admin) 최초 비밀번호 설정'
+        : `🔐 ${res.username} 새 비밀번호 설정`;
+      $('setupPwSub').textContent = res.isAdmin
+        ? '초기 암호가 비어 있습니다. 앞으로 사용할 관리자 비밀번호를 지정해 주세요!'
+        : '관리자가 비밀번호를 초기화했습니다. 새 비밀번호를 지정해 주세요.';
+      $('setupNewPw').value = '';
+      $('setupConfirmPw').value = '';
+      $('setupNewPw').focus();
+      return;
+    }
+    authToken = res.token;
+    localStorage.setItem('starship_token', authToken);
+    $('loginPassword').value = '';
+    const meRes = await apiFetch('/api/auth/me');
+    enterLoggedInHome(res.user, meRes.pendingCount || 0);
+    showToast(`${res.user.nickname}님 환영합니다!`, 'good');
+  } catch {
+    setAuthMsg('서버와 통신할 수 없습니다. 잠시 후 다시 시도해 주세요.');
+  }
+};
+
+$('formSetupPw').onsubmit = async (e) => {
+  e.preventDefault();
+  sound.playClick();
+  setAuthMsg('');
+  const newPassword = $('setupNewPw').value;
+  const confirmPw = $('setupConfirmPw').value;
+  if (newPassword.length < 4) { setAuthMsg('비밀번호는 4자 이상으로 입력해 주세요.'); return; }
+  if (newPassword !== confirmPw) { setAuthMsg('비밀번호 확인이 일치하지 않습니다.'); return; }
+
+  try {
+    const res = await apiFetch('/api/auth/setup-password', {
+      method: 'POST',
+      body: JSON.stringify({ username: pendingSetupUsername, newPassword })
+    });
+    if (!res.ok) {
+      setAuthMsg(res.error || '비밀번호 설정에 실패했습니다.');
+      return;
+    }
+    authToken = res.token;
+    localStorage.setItem('starship_token', authToken);
+    pendingSetupUsername = '';
+    const meRes = await apiFetch('/api/auth/me');
+    enterLoggedInHome(res.user, meRes.pendingCount || 0);
+    showToast('비밀번호가 설정되었습니다! 로그인 완료!', 'good');
+  } catch {
+    setAuthMsg('서버 오류가 발생했습니다.');
+  }
+};
+
+$('formRegister').onsubmit = async (e) => {
+  e.preventDefault();
+  sound.playClick();
+  setAuthMsg('');
+  const username = $('regUsername').value.trim();
+  const nickname = $('regNickname').value.trim();
+  const password = $('regPassword').value;
+  const confirmPw = $('regPasswordConfirm').value;
+
+  if (password !== confirmPw) {
+    setAuthMsg('비밀번호 확인이 일치하지 않습니다.');
+    return;
+  }
+
+  try {
+    const res = await apiFetch('/api/auth/register', {
+      method: 'POST',
+      body: JSON.stringify({ username, nickname, password })
+    });
+    if (!res.ok) {
+      setAuthMsg(res.error || '회원가입에 실패했습니다.');
+      return;
+    }
+    $('regUsername').value = '';
+    $('regNickname').value = '';
+    $('regPassword').value = '';
+    $('regPasswordConfirm').value = '';
+    showAuthTab('login');
+    $('loginUsername').value = username;
+    setAuthMsg(`✅ ${res.message}`, true);
+  } catch {
+    setAuthMsg('서버 오류가 발생했습니다.');
+  }
+};
+
+$('btnLogout').onclick = async () => {
+  sound.playClick();
+  try { await apiFetch('/api/auth/logout', { method: 'POST' }); } catch {}
+  authToken = '';
+  currentUser = null;
+  localStorage.removeItem('starship_token');
+  sessionStorage.removeItem('starship_last_room');
+  showAuthTab('login');
+  showScreen('auth');
+  showToast('로그아웃되었습니다.');
+};
+
+// Account (Self-Service Password & Nickname Management)
+function setAccountMsg(msg, isGood = false) {
+  const el = $('accountMsg');
+  if (!msg) { el.classList.add('hidden'); return; }
+  el.textContent = msg;
+  el.classList.toggle('good', isGood);
+  el.classList.remove('hidden');
+}
+
+$('btnOpenAccount').onclick = () => {
+  if (!currentUser) return;
+  sound.playClick();
+  setAccountMsg('');
+  $('accountMetaInfo').innerHTML = `아이디: <strong>${escapeHtml(currentUser.username)}</strong> · 등급: <strong>${currentUser.role === 'admin' ? '👑 관리자' : '일반 회원'}</strong>`;
+  $('curPwInput').value = '';
+  $('newPwInput').value = '';
+  $('confirmNewPwInput').value = '';
+  $('accountNickInput').value = currentUser.nickname;
+  $('modalAccount').classList.remove('hidden');
+};
+$('btnCloseAccount').onclick = () => $('modalAccount').classList.add('hidden');
+
+$('formChangePw').onsubmit = async (e) => {
+  e.preventDefault();
+  sound.playClick();
+  setAccountMsg('');
+  const currentPassword = $('curPwInput').value;
+  const newPassword = $('newPwInput').value;
+  const confirmNew = $('confirmNewPwInput').value;
+  if (newPassword.length < 4) { setAccountMsg('새 비밀번호는 4자 이상으로 입력해 주세요.'); return; }
+  if (newPassword !== confirmNew) { setAccountMsg('새 비밀번호 확인이 일치하지 않습니다.'); return; }
+
+  const res = await apiFetch('/api/account/change-password', {
+    method: 'POST',
+    body: JSON.stringify({ currentPassword, newPassword })
+  });
+  if (!res.ok) {
+    setAccountMsg(res.error || '비밀번호 변경에 실패했습니다.');
+  } else {
+    $('curPwInput').value = '';
+    $('newPwInput').value = '';
+    $('confirmNewPwInput').value = '';
+    setAccountMsg(`✅ ${res.message}`, true);
+  }
+};
+
+$('formChangeNick').onsubmit = async (e) => {
+  e.preventDefault();
+  sound.playClick();
+  setAccountMsg('');
+  const nickname = $('accountNickInput').value.trim();
+  const res = await apiFetch('/api/account/nickname', {
+    method: 'POST',
+    body: JSON.stringify({ nickname })
+  });
+  if (!res.ok) {
+    setAccountMsg(res.error || '닉네임 변경 실패');
+  } else {
+    currentUser = res.user;
+    $('homeUserNick').textContent = `${res.user.nickname} (@${res.user.username})`;
+    $('inputNickname').value = res.user.nickname;
+    localStorage.setItem('starship_nick', res.user.nickname);
+    setAccountMsg('✅ 기본 닉네임이 변경되었습니다!', true);
+  }
+};
+
+// Admin Panel (Approve / Reject / Reset Password / Delete / Backup & Restore)
+async function loadAdminUsers() {
+  const res = await apiFetch('/api/admin/users');
+  if (!res.ok) {
+    showToast(res.error || '회원 목록을 불러오지 못했습니다.', 'danger');
+    return;
+  }
+  const pending = res.users.filter(u => u.status === 'pending');
+  const approved = res.users.filter(u => u.status === 'approved');
+  updateAdminBadge(pending.length);
+  $('adminPendingCountText').textContent = `${pending.length}명`;
+  $('adminApprovedCountText').textContent = `${approved.length}명`;
+
+  const pList = $('adminPendingList');
+  pList.innerHTML = '';
+  if (pending.length === 0) {
+    pList.innerHTML = '<div class="admin-empty">승인 대기 중인 회원이 없습니다.</div>';
+  } else {
+    pending.forEach(u => {
+      const row = document.createElement('div');
+      row.className = 'admin-user-row';
+      row.innerHTML = `
+        <div class="admin-user-info">
+          <strong>${escapeHtml(u.nickname)} (@${escapeHtml(u.username)})</strong>
+          <span>가입 신청: ${new Date(u.createdAt).toLocaleString('ko-KR')}</span>
+        </div>
+        <div class="admin-user-btns">
+          <button class="btn small primary btn-approve">✅ 승인</button>
+          <button class="btn small danger-outline btn-reject">❌ 거절</button>
+        </div>
+      `;
+      row.querySelector('.btn-approve').onclick = async () => {
+        sound.playClick();
+        const r = await apiFetch('/api/admin/approve', { method: 'POST', body: JSON.stringify({ username: u.username }) });
+        if (r.ok) { showToast(`${u.nickname}님 가입 승인 완료!`, 'good'); loadAdminUsers(); }
+      };
+      row.querySelector('.btn-reject').onclick = async () => {
+        sound.playClick();
+        if (!window.confirm(`${u.nickname} (@${u.username}) 가입 신청을 거절(삭제)할까요?`)) return;
+        const r = await apiFetch('/api/admin/delete', { method: 'POST', body: JSON.stringify({ username: u.username }) });
+        if (r.ok) { showToast('가입 신청을 거절했습니다.', 'warn'); loadAdminUsers(); }
+      };
+      pList.appendChild(row);
+    });
+  }
+
+  const aList = $('adminApprovedList');
+  aList.innerHTML = '';
+  approved.forEach(u => {
+    const row = document.createElement('div');
+    row.className = 'admin-user-row';
+    const isAdminRow = u.role === 'admin';
+    row.innerHTML = `
+      <div class="admin-user-info">
+        <strong>${escapeHtml(u.nickname)} (@${escapeHtml(u.username)}) ${isAdminRow ? '👑' : ''}</strong>
+        <span>${isAdminRow ? '관리자' : (u.hasPassword ? '승인 회원' : '암호 초기화됨 (재설정 대기)')}</span>
+      </div>
+      <div class="admin-user-btns">
+        ${isAdminRow ? '<span class="badge">관리자</span>' : `
+          <button class="btn small secondary btn-resetpw">🔑 암호초기화</button>
+          <button class="btn small danger-outline btn-del">🗑️ 삭제</button>
+        `}
+      </div>
+    `;
+    if (!isAdminRow) {
+      row.querySelector('.btn-resetpw').onclick = async () => {
+        sound.playClick();
+        if (!window.confirm(`${u.nickname}님의 비밀번호를 초기화할까요?\n다음 로그인 시 새 비밀번호를 직접 설정하게 됩니다.`)) return;
+        const r = await apiFetch('/api/admin/reset-password', { method: 'POST', body: JSON.stringify({ username: u.username }) });
+        if (r.ok) { showToast(`${u.nickname}님 비밀번호가 초기화되었습니다.`, 'good'); loadAdminUsers(); }
+      };
+      row.querySelector('.btn-del').onclick = async () => {
+        sound.playClick();
+        if (!window.confirm(`${u.nickname} (@${u.username}) 계정을 삭제할까요?`)) return;
+        const r = await apiFetch('/api/admin/delete', { method: 'POST', body: JSON.stringify({ username: u.username }) });
+        if (r.ok) { showToast('회원 계정이 삭제되었습니다.', 'warn'); loadAdminUsers(); }
+      };
+    }
+    aList.appendChild(row);
+  });
+}
+
+$('btnOpenAdmin').onclick = () => {
+  sound.playClick();
+  $('modalAdmin').classList.remove('hidden');
+  loadAdminUsers();
+};
+$('btnCloseAdmin').onclick = () => $('modalAdmin').classList.add('hidden');
+$('btnRefreshAdmin').onclick = () => { sound.playClick(); loadAdminUsers(); };
+
+$('btnAdminBackup').onclick = async () => {
+  sound.playClick();
+  const res = await apiFetch('/api/admin/backup');
+  if (!res.ok) { showToast(res.error || '백업 실패', 'danger'); return; }
+  const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `starship3d-users-backup-${new Date().toISOString().slice(0, 10)}.json`;
+  a.click();
+  URL.revokeObjectURL(a.href);
+  showToast('회원 백업 파일이 저장되었습니다!', 'good');
+};
+
+$('btnAdminRestore').onclick = () => {
+  sound.playClick();
+  $('adminRestoreFile').click();
+};
+
+$('adminRestoreFile').onchange = async (e) => {
+  const file = e.target.files?.[0];
+  e.target.value = '';
+  if (!file) return;
+  try {
+    const text = await file.text();
+    const data = JSON.parse(text);
+    const res = await apiFetch('/api/admin/restore', {
+      method: 'POST',
+      body: JSON.stringify({ data })
+    });
+    if (res.ok) {
+      showToast('회원 데이터가 성공적으로 복원되었습니다!', 'good');
+      loadAdminUsers();
+    } else {
+      showToast(res.error || '복원에 실패했습니다.', 'danger');
+    }
+  } catch {
+    showToast('올바른 JSON 백업 파일이 아닙니다.', 'danger');
+  }
+};
+
+// Check saved login session on startup
+async function initAuthSession() {
+  if (!authToken) {
+    showScreen('auth');
+    return;
+  }
+  try {
+    const res = await apiFetch('/api/auth/me');
+    if (res.ok && res.user) {
+      enterLoggedInHome(res.user, res.pendingCount || 0);
+    } else {
+      authToken = '';
+      localStorage.removeItem('starship_token');
+      showScreen('auth');
+    }
+  } catch {
+    showScreen('auth');
+  }
+}
+initAuthSession();
+
 // ================= HOME EVENTS =================
 function getEnteredName() {
-  const n = $('inputNickname').value.trim() || `시민${Math.floor(Math.random() * 90 + 10)}`;
+  const n = $('inputNickname').value.trim() || currentUser?.nickname || `시민${Math.floor(Math.random() * 90 + 10)}`;
   localStorage.setItem('starship_nick', n);
   return n;
 }
@@ -163,12 +584,13 @@ $('btnCreateRoom').onclick = () => {
   sound.unlock();
   sound.playClick();
   setHomeError('');
-  socket.emit('create_room', { name: getEnteredName(), sessionId }, (res) => {
+  socket.emit('create_room', { name: getEnteredName(), sessionId, authToken }, (res) => {
     if (res?.ok) {
       myId = res.playerId;
       sessionStorage.setItem('starship_last_room', res.code);
       showScreen('lobby');
     } else {
+      if (res?.requireLogin) { showScreen('auth'); setAuthMsg(res.error); return; }
       setHomeError(res?.error || '방 생성에 실패했습니다.');
     }
   });
@@ -180,11 +602,12 @@ $('btnJoinRoom').onclick = () => {
   setHomeError('');
   const code = $('inputRoomCode').value.trim().toUpperCase();
   if (!code) { setHomeError('방 코드를 입력해 주세요!'); return; }
-  socket.emit('join_room', { code, name: getEnteredName(), sessionId }, (res) => {
+  socket.emit('join_room', { code, name: getEnteredName(), sessionId, authToken }, (res) => {
     if (res?.ok) {
       myId = res.playerId;
       sessionStorage.setItem('starship_last_room', res.code);
     } else {
+      if (res?.requireLogin) { showScreen('auth'); setAuthMsg(res.error); return; }
       setHomeError(res?.error || '방 입장에 실패했습니다.');
     }
   });
@@ -544,9 +967,9 @@ function openSabotageModal() {
 socket.on('connect', () => {
   myId = socket.id;
   const lastRoom = sessionStorage.getItem('starship_last_room');
-  const savedNick = localStorage.getItem('starship_nick');
-  if (lastRoom && savedNick && !roomState) {
-    socket.emit('join_room', { code: lastRoom, name: savedNick, sessionId }, (res) => {
+  const savedNick = currentUser?.nickname || localStorage.getItem('starship_nick');
+  if (lastRoom && savedNick && authToken && !roomState) {
+    socket.emit('join_room', { code: lastRoom, name: savedNick, sessionId, authToken }, (res) => {
       if (res?.ok && res.reconnected) {
         myId = res.playerId;
         showToast('연결이 복구되었습니다!', 'good');

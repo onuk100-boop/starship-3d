@@ -5,6 +5,7 @@ const express = require('express');
 const { Server } = require('socket.io');
 const QRCode = require('qrcode');
 const GameRoom = require('./GameRoom');
+const UserStore = require('./UserStore');
 
 const PORT = Number(process.env.PORT) || 3000;
 const app = express();
@@ -15,7 +16,16 @@ const io = new Server(server, {
   pingTimeout: 25000
 });
 
-// Detect local Wi-Fi / Hotspot LAN IPv4 addresses for easy mobile joining
+const userStore = new UserStore();
+
+app.use(express.json({ limit: '1mb' }));
+
+function getBearerToken(req) {
+  const h = req.headers.authorization || '';
+  if (h.startsWith('Bearer ')) return h.slice(7).trim();
+  return '';
+}
+
 function getLocalIPs() {
   const nets = os.networkInterfaces();
   const ips = [];
@@ -26,7 +36,6 @@ function getLocalIPs() {
       }
     }
   }
-  // Prefer typical Wi-Fi / LAN subnets (192.168.*, 10.*, 172.*)
   ips.sort((a, b) => {
     const score = ip => (ip.startsWith('192.168.') ? 0 : ip.startsWith('10.') ? 1 : ip.startsWith('172.') ? 2 : 3);
     return score(a.address) - score(b.address);
@@ -34,12 +43,90 @@ function getLocalIPs() {
   return ips;
 }
 
-// Serve static frontend + shared mapData + local Three.js (works 100% offline on local hotspot!)
+// Serve static frontend + shared mapData + local Three.js
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
 app.use('/vendor/three', express.static(path.join(__dirname, '..', 'node_modules', 'three', 'build')));
 
-// Server network info API (helps host display both public URL & LAN IP QR code)
+// ================= AUTH & ACCOUNT APIs =================
+app.get('/api/auth/me', (req, res) => {
+  const token = getBearerToken(req);
+  const user = userStore.getUserByToken(token);
+  if (!user) return res.json({ ok: false, user: null });
+
+  let pendingCount = 0;
+  if (user.role === 'admin') {
+    const adminRes = userStore.listUsersForAdmin(token);
+    if (adminRes.ok) pendingCount = adminRes.pendingCount;
+  }
+  res.json({ ok: true, user: userStore.sanitizeUser(user), pendingCount });
+});
+
+app.post('/api/auth/register', (req, res) => {
+  const result = userStore.register(req.body || {});
+  res.json(result);
+});
+
+app.post('/api/auth/login', (req, res) => {
+  const result = userStore.login(req.body || {});
+  res.json(result);
+});
+
+app.post('/api/auth/setup-password', (req, res) => {
+  const result = userStore.setupInitialPassword(req.body || {});
+  res.json(result);
+});
+
+app.post('/api/auth/logout', (req, res) => {
+  const token = getBearerToken(req);
+  userStore.logout(token);
+  res.json({ ok: true });
+});
+
+app.post('/api/account/change-password', (req, res) => {
+  const token = getBearerToken(req);
+  const result = userStore.changePassword(token, req.body || {});
+  res.json(result);
+});
+
+app.post('/api/account/nickname', (req, res) => {
+  const token = getBearerToken(req);
+  const result = userStore.updateNickname(token, req.body?.nickname);
+  res.json(result);
+});
+
+// ================= ADMIN MEMBER MANAGEMENT APIs =================
+app.get('/api/admin/users', (req, res) => {
+  const token = getBearerToken(req);
+  res.json(userStore.listUsersForAdmin(token));
+});
+
+app.post('/api/admin/approve', (req, res) => {
+  const token = getBearerToken(req);
+  res.json(userStore.approveUser(token, req.body?.username));
+});
+
+app.post('/api/admin/delete', (req, res) => {
+  const token = getBearerToken(req);
+  res.json(userStore.deleteUser(token, req.body?.username));
+});
+
+app.post('/api/admin/reset-password', (req, res) => {
+  const token = getBearerToken(req);
+  res.json(userStore.resetUserPassword(token, req.body?.username));
+});
+
+app.get('/api/admin/backup', (req, res) => {
+  const token = getBearerToken(req);
+  res.json(userStore.exportBackup(token));
+});
+
+app.post('/api/admin/restore', (req, res) => {
+  const token = getBearerToken(req);
+  res.json(userStore.importBackup(token, req.body?.data));
+});
+
+// ================= SERVER INFO & QR APIs =================
 app.get('/api/server-info', (req, res) => {
   const hostHeader = req.headers.host || `localhost:${PORT}`;
   const proto = req.headers['x-forwarded-proto'] || (req.secure ? 'https' : 'http');
@@ -53,7 +140,6 @@ app.get('/api/server-info', (req, res) => {
   });
 });
 
-// Local QR code PNG/SVG generator (zero external API required!)
 app.get('/api/qr', async (req, res) => {
   const targetUrl = String(req.query.url || '').slice(0, 300);
   if (!targetUrl) return res.status(400).send('Missing url');
@@ -70,9 +156,9 @@ app.get('/api/qr', async (req, res) => {
   }
 });
 
-// Room management
-const rooms = new Map(); // code -> GameRoom
-const socketToRoom = new Map(); // socket.id -> roomCode
+// ================= ROOM MANAGEMENT =================
+const rooms = new Map();
+const socketToRoom = new Map();
 
 const CODE_CHARS = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';
 function generateRoomCode() {
@@ -92,7 +178,13 @@ function getRoomForSocket(socket) {
 }
 
 io.on('connection', (socket) => {
-  socket.on('create_room', ({ name, sessionId } = {}, cb) => {
+  socket.on('create_room', ({ name, sessionId, authToken } = {}, cb) => {
+    const authedUser = userStore.getUserByToken(authToken);
+    if (!authedUser) {
+      if (cb) cb({ ok: false, error: '로그인된 승인 회원만 방을 만들 수 있습니다.', requireLogin: true });
+      return;
+    }
+
     const existingCode = socketToRoom.get(socket.id);
     if (existingCode && rooms.has(existingCode)) {
       rooms.get(existingCode).removePlayer(socket.id, true);
@@ -105,7 +197,8 @@ io.on('connection', (socket) => {
     });
     rooms.set(code, room);
 
-    const res = room.addHumanPlayer(socket, name, sessionId);
+    const displayName = (name && name.trim()) ? name.trim() : authedUser.nickname;
+    const res = room.addHumanPlayer(socket, displayName, sessionId);
     if (res.ok) {
       socketToRoom.set(socket.id, code);
       if (cb) cb({ ok: true, code, playerId: socket.id });
@@ -115,7 +208,13 @@ io.on('connection', (socket) => {
     }
   });
 
-  socket.on('join_room', ({ code, name, sessionId } = {}, cb) => {
+  socket.on('join_room', ({ code, name, sessionId, authToken } = {}, cb) => {
+    const authedUser = userStore.getUserByToken(authToken);
+    if (!authedUser) {
+      if (cb) cb({ ok: false, error: '로그인된 승인 회원만 입장할 수 있습니다.', requireLogin: true });
+      return;
+    }
+
     const cleanCode = String(code || '').trim().toUpperCase();
     const room = rooms.get(cleanCode);
     if (!room) {
@@ -128,7 +227,8 @@ io.on('connection', (socket) => {
       rooms.get(prevCode).removePlayer(socket.id, true);
     }
 
-    const res = room.addHumanPlayer(socket, name, sessionId);
+    const displayName = (name && name.trim()) ? name.trim() : authedUser.nickname;
+    const res = room.addHumanPlayer(socket, displayName, sessionId);
     if (res.ok) {
       socketToRoom.set(socket.id, cleanCode);
       if (cb) cb({ ok: true, code: cleanCode, playerId: socket.id, reconnected: Boolean(res.reconnected) });
@@ -257,8 +357,6 @@ server.listen(PORT, '0.0.0.0', () => {
     ips.forEach((ip, i) => {
       console.log(`   📱 같은 Wi-Fi 접속${i === 0 ? ' (추천)' : ''}: http://${ip.address}:${PORT}`);
     });
-  } else {
-    console.log('   📱 Wi-Fi/핫스팟에 연결하면 휴대폰 접속 주소가 표시됩니다.');
   }
   console.log('======================================================\n');
 });

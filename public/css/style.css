@@ -161,7 +161,7 @@ input, select, button { font-family: inherit; }
 .form-group { text-align: left; margin-bottom: 14px; }
 .form-group label { display: block; font-size: 13px; color: var(--muted); margin-bottom: 6px; font-weight: 600; }
 
-input[type="text"], select {
+input[type="text"], input[type="password"], select {
   width: 100%;
   background: #0f172a;
   color: #fff;
@@ -171,8 +171,71 @@ input[type="text"], select {
   font-size: 16px;
   outline: none;
 }
-input[type="text"]:focus, select:focus { border-color: #38bdf8; }
-input[type="text"]:disabled { opacity: 0.5; cursor: not-allowed; }
+input[type="text"]:focus, input[type="password"]:focus, select:focus { border-color: #38bdf8; }
+input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cursor: not-allowed; }
+
+/* ================= AUTH & ACCOUNT & ADMIN ================= */
+#screenAuth { align-items: center; justify-content: center; padding: 18px; }
+.auth-tabs {
+  display: grid; grid-template-columns: 1fr 1fr; gap: 8px; margin-bottom: 16px;
+  background: #0b1222; padding: 5px; border-radius: 14px; border: 1px solid #1e293b;
+}
+.auth-tab {
+  background: transparent; border: none; color: var(--muted); font-weight: 800;
+  padding: 10px; border-radius: 10px; cursor: pointer; font-size: 14px;
+}
+.auth-tab.active { background: var(--primary); color: #fff; }
+.auth-form { display: flex; flex-direction: column; gap: 4px; text-align: left; }
+.auth-hint { margin: 10px 0 0; font-size: 12px; color: var(--muted); line-height: 1.45; text-align: center; }
+.auth-hint code { background: #1e293b; color: #7dd3fc; padding: 1px 5px; border-radius: 5px; }
+
+.setup-pw-banner {
+  background: rgba(56, 189, 248, 0.14); border: 1px solid #38bdf8; border-radius: 12px;
+  padding: 12px; margin-bottom: 12px; text-align: center;
+}
+.setup-pw-banner strong { font-size: 16px; color: #7dd3fc; }
+.setup-pw-banner p { margin: 5px 0 0; font-size: 13px; color: #e2e8f0; }
+.setup-pw-actions { display: flex; flex-direction: column; gap: 8px; margin-top: 6px; }
+
+.error-text.good {
+  color: #bbf7d0;
+  background: rgba(34, 197, 94, 0.16);
+  border: 1px solid rgba(34, 197, 94, 0.4);
+}
+
+.user-bar {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  background: rgba(30, 41, 59, 0.72); border: 1px solid rgba(148,163,184,0.2);
+  border-radius: 12px; padding: 8px 10px; margin-bottom: 14px; text-align: left;
+}
+.user-bar-info { display: flex; align-items: center; gap: 6px; font-size: 14px; }
+.user-bar-actions { display: flex; flex-wrap: wrap; gap: 6px; }
+.pending-dot {
+  display: inline-block; background: #ef4444; color: #fff; font-size: 11px;
+  font-weight: 900; padding: 1px 6px; border-radius: 99px; margin-left: 3px;
+}
+
+.account-meta {
+  background: #1e293b; border-radius: 10px; padding: 10px 12px; font-size: 13px; color: #cbd5e1;
+}
+
+.admin-card { width: min(95vw, 560px); }
+.admin-section {
+  background: rgba(30, 41, 59, 0.55); border: 1px solid rgba(148,163,184,0.18);
+  border-radius: 12px; padding: 12px;
+}
+.admin-section h4 { margin: 0 0 10px; font-size: 14px; display: flex; align-items: center; gap: 8px; }
+.admin-list { display: flex; flex-direction: column; gap: 8px; max-height: 210px; overflow-y: auto; }
+.admin-empty { font-size: 13px; color: var(--muted); text-align: center; padding: 10px 0; }
+.admin-user-row {
+  display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px;
+  background: #0f172a; border: 1px solid #334155; border-radius: 10px; padding: 9px 11px;
+}
+.admin-user-info { display: flex; flex-direction: column; gap: 2px; }
+.admin-user-info strong { font-size: 14px; }
+.admin-user-info span { font-size: 11px; color: var(--muted); }
+.admin-user-btns { display: flex; gap: 6px; }
+.admin-backup-row { display: flex; gap: 8px; flex-wrap: wrap; }
 
 .divider { display: flex; align-items: center; margin: 18px 0; color: var(--muted); font-size: 13px; }
 .divider::before, .divider::after { content: ""; flex: 1; height: 1px; background: rgba(148,163,184,0.22); }
