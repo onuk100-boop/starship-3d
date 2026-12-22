@@ -1,5 +1,5 @@
 /**
- * STARSHIP 3D - Shared Map, Rooms, Tasks, Vents, Cameras, Colors & Hats
+ * STARSHIP 3D - Authentic 14-Room "The Skeld" Spaceship Map
  * Single source of truth used by both Node.js server and Browser client.
  */
 (function (root, factory) {
@@ -9,35 +9,43 @@
     root.MAP_DATA = factory();
   }
 }(typeof self !== 'undefined' ? self : this, function () {
-  const TILE_SIZE = 2.4;
+  const TILE_SIZE = 2.2;
   const WALL_HEIGHT = 3.8;
-  const PLAYER_RADIUS = 0.48;
+  const PLAYER_RADIUS = 0.45;
   const EYE_HEIGHT = 1.48;
 
-  // 26 x 18 tile map (62.4m x 43.2m)
+  // Exact 14-Room "The Skeld" Grid (36 cols x 26 rows = 79.2m x 57.2m)
   // # = wall, . = corridor
-  // M = MedBay, C = Cafeteria, W = Weapons
-  // E = Engine, S = Security, A = Admin, N = Navigation
-  // L = Electrical, T = Storage, O = O2/Comms
+  // U = Upper Engine, M = MedBay, C = Cafeteria, W = Weapons
+  // R = Reactor, S = Security, A = Admin, O = O2, N = Navigation
+  // D = Lower Engine, L = Electrical, T = Storage, K = Communications, H = Shields
   const GRID = [
-    '##########################', // 0
-    '#MMMMM##CCCCCCCCCC##WWWWW#', // 1
-    '#MMMMM..CCCCCCCCCC..WWWWW#', // 2
-    '#MMMMM..CCCCCCCCCC..WWWWW#', // 3
-    '#MMMMM##CCCCCCCCCC##WWWWW#', // 4
-    '###..#######..#######..###', // 5
-    '#EEEE#..####..####..#NNNN#', // 6
-    '#EEEE#..#SSS##AAA#..#NNNN#', // 7
-    '#EEEE...#SSS..AAA#...NNNN#', // 8
-    '#EEEE...#SSS..AAA#...NNNN#', // 9
-    '#EEEE#..#SSS##AAA#..#NNNN#', // 10
-    '###..#..####..####..#..###', // 11
-    '#LLLLL#............#OOOOO#', // 12
-    '#LLLLL...TTTTTTTT...OOOOO#', // 13
-    '#LLLLL...TTTTTTTT...OOOOO#', // 14
-    '#LLLLL#..TTTTTTTT..#OOOOO#', // 15
-    '#LLLLL#..TTTTTTTT..#OOOOO#', // 16
-    '##########################'  // 17
+    '####################################', // 0
+    '####UUUUU####CCCCCCCCCC####WWWWW####', // 1
+    '####UUUUU....CCCCCCCCCC....WWWWW####', // 2
+    '####UUUUU....CCCCCCCCCC....WWWWW####', // 3
+    '####UUUUU#..#CCCCCCCCCC####WWWWW####', // 4
+    '######..##..#CCCCCCCCCC#####..######', // 5
+    '######..#MMMM####..####OOOO#..######', // 6
+    '#RRRR#..#MMMM####..####OOOO#..######', // 7
+    '#RRRR#..#MMMM####..####OOOO....NNNN#', // 8
+    '#RRRR...#MMMM####..####OOOO....NNNN#', // 9
+    '#RRRR...#########..#########..#NNNN#', // 10
+    '#RRRR#...SSSS####..##AAAAA##..#NNNN#', // 11
+    '#RRRR#...SSSS####..##AAAAA##..######', // 12
+    '######..#SSSS####....AAAAA##..######', // 13
+    '######..#SSSS####....AAAAA##..######', // 14
+    '######..#########..#########..######', // 15
+    '####DDDDD#LLLLL##TTTTTTTT###HHHHHH##', // 16
+    '####DDDDD#LLLLL##TTTTTTTT###HHHHHH##', // 17
+    '####DDDDD#LLLLL##TTTTTTTT###HHHHHH##', // 18
+    '####DDDDD###..###TTTTTTTT...HHHHHH##', // 19
+    '####DDDDD........TTTTTTTT...HHHHHH##', // 20
+    '####DDDDD........TTTTTTTT..#########', // 21
+    '########################KKKKK#######', // 22
+    '########################KKKKK#######', // 23
+    '########################KKKKK#######', // 24
+    '####################################'  // 25
   ];
 
   const ROWS = GRID.length;
@@ -68,17 +76,21 @@
   }
 
   const ROOMS = {
-    C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#3a4659', accent: '#60a5fa', center: tileToWorld(12.5, 2.5) },
-    M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#2d4a49', accent: '#34d399', center: tileToWorld(3, 2.5) },
-    W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#4a3a3e', accent: '#f87171', center: tileToWorld(22, 2.5) },
-    E: { id: 'E', name: '엔진실', eng: 'ENGINE', floorColor: '#4b4135', accent: '#fbbf24', center: tileToWorld(2.5, 8) },
-    S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#373b4f', accent: '#818cf8', center: tileToWorld(10, 8.5) },
-    A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#33484f', accent: '#38bdf8', center: tileToWorld(15, 8.5) },
-    N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#2b3952', accent: '#60a5fa', center: tileToWorld(22.5, 8) },
-    L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#4a452e', accent: '#facc15', center: tileToWorld(3, 14) },
-    T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#433b36', accent: '#fb923c', center: tileToWorld(12.5, 14.5) },
-    O: { id: 'O', name: '산소실', eng: 'O2 / COMMS', floorColor: '#2e483c', accent: '#4ade80', center: tileToWorld(22, 14) },
-    '.': { id: '.', name: '복도', eng: 'HALLWAY', floorColor: '#2c3342', accent: '#94a3b8', center: tileToWorld(12.5, 8.5) }
+    C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#3f4b5e', accent: '#60a5fa', center: tileToWorld(17.5, 3.0) },
+    U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#4c4135', accent: '#fbbf24', center: tileToWorld(6.0, 2.5) },
+    M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#2a4a48', accent: '#34d399', center: tileToWorld(10.5, 7.5) },
+    W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#4a383d', accent: '#f87171', center: tileToWorld(29.0, 2.5) },
+    R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#353e59', accent: '#38bdf8', center: tileToWorld(2.5, 9.5) },
+    S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#37384f', accent: '#818cf8', center: tileToWorld(10.5, 12.5) },
+    A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#30494f', accent: '#22d3ee', center: tileToWorld(23.0, 12.5) },
+    O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(24.5, 7.5) },
+    N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#2a3954', accent: '#60a5fa', center: tileToWorld(32.5, 9.5) },
+    D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#4c4135', accent: '#f59e0b', center: tileToWorld(6.0, 18.5) },
+    L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#4d462b', accent: '#facc15', center: tileToWorld(12.0, 17.0) },
+    T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#453b35', accent: '#fb923c', center: tileToWorld(20.5, 18.5) },
+    K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(26.0, 23.0) },
+    H: { id: 'H', name: '실드', eng: 'SHIELDS', floorColor: '#473e30', accent: '#facc15', center: tileToWorld(30.5, 18.0) },
+    '.': { id: '.', name: '복도', eng: 'HALLWAY', floorColor: '#2c3444', accent: '#94a3b8', center: tileToWorld(17.5, 10.0) }
   };
 
   function getRoomAtWorld(x, z) {
@@ -89,101 +101,132 @@
 
   // Emergency button in Cafeteria center
   const EMERGENCY_BUTTON = {
-    x: (12.5 + 0.5) * TILE_SIZE,
-    z: (2.5 + 0.5) * TILE_SIZE,
+    x: (17.5 + 0.5) * TILE_SIZE,
+    z: (3.0 + 0.5) * TILE_SIZE,
     radius: 2.3
   };
 
-  // Spawn ring around cafeteria table (up to 6 players)
+  // Spawn ring around Cafeteria table (up to 6 players)
   const SPAWN_POINTS = [];
   for (let i = 0; i < 6; i++) {
     const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
     SPAWN_POINTS.push({
       x: EMERGENCY_BUTTON.x + Math.cos(angle) * 3.1,
-      z: EMERGENCY_BUTTON.z + Math.sin(angle) * 2.5,
+      z: EMERGENCY_BUTTON.z + Math.sin(angle) * 2.6,
       yaw: Math.atan2(-Math.cos(angle), -Math.sin(angle))
     });
   }
 
-  // Interactive tasks around the spaceship
+  // Authentic Skeld Tasks across all rooms
   const TASKS = [
-    { id: 'wire_elec', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(1.6, 13.0) },
-    { id: 'wire_admin', type: 'wiring', room: 'A', title: '전선 연결 (관리실)', pos: tileToWorld(15.6, 7.5) },
-    { id: 'card_admin', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: tileToWorld(15.6, 9.8) },
-    { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 (의무실)', pos: tileToWorld(3.0, 2.0) },
-    { id: 'reactor_eng', type: 'sequence', room: 'E', title: '엔진 출력 정렬 (엔진실)', pos: tileToWorld(1.6, 8.0) },
-    { id: 'weapons_seq', type: 'sequence', room: 'W', title: '방어 시스템 가동 (무기고)', pos: tileToWorld(23.2, 2.5) },
-    { id: 'fuel_stor', type: 'download', room: 'T', title: '연료 주입 (창고)', pos: tileToWorld(12.5, 15.6) },
-    { id: 'data_nav', type: 'download', room: 'N', title: '항로 데이터 전송 (항해실)', pos: tileToWorld(23.5, 8.0) },
-    { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 점검 (산소실)', pos: tileToWorld(23.2, 14.5) },
-    { id: 'cafe_data', type: 'download', room: 'C', title: '식당 로그 업로드 (식당)', pos: tileToWorld(9.0, 1.5) }
+    { id: 'cafe_wire', type: 'wiring', room: 'C', title: '배선 수리 (식당)', pos: tileToWorld(14.0, 1.5) },
+    { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: tileToWorld(5.0, 1.6) },
+    { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: tileToWorld(10.5, 8.2) },
+    { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: tileToWorld(30.2, 2.0) },
+    { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: tileToWorld(1.8, 9.5) },
+    { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(10.8, 16.5) },
+    { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(13.4, 16.5) },
+    { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: tileToWorld(5.0, 20.2) },
+    { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: tileToWorld(23.5, 17.0) },
+    { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: tileToWorld(24.2, 12.2) },
+    { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(23.6, 7.0) },
+    { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: tileToWorld(33.5, 9.5) },
+    { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(26.0, 23.6) },
+    { id: 'shields_prime', type: 'sequence', room: 'H', title: '방어막 가동 (실드)', pos: tileToWorld(32.2, 18.0) }
   ];
 
-  // Vents for Impostors (connected in networks)
+  // Authentic Skeld 4 Vent Networks
   const VENTS = [
-    { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: tileToWorld(1.5, 3.6) },
-    { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(9.6, 10.2) },
-    { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(4.4, 15.5) },
+    // Classic MedBay - Security - Electrical triangle
+    { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: tileToWorld(9.5, 8.8) },
+    { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(11.6, 13.6) },
+    { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(10.6, 18.0) },
 
-    { id: 'v_eng', network: 'B', room: 'E', label: '엔진실 벤트', pos: tileToWorld(1.6, 6.5) },
-    { id: 'v_cafe', network: 'B', room: 'C', label: '식당 벤트', pos: tileToWorld(16.4, 1.5) },
+    // Upper Engine - Reactor
+    { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: tileToWorld(4.6, 3.6) },
+    { id: 'v_react_u', network: 'B', room: 'R', label: '원자로 상단 벤트', pos: tileToWorld(3.6, 7.4) },
 
-    { id: 'v_weap', network: 'C', room: 'W', label: '무기고 벤트', pos: tileToWorld(23.5, 1.5) },
-    { id: 'v_admin', network: 'C', room: 'A', label: '관리실 벤트', pos: tileToWorld(15.6, 10.3) },
-    { id: 'v_nav', network: 'C', room: 'N', label: '항해실 벤트', pos: tileToWorld(23.5, 9.8) },
-    { id: 'v_o2', network: 'C', room: 'O', label: '산소실 벤트', pos: tileToWorld(23.5, 15.6) }
+    // Lower Engine - Reactor
+    { id: 'v_leng', network: 'C', room: 'D', label: '하부 엔진 벤트', pos: tileToWorld(4.6, 16.6) },
+    { id: 'v_react_d', network: 'C', room: 'R', label: '원자로 하단 벤트', pos: tileToWorld(3.6, 11.8) },
+
+    // East Skeld network: Cafeteria - Admin - Weapons - Navigation - Shields
+    { id: 'v_cafe', network: 'D', room: 'C', label: '식당 벤트', pos: tileToWorld(21.6, 4.4) },
+    { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: tileToWorld(21.6, 11.4) },
+    { id: 'v_weap', network: 'D', room: 'W', label: '무기고 벤트', pos: tileToWorld(30.6, 3.6) },
+    { id: 'v_nav', network: 'D', room: 'N', label: '항해실 벤트', pos: tileToWorld(31.6, 10.6) },
+    { id: 'v_shield', network: 'D', room: 'H', label: '실드 벤트', pos: tileToWorld(28.6, 16.6) }
   ];
 
-  // Security Room CCTV console & 4 live camera viewpoints
+  // Security Room CCTV console & authentic 4 Skeld hallway cameras
   const CCTV_CONSOLE = {
     room: 'S',
-    pos: tileToWorld(9.5, 7.6),
+    pos: tileToWorld(11.5, 11.6),
     radius: 2.3
   };
 
   const CCTV_CAMERAS = [
     {
-      id: 'cam_center',
-      name: 'CAM 1 - 식당/중앙 복도',
-      pos: { x: tileToWorld(12.5, 5.0).x, y: 3.1, z: tileToWorld(12.5, 5.0).z },
-      lookAt: { x: tileToWorld(12.5, 9.0).x, y: 1.0, z: tileToWorld(12.5, 9.0).z }
-    },
-    {
-      id: 'cam_west',
-      name: 'CAM 2 - 엔진/전기 서쪽 복도',
-      pos: { x: tileToWorld(6.5, 6.5).x, y: 3.1, z: tileToWorld(6.5, 6.5).z },
+      id: 'cam_sec',
+      name: 'CAM 1 - 서쪽 복도 (보안/원자로)',
+      pos: { x: tileToWorld(6.5, 7.2).x, y: 3.1, z: tileToWorld(6.5, 7.2).z },
       lookAt: { x: tileToWorld(6.5, 12.5).x, y: 1.0, z: tileToWorld(6.5, 12.5).z }
     },
     {
-      id: 'cam_south',
-      name: 'CAM 3 - 전기/창고 남쪽 복도',
-      pos: { x: tileToWorld(8.5, 12.2).x, y: 3.1, z: tileToWorld(8.5, 12.2).z },
-      lookAt: { x: tileToWorld(13.5, 14.0).x, y: 1.0, z: tileToWorld(13.5, 14.0).z }
+      id: 'cam_med',
+      name: 'CAM 2 - 의무실/식당 복도',
+      pos: { x: tileToWorld(12.2, 2.5).x, y: 3.1, z: tileToWorld(12.2, 2.5).z },
+      lookAt: { x: tileToWorld(7.5, 2.5).x, y: 1.0, z: tileToWorld(7.5, 2.5).z }
     },
     {
-      id: 'cam_east',
-      name: 'CAM 4 - 항해/산소 동쪽 복도',
-      pos: { x: tileToWorld(18.5, 6.5).x, y: 3.1, z: tileToWorld(18.5, 6.5).z },
-      lookAt: { x: tileToWorld(18.5, 13.0).x, y: 1.0, z: tileToWorld(18.5, 13.0).z }
+      id: 'cam_nav',
+      name: 'CAM 3 - 항해/산소 동쪽 복도',
+      pos: { x: tileToWorld(28.5, 6.0).x, y: 3.1, z: tileToWorld(28.5, 6.0).z },
+      lookAt: { x: tileToWorld(28.5, 12.5).x, y: 1.0, z: tileToWorld(28.5, 12.5).z }
+    },
+    {
+      id: 'cam_admin',
+      name: 'CAM 4 - 관리실/창고 중앙 복도',
+      pos: { x: tileToWorld(17.5, 8.0).x, y: 3.1, z: tileToWorld(17.5, 8.0).z },
+      lookAt: { x: tileToWorld(17.5, 15.0).x, y: 1.0, z: tileToWorld(17.5, 15.0).z }
     }
   ];
 
-  // Sabotage repair consoles
+  // Authentic Skeld 3 Sabotages:
+  // 1) Lights (Electrical - 1 panel)
+  // 2) Reactor Meltdown (Reactor Top + Bottom - 2 panels simultaneous hold!)
+  // 3) O2 Depletion (O2 Room + Admin - 2 panels keypad fix!)
   const SABOTAGES = {
     lights: {
       id: 'lights',
       name: '정전 (전력 복구)',
-      room: 'L',
-      pos: tileToWorld(4.6, 12.6),
-      desc: '전기실 배전반에서 전력을 복구하세요!'
+      mode: 'single',
+      desc: '전기실 배전반에서 전력을 복구하세요!',
+      panels: [
+        { id: 'lights_elec', room: 'L', label: '전기실 배전반', pos: tileToWorld(12.2, 16.4) }
+      ]
     },
     reactor: {
       id: 'reactor',
-      name: '원자로/산소 긴급 경보',
-      room: 'O',
-      pos: tileToWorld(20.6, 15.5),
-      duration: 40,
-      desc: '산소실 긴급 제어판에서 경보를 해제하세요!'
+      name: '원자로 융해 경보',
+      mode: 'simultaneous',
+      duration: 45,
+      desc: '원자로 상·하단 2곳에서 동시에 손바닥 스캔을 누르세요!',
+      panels: [
+        { id: 'reactor_top', room: 'R', label: '원자로 상단 스캐너', pos: tileToWorld(1.8, 7.6) },
+        { id: 'reactor_bot', room: 'R', label: '원자로 하단 스캐너', pos: tileToWorld(1.8, 11.4) }
+      ]
+    },
+    o2: {
+      id: 'o2',
+      name: '산소 고갈 경보',
+      mode: 'both_fix',
+      duration: 45,
+      desc: '산소실과 관리실 2곳 모두에서 산소 공급을 복구하세요!',
+      panels: [
+        { id: 'o2_room', room: 'O', label: '산소실 제어판', pos: tileToWorld(25.2, 7.2) },
+        { id: 'o2_admin', room: 'A', label: '관리실 산소 제어판', pos: tileToWorld(21.6, 13.8) }
+      ]
     }
   };
 
@@ -214,7 +257,7 @@
     { id: 'cap', name: '야구모자', icon: '🧢' }
   ];
 
-  // Circle vs Grid wall collision resolver (shared so server & client match!)
+  // Circle vs Grid wall collision resolver (used for BOTH living players AND ghosts so ghosts cannot clip walls!)
   function resolveCollision(x, z, radius = PLAYER_RADIUS) {
     let nx = x;
     let nz = z;
@@ -245,7 +288,6 @@
             nx += (dx / dist) * push;
             nz += (dz / dist) * push;
           } else {
-            // Inside wall center fallback
             const penLeft = nx - rxMin;
             const penRight = rxMax - nx;
             const penTop = nz - rzMin;
@@ -260,7 +302,7 @@
       }
     }
 
-    // Also collide slightly with Cafeteria central table
+    // Cafeteria central table collision
     const tdx = nx - EMERGENCY_BUTTON.x;
     const tdz = nz - EMERGENCY_BUTTON.z;
     const tableR = 1.25 + radius;
@@ -274,7 +316,6 @@
     return { x: nx, z: nz };
   }
 
-  // Simple line-of-sight check on grid (used by AI and report/kill checks)
   function hasLineOfSight(x1, z1, x2, z2) {
     const dx = x2 - x1;
     const dz = z2 - z1;
@@ -288,7 +329,6 @@
     return true;
   }
 
-  // Tile BFS pathfinder for AI bots
   function findPath(fromX, fromZ, toX, toZ) {
     const start = worldToTile(fromX, fromZ);
     const goal = worldToTile(toX, toZ);
@@ -299,10 +339,7 @@
     const queue = [start];
     const visited = new Set([key(start.col, start.row)]);
     const parent = new Map();
-
-    const dirs = [
-      [1, 0], [-1, 0], [0, 1], [0, -1]
-    ];
+    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
 
     let found = false;
     while (queue.length > 0) {

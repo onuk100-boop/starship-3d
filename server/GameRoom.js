@@ -2,7 +2,7 @@ const MAP = require('../shared/mapData');
 const AIBotManager = require('./AIBotManager');
 
 const MAX_PLAYERS = 6;
-const BASE_SPEED = 4.9; // meters per second
+const BASE_SPEED = 5.0; // meters per second
 
 class GameRoom {
   constructor(code, io, onEmpty) {
@@ -11,34 +11,35 @@ class GameRoom {
     this.onEmpty = onEmpty;
 
     this.hostId = null;
-    this.players = new Map(); // id -> player
-    this.phase = 'lobby'; // lobby | intro | playing | meeting | voteResult | gameover
+    this.players = new Map();
+    // lobby | intro | playing | meeting_discuss | meeting_vote | voteResult | gameover
+    this.phase = 'lobby';
 
     this.settings = {
       impostorCount: 1,
       allowAiImpostor: true,
       killCooldown: 20,
       moveSpeed: 1.0,
-      meetingTime: 60,
       tasksPerCrew: 4
     };
 
     this.deadBodies = [];
-    this.sabotage = null; // { type: 'lights'|'reactor', endTime?: number }
+    this.sabotage = null; // { type: 'lights'|'reactor'|'o2', startTime, endTime, fixedPanels: [] }
+    this.reactorHolds = { reactor_top: new Set(), reactor_bot: new Set() };
+    this.soloHoldSince = 0;
     this.sabotageCooldownEnd = 0;
     this.emergencyCooldownEnd = 0;
 
-    this.meetingInfo = null; // { callerId, callerName, reason, victimName, victimColor, roomName }
-    this.meetingStartTime = 0;
-    this.meetingEndTime = 0;
-    this.votes = new Map(); // voterId -> targetId | 'skip'
+    this.meetingInfo = null;
+    this.votingStartTime = 0;
+    this.votes = new Map();
     this.chatLog = [];
     this.voteResult = null;
     this.gameOverInfo = null;
 
     this.aiManager = new AIBotManager(this);
     this.lastTick = Date.now();
-    this.tickInterval = setInterval(() => this.tick(), 50); // 20Hz authoritative tick
+    this.tickInterval = setInterval(() => this.tick(), 50);
     this.phaseTimer = null;
   }
 
@@ -60,7 +61,6 @@ class GameRoom {
   }
 
   addHumanPlayer(socket, name, sessionId) {
-    // Check reconnection via sessionId
     for (const [oldId, existing] of this.players.entries()) {
       if (!existing.isAI && existing.sessionId && existing.sessionId === sessionId) {
         this.players.delete(oldId);
@@ -71,7 +71,6 @@ class GameRoom {
         this.players.set(socket.id, existing);
         if (this.hostId === oldId) this.hostId = socket.id;
 
-        // Re-map votes if meeting active
         if (this.votes.has(oldId)) {
           const v = this.votes.get(oldId);
           this.votes.delete(oldId);
@@ -128,8 +127,9 @@ class GameRoom {
     const p = this.players.get(socketId);
     if (!p) return;
 
+    this.clearReactorHoldFor(socketId);
+
     if (this.phase !== 'lobby' && !forceImmediate && !p.isAI) {
-      // Allow 45s grace period for mobile reconnect
       p.connected = false;
       p.disconnectTime = Date.now();
       this.ensureHost();
@@ -142,8 +142,9 @@ class GameRoom {
     this.checkEmptyRoom();
     if (this.players.size > 0) {
       this.broadcastRoomState();
-      if (this.phase === 'playing' || this.phase === 'meeting') {
+      if (this.phase === 'playing' || this.phase === 'meeting_discuss' || this.phase === 'meeting_vote') {
         this.checkWinCondition();
+        if (this.phase === 'meeting_vote') this.checkAllVotesCast();
       }
     }
   }
@@ -215,7 +216,6 @@ class GameRoom {
       }
       return;
     }
-    // Remove last added AI
     const ais = Array.from(this.players.values()).filter(p => p.isAI);
     if (ais.length > 0) {
       this.players.delete(ais[ais.length - 1].id);
@@ -254,9 +254,6 @@ class GameRoom {
     if (partial.moveSpeed !== undefined) {
       this.settings.moveSpeed = Math.max(0.75, Math.min(1.6, Number(partial.moveSpeed) || 1.0));
     }
-    if (partial.meetingTime !== undefined) {
-      this.settings.meetingTime = Math.max(20, Math.min(120, Number(partial.meetingTime) || 60));
-    }
     if (partial.tasksPerCrew !== undefined) {
       this.settings.tasksPerCrew = Math.max(2, Math.min(6, Number(partial.tasksPerCrew) || 4));
     }
@@ -270,20 +267,15 @@ class GameRoom {
     }
 
     const allPlayers = Array.from(this.players.values());
-    // Determine impostor candidate pool based on allowAiImpostor setting!
     let candidates = this.settings.allowAiImpostor
       ? [...allPlayers]
       : allPlayers.filter(p => !p.isAI);
 
-    if (candidates.length === 0) {
-      candidates = [...allPlayers];
-    }
+    if (candidates.length === 0) candidates = [...allPlayers];
 
-    // Clamp impostor count so impostors never start with >= half players (unless 2-player test mode)
     const maxImpostors = allPlayers.length >= 5 ? this.settings.impostorCount : 1;
     const impCount = Math.min(maxImpostors, candidates.length);
 
-    // Shuffle candidates
     for (let i = candidates.length - 1; i > 0; i--) {
       const j = Math.floor(Math.random() * (i + 1));
       [candidates[i], candidates[j]] = [candidates[j], candidates[i]];
@@ -293,6 +285,7 @@ class GameRoom {
     const now = Date.now();
     this.deadBodies = [];
     this.sabotage = null;
+    this.clearAllReactorHolds();
     this.sabotageCooldownEnd = now + 15000;
     this.emergencyCooldownEnd = now + 15000;
     this.chatLog = [];
@@ -313,7 +306,6 @@ class GameRoom {
       p.emergencyUsed = false;
       p.killCooldownEnd = now + this.settings.killCooldown * 1000 + 3500;
 
-      // Assign unique random tasks
       const shuffledTasks = [...MAP.TASKS].sort(() => Math.random() - 0.5);
       p.tasks = shuffledTasks.slice(0, this.settings.tasksPerCrew).map(t => ({
         id: t.id,
@@ -325,7 +317,6 @@ class GameRoom {
     this.aiManager.initForMatch();
     this.broadcastRoomState();
 
-    // Send private role reveal to each human player
     const impostorList = allPlayers
       .filter(p => p.role === 'impostor')
       .map(p => ({ id: p.id, name: p.name, color: p.color }));
@@ -356,6 +347,7 @@ class GameRoom {
     this.phase = 'lobby';
     this.deadBodies = [];
     this.sabotage = null;
+    this.clearAllReactorHolds();
     this.meetingInfo = null;
     this.voteResult = null;
     this.gameOverInfo = null;
@@ -380,11 +372,10 @@ class GameRoom {
     const z = Number(data.z);
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
 
-    // Limit max delta per packet to prevent wall clipping/teleport hacks
     const dx = x - p.x;
     const dz = z - p.z;
     const dist = Math.hypot(dx, dz);
-    const maxStep = 2.5;
+    const maxStep = 2.6;
     let nx = x;
     let nz = z;
     if (dist > maxStep) {
@@ -392,22 +383,30 @@ class GameRoom {
       nz = p.z + (dz / dist) * maxStep;
     }
 
-    if (p.alive) {
-      const resolved = MAP.resolveCollision(nx, nz);
-      p.x = resolved.x;
-      p.z = resolved.z;
-    } else {
-      // Ghosts can float inside map bounds
-      p.x = Math.max(MAP.TILE_SIZE, Math.min((MAP.COLS - 1) * MAP.TILE_SIZE, nx));
-      p.z = Math.max(MAP.TILE_SIZE, Math.min((MAP.ROWS - 1) * MAP.TILE_SIZE, nz));
-    }
+    // BOTH living players AND ghosts collide with walls (ghosts only pass through other players!)
+    const resolved = MAP.resolveCollision(nx, nz);
+    p.x = resolved.x;
+    p.z = resolved.z;
+
     if (Number.isFinite(Number(data.yaw))) p.yaw = Number(data.yaw);
     if (Number.isFinite(Number(data.pitch))) p.pitch = Number(data.pitch);
+
+    // Release reactor hold if player walked away
+    if (this.sabotage && this.sabotage.type === 'reactor') {
+      for (const panel of MAP.SABOTAGES.reactor.panels) {
+        if (this.reactorHolds[panel.id].has(playerId)) {
+          if (Math.hypot(panel.pos.x - p.x, panel.pos.z - p.z) > 3.2) {
+            this.setReactorHold(playerId, panel.id, false);
+          }
+        }
+      }
+    }
   }
 
   completeTask(playerId, taskId) {
     if (this.phase !== 'playing') return false;
     const p = this.players.get(playerId);
+    // Both living crewmates AND crewmate ghosts can complete tasks!
     if (!p || p.role !== 'crewmate') return false;
     const task = p.tasks.find(t => t.id === taskId && !t.completed);
     if (!task) return false;
@@ -418,9 +417,15 @@ class GameRoom {
       if (dist > 3.8) return false;
     }
 
+    const wasAllDone = p.tasks.every(t => t.completed);
     task.completed = true;
+    const nowAllDone = p.tasks.every(t => t.completed);
+
     if (!p.isAI) {
-      this.io.to(p.id).emit('task_completed', { taskId, tasks: p.tasks });
+      this.io.to(p.id).emit('task_completed', { taskId, tasks: p.tasks, allDone: nowAllDone });
+    }
+    if (!wasAllDone && nowAllDone) {
+      this.io.to(this.code).emit('toast', { text: '✅ 시민 1명이 모든 미션을 완료했습니다! (+1칸)', tone: 'good' });
     }
     this.broadcastTaskProgress();
     this.checkWinCondition();
@@ -444,7 +449,6 @@ class GameRoom {
         }
       }
     } else {
-      // Pick closest valid crewmate
       let bestDist = 3.0;
       for (const p of this.players.values()) {
         if (!p.alive || p.role === 'impostor' || p.id === killer.id) continue;
@@ -460,9 +464,10 @@ class GameRoom {
 
     victim.alive = false;
     victim.watchingCCTV = false;
+    this.clearReactorHoldFor(victim.id);
     killer.killCooldownEnd = now + this.settings.killCooldown * 1000;
 
-    // Move killer subtly toward victim spot
+    // Step killer slightly toward victim
     const midX = killer.x + (victim.x - killer.x) * 0.45;
     const midZ = killer.z + (victim.z - killer.z) * 0.45;
     const resolved = MAP.resolveCollision(midX, midZ);
@@ -480,14 +485,35 @@ class GameRoom {
     };
     this.deadBodies.push(body);
 
+    // Emit dramatic slice kill event to everyone for 3D slice animation!
+    this.io.to(this.code).emit('kill_event', {
+      killerId: killer.id,
+      killerName: killer.name,
+      killerColor: killer.color,
+      victimId: victim.id,
+      victimName: victim.name,
+      victimColor: victim.color,
+      x: victim.x,
+      z: victim.z,
+      body
+    });
+
     if (!victim.isAI) {
-      this.io.to(victim.id).emit('you_died', { killerName: killer.name, killerColor: killer.color });
+      this.io.to(victim.id).emit('you_died', {
+        killerId: killer.id,
+        killerName: killer.name,
+        killerColor: killer.color,
+        victimColor: victim.color,
+        victimName: victim.name
+      });
     }
     if (!killer.isAI) {
       this.io.to(killer.id).emit('kill_confirmed', { killCooldownEnd: killer.killCooldownEnd });
     }
 
-    this.io.to(this.code).emit('body_spawned', body);
+    this.broadcastCCTVStatus();
+    // Broadcast updated state so newly dead ghost immediately sees who the Impostors are!
+    this.broadcastRoomState();
     this.checkWinCondition();
     return true;
   }
@@ -507,7 +533,6 @@ class GameRoom {
         p.inVent = null;
         this.io.to(this.code).emit('vent_fx', { playerId: p.id, ventId: curVent?.id, action: 'exit' });
       } else {
-        // Find nearest vent
         let nearest = null;
         let minD = 2.4;
         for (const v of MAP.VENTS) {
@@ -543,11 +568,7 @@ class GameRoom {
     }
 
     if (!p.isAI) {
-      this.io.to(p.id).emit('vent_state', {
-        inVent: p.inVent,
-        x: p.x,
-        z: p.z
-      });
+      this.io.to(p.id).emit('vent_state', { inVent: p.inVent, x: p.x, z: p.z });
     }
   }
 
@@ -571,6 +592,43 @@ class GameRoom {
     this.io.to(this.code).emit('cctv_status', { active: anyWatching });
   }
 
+  // ================= AUTHENTIC 3-TYPE SKELD SABOTAGE =================
+  clearAllReactorHolds() {
+    this.reactorHolds.reactor_top.clear();
+    this.reactorHolds.reactor_bot.clear();
+    this.soloHoldSince = 0;
+  }
+
+  clearReactorHoldFor(playerId) {
+    let changed = false;
+    if (this.reactorHolds.reactor_top.delete(playerId)) changed = true;
+    if (this.reactorHolds.reactor_bot.delete(playerId)) changed = true;
+    if (changed && this.sabotage && this.sabotage.type === 'reactor') {
+      this.broadcastSabotageUpdate();
+    }
+  }
+
+  serializeSabotage() {
+    if (!this.sabotage) return null;
+    return {
+      type: this.sabotage.type,
+      startTime: this.sabotage.startTime,
+      endTime: this.sabotage.endTime,
+      fixedPanels: this.sabotage.fixedPanels || [],
+      reactorHolds: {
+        reactor_top: this.reactorHolds.reactor_top.size,
+        reactor_bot: this.reactorHolds.reactor_bot.size
+      }
+    };
+  }
+
+  broadcastSabotageUpdate() {
+    this.io.to(this.code).emit('sabotage_update', {
+      sabotage: this.serializeSabotage(),
+      sabotageCooldownEnd: this.sabotageCooldownEnd
+    });
+  }
+
   triggerSabotage(playerId, type) {
     if (this.phase !== 'playing') return false;
     const p = this.players.get(playerId);
@@ -581,31 +639,87 @@ class GameRoom {
     if (!MAP.SABOTAGES[type]) return false;
 
     const sabDef = MAP.SABOTAGES[type];
+    this.clearAllReactorHolds();
     this.sabotage = {
       type,
       startTime: now,
-      endTime: sabDef.duration ? now + sabDef.duration * 1000 : null
+      endTime: sabDef.duration ? now + sabDef.duration * 1000 : null,
+      fixedPanels: []
     };
-    this.io.to(this.code).emit('sabotage_update', { sabotage: this.sabotage, sabotageCooldownEnd: this.sabotageCooldownEnd });
+    this.broadcastSabotageUpdate();
     return true;
   }
 
-  fixSabotage(playerId) {
+  resolveSabotage(fixerName, label) {
+    this.sabotage = null;
+    this.clearAllReactorHolds();
+    this.sabotageCooldownEnd = Date.now() + 24000;
+    this.broadcastSabotageUpdate();
+    this.io.to(this.code).emit('toast', { text: `${fixerName}님이 ${label}을(를) 복구했습니다!`, tone: 'good' });
+  }
+
+  fixSabotagePanel(playerId, panelId) {
     if (this.phase !== 'playing' || !this.sabotage) return false;
     const p = this.players.get(playerId);
     if (!p || !p.alive) return false;
+
     const sabDef = MAP.SABOTAGES[this.sabotage.type];
     if (!sabDef) return false;
-    const d = Math.hypot(sabDef.pos.x - p.x, sabDef.pos.z - p.z);
+    const panel = sabDef.panels.find(pn => pn.id === panelId) || sabDef.panels[0];
+    if (!panel) return false;
+
+    const d = Math.hypot(panel.pos.x - p.x, panel.pos.z - p.z);
     if (d > 3.5) return false;
 
-    this.sabotage = null;
-    this.sabotageCooldownEnd = Date.now() + 24000;
-    this.io.to(this.code).emit('sabotage_update', { sabotage: null, sabotageCooldownEnd: this.sabotageCooldownEnd });
-    this.io.to(this.code).emit('toast', { text: `${p.name}님이 ${sabDef.name}을(를) 복구했습니다!`, tone: 'good' });
-    return true;
+    if (this.sabotage.type === 'lights') {
+      this.resolveSabotage(p.name, sabDef.name);
+      return true;
+    }
+
+    if (this.sabotage.type === 'o2') {
+      if (!this.sabotage.fixedPanels.includes(panel.id)) {
+        this.sabotage.fixedPanels.push(panel.id);
+      }
+      if (this.sabotage.fixedPanels.length >= 2) {
+        this.resolveSabotage(p.name, sabDef.name);
+      } else {
+        this.broadcastSabotageUpdate();
+        this.io.to(this.code).emit('toast', { text: `✅ ${panel.label} 복구 완료! (1/2) 남은 1곳도 복구하세요!`, tone: 'good' });
+      }
+      return true;
+    }
+
+    return false;
   }
 
+  setReactorHold(playerId, panelId, holding) {
+    if (this.phase !== 'playing' || !this.sabotage || this.sabotage.type !== 'reactor') return;
+    if (panelId !== 'reactor_top' && panelId !== 'reactor_bot') return;
+    const p = this.players.get(playerId);
+    if (!p || !p.alive) return;
+
+    const panel = MAP.SABOTAGES.reactor.panels.find(pn => pn.id === panelId);
+    if (!panel) return;
+
+    if (holding) {
+      if (Math.hypot(panel.pos.x - p.x, panel.pos.z - p.z) > 3.4) return;
+      this.reactorHolds[panelId].add(playerId);
+    } else {
+      this.reactorHolds[panelId].delete(playerId);
+    }
+
+    const topHeld = this.reactorHolds.reactor_top.size > 0;
+    const botHeld = this.reactorHolds.reactor_bot.size > 0;
+
+    if (topHeld && botHeld) {
+      this.resolveSabotage(p.name, MAP.SABOTAGES.reactor.name);
+      return;
+    }
+
+    this.broadcastSabotageUpdate();
+  }
+
+  // ================= REPORT, EMERGENCY & NO-TIMER HOST-DRIVEN VOTING =================
   attemptReportOrEmergency(playerId, mode) {
     if (this.phase !== 'playing') return;
     const p = this.players.get(playerId);
@@ -651,27 +765,26 @@ class GameRoom {
     const caller = this.players.get(callerId);
     if (!caller) return;
 
-    this.phase = 'meeting';
+    // Start in discussion phase — NO time limit! Host clicks '진행(투표 시작)' when ready!
+    this.phase = 'meeting_discuss';
     this.sabotage = null;
+    this.clearAllReactorHolds();
+    // All remaining dead bodies automatically disappear on any report/meeting (just like original Among Us!)
     this.deadBodies = [];
     this.votes.clear();
     this.voteResult = null;
     this.chatLog = [];
 
-    const now = Date.now();
-    this.meetingStartTime = now;
-    this.meetingEndTime = now + this.settings.meetingTime * 1000;
     this.meetingInfo = {
       callerId: caller.id,
       callerName: caller.name,
       callerColor: caller.color,
-      reason, // 'report' | 'emergency'
+      reason,
       victimName: body ? body.victimName : null,
       victimColor: body ? body.color : null,
       roomName: body ? body.roomName : '식당'
     };
 
-    // Reset positions to cafeteria ring & clear vents/CCTV
     let idx = 0;
     for (const p of this.players.values()) {
       p.inVent = null;
@@ -684,22 +797,30 @@ class GameRoom {
     }
 
     this.aiManager.onMeetingStart();
-    this.io.to(this.code).emit('sabotage_update', { sabotage: null, sabotageCooldownEnd: this.sabotageCooldownEnd });
+    this.broadcastSabotageUpdate();
     this.broadcastCCTVStatus();
     this.broadcastRoomState();
+  }
 
-    if (this.phaseTimer) clearTimeout(this.phaseTimer);
-    this.phaseTimer = setTimeout(() => {
-      if (this.phase === 'meeting') {
-        this.finalizeVoting();
-      }
-    }, this.settings.meetingTime * 1000);
+  // Host (even if dead!) clicks '진행 (투표 시작)' -> opens voting with no timer!
+  startVoting(requesterId) {
+    if (requesterId !== this.hostId) return;
+    if (this.phase !== 'meeting_discuss') return;
+    this.phase = 'meeting_vote';
+    this.votingStartTime = Date.now();
+    this.votes.clear();
+    this.aiManager.onVotingStart();
+    this.broadcastRoomState();
   }
 
   addChatMessage(playerId, text) {
-    if (this.phase !== 'meeting' && this.phase !== 'voteResult' && this.phase !== 'lobby') return;
+    if (this.phase !== 'meeting_discuss' && this.phase !== 'meeting_vote' && this.phase !== 'voteResult' && this.phase !== 'lobby') return;
     const p = this.players.get(playerId);
     if (!p) return;
+
+    // Dead players CANNOT chat during meetings!
+    if (this.phase !== 'lobby' && !p.alive) return;
+
     const clean = String(text || '').trim().slice(0, 120);
     if (!clean) return;
 
@@ -714,21 +835,11 @@ class GameRoom {
     };
     this.chatLog.push(entry);
     if (this.chatLog.length > 60) this.chatLog.shift();
-
-    // Dead players' chat during meeting only visible to ghosts!
-    if (this.phase === 'meeting' && !p.alive) {
-      for (const target of this.players.values()) {
-        if (!target.isAI && !target.alive) {
-          this.io.to(target.id).emit('chat_message', entry);
-        }
-      }
-    } else {
-      this.io.to(this.code).emit('chat_message', entry);
-    }
+    this.io.to(this.code).emit('chat_message', entry);
   }
 
   castVote(voterId, targetId) {
-    if (this.phase !== 'meeting') return;
+    if (this.phase !== 'meeting_vote') return;
     const voter = this.players.get(voterId);
     if (!voter || !voter.alive) return;
     if (this.votes.has(voterId)) return;
@@ -743,19 +854,23 @@ class GameRoom {
       votedIds: Array.from(this.votes.keys())
     });
 
-    // Check if all alive players voted
+    this.checkAllVotesCast();
+  }
+
+  checkAllVotesCast() {
+    if (this.phase !== 'meeting_vote') return;
     const alivePlayers = Array.from(this.players.values()).filter(p => p.alive);
-    if (alivePlayers.every(p => this.votes.has(p.id))) {
+    if (alivePlayers.length > 0 && alivePlayers.every(p => this.votes.has(p.id))) {
       if (this.phaseTimer) clearTimeout(this.phaseTimer);
-      this.phaseTimer = setTimeout(() => this.finalizeVoting(), 1200);
+      this.phaseTimer = setTimeout(() => this.finalizeVoting(), 1000);
     }
   }
 
   finalizeVoting() {
-    if (this.phase !== 'meeting') return;
+    if (this.phase !== 'meeting_vote') return;
     this.phase = 'voteResult';
 
-    const tally = {}; // targetId|'skip' -> array of voter color ids
+    const tally = {};
     for (const [voterId, targetId] of this.votes.entries()) {
       const voter = this.players.get(voterId);
       if (!voter) continue;
@@ -810,7 +925,6 @@ class GameRoom {
       if (this.phase !== 'voteResult') return;
       if (this.checkWinCondition()) return;
 
-      // Resume playing!
       const now = Date.now();
       this.phase = 'playing';
       this.emergencyCooldownEnd = now + 15000;
@@ -825,18 +939,32 @@ class GameRoom {
     }, 5200);
   }
 
+  // Segmented Task Gauge: 1 segment per Crewmate (non-impostor), fills when that crewmate completes ALL their tasks!
   getTaskProgress() {
-    let total = 0;
-    let done = 0;
+    let crewTotal = 0;
+    let crewCompleted = 0;
+    let totalTasks = 0;
+    let doneTasks = 0;
+
     for (const p of this.players.values()) {
       if (p.role === 'crewmate') {
-        for (const t of p.tasks) {
-          total++;
-          if (t.completed) done++;
+        crewTotal++;
+        const pDone = p.tasks.filter(t => t.completed).length;
+        totalTasks += p.tasks.length;
+        doneTasks += pDone;
+        if (p.tasks.length > 0 && pDone >= p.tasks.length) {
+          crewCompleted++;
         }
       }
     }
-    return { done, total, ratio: total > 0 ? done / total : 0 };
+
+    return {
+      crewCompleted,
+      crewTotal,
+      done: doneTasks,
+      total: totalTasks,
+      ratio: crewTotal > 0 ? crewCompleted / crewTotal : 0
+    };
   }
 
   broadcastTaskProgress() {
@@ -857,15 +985,15 @@ class GameRoom {
     if (aliveImps.length === 0) {
       winner = 'crewmate';
       reason = '모든 임포스터를 찾아 추방했습니다!';
-    } else if (taskProg.total > 0 && taskProg.done >= taskProg.total) {
+    } else if (taskProg.crewTotal > 0 && taskProg.crewCompleted >= taskProg.crewTotal) {
       winner = 'crewmate';
-      reason = '크루원들이 우주선 미션을 모두 완료했습니다!';
+      reason = '모든 시민이 미션을 완벽하게 완료했습니다!';
     } else if (aliveImps.length >= aliveCrew.length && all.length > 2) {
       winner = 'impostor';
       reason = '임포스터가 우주선을 장악했습니다!';
     } else if (aliveCrew.length === 0) {
       winner = 'impostor';
-      reason = '생존한 크루원이 모두 제거되었습니다!';
+      reason = '생존한 시민이 모두 제거되었습니다!';
     }
 
     if (winner) {
@@ -879,6 +1007,7 @@ class GameRoom {
     if (this.phaseTimer) clearTimeout(this.phaseTimer);
     this.phase = 'gameover';
     this.sabotage = null;
+    this.clearAllReactorHolds();
 
     const impostors = Array.from(this.players.values())
       .filter(p => p.role === 'impostor')
@@ -897,25 +1026,38 @@ class GameRoom {
     const dt = Math.min(0.15, (now - this.lastTick) / 1000);
     this.lastTick = now;
 
-    // Clean up long-disconnected human players
     for (const p of Array.from(this.players.values())) {
       if (!p.isAI && !p.connected && p.disconnectTime && now - p.disconnectTime > 45000) {
         this.removePlayer(p.id, true);
       }
     }
 
-    // Check reactor sabotage countdown
-    if (this.phase === 'playing' && this.sabotage && this.sabotage.endTime) {
-      if (now >= this.sabotage.endTime) {
-        this.endGame('impostor', '긴급 산소/원자로 경보를 시간 내에 해제하지 못했습니다!');
+    // Sabotage countdown + solo-survivor reactor safety fallback
+    if (this.phase === 'playing' && this.sabotage) {
+      if (this.sabotage.type === 'reactor') {
+        const aliveCrewCount = Array.from(this.players.values()).filter(p => p.alive && p.role === 'crewmate').length;
+        const anyHeld = this.reactorHolds.reactor_top.size > 0 || this.reactorHolds.reactor_bot.size > 0;
+        if (aliveCrewCount <= 1 && anyHeld) {
+          if (!this.soloHoldSince) this.soloHoldSince = now;
+          else if (now - this.soloHoldSince >= 2500) {
+            this.resolveSabotage('생존자', MAP.SABOTAGES.reactor.name);
+          }
+        } else {
+          this.soloHoldSince = 0;
+        }
+      }
+
+      if (this.sabotage && this.sabotage.endTime && now >= this.sabotage.endTime) {
+        const msg = this.sabotage.type === 'o2'
+          ? '산소 고갈 경보를 시간 내에 복구하지 못했습니다!'
+          : '원자로 융해를 시간 내에 막지 못했습니다!';
+        this.endGame('impostor', msg);
         return;
       }
     }
 
-    // Update AI bots
     this.aiManager.tick(dt);
 
-    // Broadcast lightweight 20Hz snapshot during active gameplay
     if (this.phase === 'playing') {
       const positions = [];
       for (const p of this.players.values()) {
@@ -932,7 +1074,7 @@ class GameRoom {
       this.io.to(this.code).emit('world_tick', {
         t: now,
         players: positions,
-        sabotage: this.sabotage
+        sabotage: this.serializeSabotage()
       });
     }
   }
@@ -940,7 +1082,9 @@ class GameRoom {
   serializeStateFor(viewerId) {
     const viewer = this.players.get(viewerId);
     const isImpostor = viewer && viewer.role === 'impostor';
-    const revealAllRoles = this.phase === 'gameover';
+    const isGhost = viewer && !viewer.alive;
+    // Ghosts CAN see who the Impostor(s) are!
+    const revealAllRoles = this.phase === 'gameover' || isGhost;
 
     const players = Array.from(this.players.values()).map(p => ({
       id: p.id,
@@ -966,7 +1110,7 @@ class GameRoom {
       settings: this.settings,
       players,
       deadBodies: this.deadBodies,
-      sabotage: this.sabotage,
+      sabotage: this.serializeSabotage(),
       sabotageCooldownEnd: this.sabotageCooldownEnd,
       emergencyCooldownEnd: this.emergencyCooldownEnd,
       taskProgress: this.getTaskProgress(),
@@ -975,12 +1119,9 @@ class GameRoom {
       myEmergencyUsed: viewer ? viewer.emergencyUsed : false,
       myInVent: viewer ? viewer.inVent : null,
       meetingInfo: this.meetingInfo,
-      meetingEndTime: this.meetingEndTime,
       votedIds: Array.from(this.votes.keys()),
       voteResult: this.voteResult,
-      chatLog: this.phase === 'meeting'
-        ? this.chatLog.filter(m => m.alive || (viewer && !viewer.alive))
-        : this.chatLog,
+      chatLog: this.chatLog,
       gameOverInfo: this.gameOverInfo,
       serverNow: Date.now()
     };

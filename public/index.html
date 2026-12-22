@@ -4,19 +4,22 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1222" />
-  <title>STARSHIP 3D - 1인칭 우주선 마피아</title>
+  <title>STARSHIP 3D - 1인칭 어몽어스 (The Skeld)</title>
   <link rel="stylesheet" href="/css/style.css" />
 </head>
 <body>
   <!-- Toast notification -->
   <div id="toastContainer" class="toast-container"></div>
 
+  <!-- Impostor slash flash -->
+  <div id="killSlashFlash" class="kill-slash-flash hidden"></div>
+
   <!-- ================= 1. HOME SCREEN ================= -->
   <section id="screenHome" class="screen active">
     <div class="home-card">
-      <div class="logo-badge">🚀 1인칭 3D 멀티플레이어</div>
+      <div class="logo-badge">🚀 The Skeld 1인칭 3D 멀티플레이어</div>
       <h1 class="game-title">STARSHIP <span>3D</span></h1>
-      <p class="game-sub">모바일 &amp; PC 함께하는 1인칭 우주선 마피아 (최대 6명 + AI 봇)</p>
+      <p class="game-sub">모바일 &amp; PC 함께하는 1인칭 어몽어스 (최대 6명 + AI 봇)</p>
 
       <div class="form-group">
         <label for="inputNickname">닉네임</label>
@@ -36,7 +39,7 @@
 
       <div class="home-tips">
         <span>📱 모바일: 왼쪽 조이스틱 이동 · 오른쪽 드래그 시점</span>
-        <span>💻 PC: WASD 이동 · 화면 클릭 후 마우스 시점 · E 사용</span>
+        <span>💻 PC: WASD 이동 · 화면 클릭 마우스 시점 · E 사용 · R 신고</span>
       </div>
     </div>
   </section>
@@ -129,21 +132,15 @@
               </select>
             </div>
             <div class="setting-row">
-              <span>💬 회의/투표 시간</span>
-              <select id="setMeetingTime">
-                <option value="30">30초</option>
-                <option value="45">45초</option>
-                <option value="60" selected>60초</option>
-                <option value="90">90초</option>
-              </select>
-            </div>
-            <div class="setting-row">
-              <span>🛠️ 크루원 미션 수</span>
+              <span>🛠️ 시민 1명당 미션 수</span>
               <select id="setTasksPerCrew">
                 <option value="3">3개</option>
                 <option value="4" selected>4개</option>
                 <option value="5">5개</option>
               </select>
+            </div>
+            <div class="setting-note">
+              💬 회의/투표는 <strong>시간제한 없이</strong> 방장이 <strong>진행</strong>을 누르고 전원 투표하면 종료됩니다.
             </div>
           </div>
         </div>
@@ -163,14 +160,14 @@
     <!-- Crosshair -->
     <div id="crosshair" class="crosshair"></div>
 
-    <!-- Top-Left HUD: Task Progress & My Tasks -->
+    <!-- Top-Left HUD: Segmented Mission Gauge (1 slot per Crewmate!) + Room & Tasks -->
     <div class="hud-top-left">
       <div class="task-bar-box">
         <div class="task-bar-label">
-          <span>전체 미션 진행도</span>
-          <span id="hudTaskPct">0%</span>
+          <span>시민 미션 게이지</span>
+          <span id="hudTaskPct">0 / 0명</span>
         </div>
-        <div class="task-bar-track"><div id="hudTaskBarFill" class="task-bar-fill"></div></div>
+        <div id="hudTaskSegments" class="task-segments"></div>
       </div>
       <div class="room-pill" id="hudRoomName">📍 식당</div>
       <div id="hudRolePill" class="role-pill">크루원</div>
@@ -178,16 +175,19 @@
       <ul id="hudTaskList" class="task-list"></ul>
     </div>
 
-    <!-- Top-Center Banner (Sabotage / Ghost / Hint) -->
+    <!-- Top-Center Banner (Sabotage / Ghost / PC Look Hint) -->
     <div class="hud-top-center">
       <div id="sabotageBanner" class="sabotage-banner hidden"></div>
-      <div id="ghostBanner" class="ghost-banner hidden">👻 유령 상태입니다 (남은 미션을 완료하거나 관전하세요)</div>
+      <div id="ghostBanner" class="ghost-banner hidden"></div>
       <div id="pcLookHint" class="pc-hint hidden">화면을 클릭하면 마우스로 시점 회전 (ESC로 해제)</div>
     </div>
 
-    <!-- Top-Right HUD Buttons -->
+    <!-- Top-Right HUD: Always-Visible Small Skeld Minimap + Settings Button -->
     <div class="hud-top-right">
-      <button id="btnOpenMap" class="hud-icon-btn" title="미니맵 (M / Tab)">🗺️<span>지도</span></button>
+      <div id="hudMinimapWrap" class="hud-minimap-wrap" title="클릭하면 지도를 크게 봅니다 (M)">
+        <canvas id="hudMiniMapCanvas" width="220" height="160"></canvas>
+        <div class="minimap-mini-tag">🗺️ The Skeld (확대)</div>
+      </div>
       <button id="btnOpenSettings" class="hud-icon-btn" title="조작 설정">⚙️<span>설정</span></button>
     </div>
 
@@ -198,7 +198,7 @@
       </div>
     </div>
 
-    <!-- Bottom-Center: Vent Navigation Bar (when Impostor is inside a vent) -->
+    <!-- Bottom-Center: Vent Navigation Bar -->
     <div id="ventNavBar" class="vent-nav-bar hidden">
       <button id="btnVentPrev" class="btn secondary">◀ 이전 벤트</button>
       <div id="ventCurrentLabel" class="vent-label">벤트 내부</div>
@@ -223,10 +223,10 @@
         <button id="btnCloseCctv" class="btn small danger">CCTV 닫기</button>
       </div>
       <div class="cctv-controls">
-        <button class="btn small secondary cctv-switch" data-idx="0">CAM 1 식당/중앙</button>
-        <button class="btn small secondary cctv-switch" data-idx="1">CAM 2 서쪽 복도</button>
-        <button class="btn small secondary cctv-switch" data-idx="2">CAM 3 남쪽 창고</button>
-        <button class="btn small secondary cctv-switch" data-idx="3">CAM 4 동쪽 복도</button>
+        <button class="btn small secondary cctv-switch" data-idx="0">CAM 1 보안/원자로</button>
+        <button class="btn small secondary cctv-switch" data-idx="1">CAM 2 의무/식당</button>
+        <button class="btn small secondary cctv-switch" data-idx="2">CAM 3 항해/산소</button>
+        <button class="btn small secondary cctv-switch" data-idx="3">CAM 4 관리/창고</button>
       </div>
     </div>
   </section>
@@ -236,18 +236,28 @@
   <!-- Role Reveal Intro Overlay -->
   <div id="overlayRoleReveal" class="full-overlay hidden">
     <div class="role-reveal-card">
-      <div id="revealTitle" class="reveal-title">크루원</div>
+      <div id="revealTitle" class="reveal-title">시민 (크루원)</div>
       <p id="revealSub" class="reveal-sub"></p>
       <div id="revealPartners" class="reveal-partners"></div>
     </div>
   </div>
 
-  <!-- Death Flash Overlay -->
+  <!-- Slicing Kill Cutscene Overlay (Victim sees who killed them + slice animation!) -->
   <div id="overlayDeathFlash" class="full-overlay death-overlay hidden">
     <div class="death-card">
+      <div class="slice-stage">
+        <div id="sliceKillerAvatar" class="slice-killer">🔪</div>
+        <div class="slice-victim-wrap">
+          <div id="sliceVictimTop" class="slice-victim-top"></div>
+          <div class="slice-blade-line"></div>
+          <div id="sliceVictimBot" class="slice-victim-bot">
+            <div class="slice-bone"></div>
+          </div>
+        </div>
+      </div>
       <h2>💀 처치당했습니다!</h2>
-      <p id="deathKillerText"></p>
-      <p class="small-note">유령 상태로 돌아다니며 남은 미션을 마저 완료할 수 있습니다.</p>
+      <p id="deathKillerText" class="death-killer-text"></p>
+      <p class="small-note">이제 유령이 됩니다. 임포스터 정체를 확인할 수 있으며 남은 미션을 계속 수행할 수 있습니다.</p>
     </div>
   </div>
 
@@ -265,18 +275,18 @@
     </div>
   </div>
 
-  <!-- Minimap Modal -->
+  <!-- Expanded Minimap Modal -->
   <div id="modalMinimap" class="modal hidden">
     <div class="modal-card map-card">
       <div class="modal-head">
-        <h3>🗺️ 우주선 미니맵</h3>
+        <h3>🗺️ The Skeld 전체 지도</h3>
         <button id="btnCloseMap" class="btn small secondary">닫기</button>
       </div>
-      <canvas id="minimapCanvas" width="620" height="440"></canvas>
+      <canvas id="minimapCanvas" width="720" height="520"></canvas>
       <div class="map-legend">
-        <span>🟡 ! : 내 미션</span>
-        <span>🟣 점 : 보안실 CCTV</span>
-        <span>🔴 ⚡ : 긴급 사보타지</span>
+        <span>🟡 ! : 내 남은 미션 위치</span>
+        <span>🔺 화살표 : 현재 내 위치</span>
+        <span>🔴 ⚡ : 긴급 사보타지 수리 위치</span>
       </div>
     </div>
   </div>
@@ -320,22 +330,23 @@
     </div>
   </div>
 
-  <!-- Impostor Sabotage Picker Modal -->
+  <!-- Impostor Sabotage Picker Modal (3 Authentic Skeld Sabotages!) -->
   <div id="modalSabotage" class="modal hidden">
     <div class="modal-card">
       <div class="modal-head">
         <h3>⚡ 사보타지 발동</h3>
         <button id="btnCloseSabotage" class="btn small secondary">닫기</button>
       </div>
-      <p class="task-hint">발동할 방해 공작을 선택하세요!</p>
+      <p class="task-hint">발동할 원작 Skeld 방해 공작을 선택하세요!</p>
       <div class="sabotage-choices">
-        <button id="btnSabLights" class="btn danger full big">💡 정전 (크루원 시야 대폭 차단)</button>
-        <button id="btnSabReactor" class="btn danger full big">☢️ 원자로/산소 경보 (40초 내 미해제 시 승리)</button>
+        <button id="btnSabLights" class="btn danger full big">💡 정전 (전기실 1곳 수리 · 시야 차단)</button>
+        <button id="btnSabReactor" class="btn danger full big">☢️ 원자로 융해 (원자로 상·하단 2곳 동시 · 45초)</button>
+        <button id="btnSabO2" class="btn danger full big">🫧 산소 고갈 (산소실 + 관리실 2곳 수리 · 45초)</button>
       </div>
     </div>
   </div>
 
-  <!-- Meeting & Voting Overlay -->
+  <!-- Meeting & Voting Overlay (No Timer! Host Starts Voting -> Ends When All Alive Vote!) -->
   <div id="overlayMeeting" class="full-overlay meeting-overlay hidden">
     <div class="meeting-panel">
       <div class="meeting-header">
@@ -343,7 +354,13 @@
           <h2 id="meetingTitle">🚨 긴급 회의!</h2>
           <p id="meetingSub" class="meeting-sub"></p>
         </div>
-        <div class="meeting-timer" id="meetingTimer">60초</div>
+        <div class="meeting-stage-pill" id="meetingStagePill">💬 토론 중 (시간제한 없음)</div>
+      </div>
+
+      <!-- Host '진행 (투표 시작)' Bar -->
+      <div id="meetingDiscussBar" class="meeting-discuss-bar hidden">
+        <span id="discussHintText">💬 자유롭게 말로 토론하세요! 방장이 '진행'을 누르면 투표가 시작됩니다.</span>
+        <button id="btnHostStartVote" class="btn primary hidden">🗳️ 진행 (투표 시작)</button>
       </div>
 
       <div class="meeting-body">
@@ -352,18 +369,18 @@
           <div id="voteList" class="vote-list"></div>
           <div class="vote-footer">
             <button id="btnSkipVote" class="btn secondary">⏭️ 스킵 투표</button>
-            <div id="voteStatusMsg" class="vote-status-msg">의심되는 플레이어를 눌러 투표하세요!</div>
+            <div id="voteStatusMsg" class="vote-status-msg"></div>
           </div>
           <div id="voteResultBanner" class="vote-result-banner hidden"></div>
         </div>
 
-        <!-- Simple In-Game Chat (works alongside talking in person!) -->
+        <!-- Simple In-Game Chat (Living players only! Dead players disabled!) -->
         <div class="chat-section">
-          <div class="chat-title">💬 회의 채팅 (AI 발언 &amp; 메모)</div>
+          <div class="chat-title">💬 회의 채팅 (사망자는 채팅 불가)</div>
           <div id="chatMessages" class="chat-messages"></div>
           <form id="chatForm" class="chat-form">
             <input id="chatInput" type="text" maxlength="100" placeholder="메시지 입력..." autocomplete="off" />
-            <button type="submit" class="btn small primary">전송</button>
+            <button type="submit" id="btnChatSend" class="btn small primary">전송</button>
           </form>
         </div>
       </div>
@@ -373,7 +390,7 @@
   <!-- Game Over Overlay -->
   <div id="overlayGameOver" class="full-overlay hidden">
     <div class="gameover-card">
-      <h1 id="gameOverTitle">크루원 승리!</h1>
+      <h1 id="gameOverTitle">시민 승리!</h1>
       <p id="gameOverReason" class="gameover-reason"></p>
       <div class="gameover-roles">
         <h3>임포스터 정체 공개</h3>

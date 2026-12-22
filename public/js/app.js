@@ -8,7 +8,6 @@ const MAP = window.MAP_DATA;
 const socket = io({ reconnection: true, reconnectionDelay: 800 });
 const sound = new SoundFX();
 
-// Persistent session ID so mobile screen-lock reconnects seamlessly!
 let sessionId = sessionStorage.getItem('starship_sid');
 if (!sessionId) {
   sessionId = 's_' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
@@ -38,7 +37,6 @@ function serverNow() {
   return Date.now() + serverClockOffset;
 }
 
-// DOM Refs
 const $ = (id) => document.getElementById(id);
 
 const screens = {
@@ -48,9 +46,7 @@ const screens = {
 };
 
 function showScreen(name) {
-  Object.entries(screens).forEach(([k, el]) => {
-    el.classList.toggle('active', k === name);
-  });
+  Object.entries(screens).forEach(([k, el]) => el.classList.toggle('active', k === name));
 }
 
 function showToast(text, tone = '') {
@@ -62,7 +58,6 @@ function showToast(text, tone = '') {
   setTimeout(() => el.remove(), 3200);
 }
 
-// Fetch server LAN/origin info for easy QR sharing
 fetch('/api/server-info')
   .then(r => r.json())
   .then(info => { serverInfo = info; })
@@ -70,41 +65,41 @@ fetch('/api/server-info')
 
 function getInviteUrl(code) {
   let base = window.location.origin;
-  // If host is opened via localhost on PC, automatically use LAN Wi-Fi IP so phones can scan the QR!
   if ((window.location.hostname === 'localhost' || window.location.hostname === '127.0.0.1') && serverInfo?.lanUrl) {
     base = serverInfo.lanUrl;
   }
   return `${base}/?room=${encodeURIComponent(code)}`;
 }
 
-// Pre-fill nickname & URL ?room=CODE
 const savedName = localStorage.getItem('starship_nick') || '';
 if (savedName) $('inputNickname').value = savedName;
 
 const urlParams = new URLSearchParams(window.location.search);
 const urlRoom = (urlParams.get('room') || '').trim().toUpperCase();
-if (urlRoom) {
-  $('inputRoomCode').value = urlRoom;
-}
+if (urlRoom) $('inputRoomCode').value = urlRoom;
 
-// ================= 3D ENGINE, CONTROLS, MINIMAP, TASKS =================
+// ================= 3D ENGINE, MINIMAPS, CONTROLS, TASKS =================
 const engine = new SpaceshipEngine3D($('gameCanvas'));
-const minimap = new MinimapRenderer($('minimapCanvas'));
+const hudMiniMap = new MinimapRenderer($('hudMiniMapCanvas'), true);
+const expandedMiniMap = new MinimapRenderer($('minimapCanvas'), false);
 
 const taskMiniGame = new TaskMiniGame(
   $('modalTask'),
   $('taskModalTitle'),
   $('taskModalBody'),
-  (idOrType, isSabotage) => {
+  (idOrPanelId, isSabotage) => {
     if (isSabotage) {
-      socket.emit('fix_sabotage');
+      socket.emit('fix_sabotage_panel', { panelId: idOrPanelId });
     } else {
-      socket.emit('complete_task', { taskId: idOrType });
+      socket.emit('complete_task', { taskId: idOrPanelId });
     }
     updateControlsEnabled();
   },
   () => updateControlsEnabled(),
-  sound
+  sound,
+  (panelId, holding) => {
+    socket.emit('set_reactor_hold', { panelId, holding });
+  }
 );
 
 const controls = new PlayerControls(
@@ -118,9 +113,7 @@ const controls = new PlayerControls(
     onVent: () => handleVentAction(),
     onSabotage: () => openSabotageModal(),
     onToggleMap: () => toggleMinimap(),
-    onVentSwitch: (dir) => {
-      if (myInVent) switchVent(dir);
-    },
+    onVentSwitch: (dir) => { if (myInVent) switchVent(dir); },
     onPointerLockChange: (locked) => {
       if (!controls.isTouchDevice) {
         $('pcLookHint').classList.toggle('hidden', locked || !isInActive3D());
@@ -147,7 +140,6 @@ function updateControlsEnabled() {
   }
 }
 
-// Default joystick visibility (auto on touch, toggleable in settings)
 const showJoyDefault = controls.isTouchDevice;
 $('inputShowJoy').checked = showJoyDefault;
 $('joystickZone').classList.toggle('hidden', !showJoyDefault);
@@ -156,19 +148,15 @@ $('sensVal').textContent = controls.sensitivity.toFixed(1);
 
 // ================= HOME EVENTS =================
 function getEnteredName() {
-  const n = $('inputNickname').value.trim() || `크루${Math.floor(Math.random() * 90 + 10)}`;
+  const n = $('inputNickname').value.trim() || `시민${Math.floor(Math.random() * 90 + 10)}`;
   localStorage.setItem('starship_nick', n);
   return n;
 }
 
 function setHomeError(msg) {
   const el = $('homeError');
-  if (!msg) {
-    el.classList.add('hidden');
-  } else {
-    el.textContent = msg;
-    el.classList.remove('hidden');
-  }
+  if (!msg) el.classList.add('hidden');
+  else { el.textContent = msg; el.classList.remove('hidden'); }
 }
 
 $('btnCreateRoom').onclick = () => {
@@ -191,10 +179,7 @@ $('btnJoinRoom').onclick = () => {
   sound.playClick();
   setHomeError('');
   const code = $('inputRoomCode').value.trim().toUpperCase();
-  if (!code) {
-    setHomeError('방 코드를 입력해 주세요!');
-    return;
-  }
+  if (!code) { setHomeError('방 코드를 입력해 주세요!'); return; }
   socket.emit('join_room', { code, name: getEnteredName(), sessionId }, (res) => {
     if (res?.ok) {
       myId = res.playerId;
@@ -220,7 +205,6 @@ $('btnLeaveRoom').onclick = () => {
 
 $('btnAddAI').onclick = () => { sound.playClick(); socket.emit('add_ai'); };
 $('btnRemoveAI').onclick = () => { sound.playClick(); socket.emit('remove_ai'); };
-
 $('btnCopyLink').onclick = () => copyInviteLink();
 $('btnQrCopy').onclick = () => copyInviteLink();
 
@@ -247,7 +231,6 @@ function openQrModal() {
   $('modalQr').classList.remove('hidden');
 }
 
-// Host Settings inputs
 const bindSetting = (id, key, isCheckbox = false) => {
   $(id).addEventListener('change', (e) => {
     const val = isCheckbox ? e.target.checked : Number(e.target.value);
@@ -258,7 +241,6 @@ bindSetting('setAiImpostor', 'allowAiImpostor', true);
 bindSetting('setImpostorCount', 'impostorCount');
 bindSetting('setKillCooldown', 'killCooldown');
 bindSetting('setMoveSpeed', 'moveSpeed');
-bindSetting('setMeetingTime', 'meetingTime');
 bindSetting('setTasksPerCrew', 'tasksPerCrew');
 
 $('btnStartGame').onclick = () => {
@@ -280,7 +262,7 @@ $('btnToggleTaskList').onclick = () => {
   $('hudTaskList').classList.toggle('hidden', taskListCollapsed);
 };
 
-$('btnOpenMap').onclick = () => toggleMinimap();
+$('hudMinimapWrap').onclick = () => toggleMinimap();
 $('btnCloseMap').onclick = () => {
   $('modalMinimap').classList.add('hidden');
   updateControlsEnabled();
@@ -330,20 +312,18 @@ $('btnCloseSabotage').onclick = () => {
   $('modalSabotage').classList.add('hidden');
   updateControlsEnabled();
 };
-$('btnSabLights').onclick = () => {
-  sound.playClick();
-  socket.emit('trigger_sabotage', { type: 'lights' });
-  $('modalSabotage').classList.add('hidden');
-  updateControlsEnabled();
-};
-$('btnSabReactor').onclick = () => {
-  sound.playClick();
-  socket.emit('trigger_sabotage', { type: 'reactor' });
-  $('modalSabotage').classList.add('hidden');
-  updateControlsEnabled();
-};
+$('btnSabLights').onclick = () => { triggerSab('lights'); };
+$('btnSabReactor').onclick = () => { triggerSab('reactor'); };
+$('btnSabO2').onclick = () => { triggerSab('o2'); };
 
-// CCTV controls
+function triggerSab(type) {
+  sound.playClick();
+  socket.emit('trigger_sabotage', { type });
+  $('modalSabotage').classList.add('hidden');
+  updateControlsEnabled();
+}
+
+// CCTV
 $('btnCloseCctv').onclick = () => closeCCTV();
 document.querySelectorAll('.cctv-switch').forEach(btn => {
   btn.onclick = () => {
@@ -373,9 +353,16 @@ function closeCCTV() {
   updateControlsEnabled();
 }
 
-// Meeting Chat & Skip Vote
+// Meeting: Host '진행(투표 시작)', Chat (living only!), Skip Vote
+$('btnHostStartVote').onclick = () => {
+  sound.playClick();
+  socket.emit('start_voting');
+};
+
 $('chatForm').onsubmit = (e) => {
   e.preventDefault();
+  const me = getMe();
+  if (!me || !me.alive) return; // Dead players cannot chat!
   const text = $('chatInput').value.trim();
   if (!text) return;
   socket.emit('send_chat', { text });
@@ -383,14 +370,14 @@ $('chatForm').onsubmit = (e) => {
 };
 
 $('btnSkipVote').onclick = () => {
-  if (hasVoted) return;
+  if (hasVoted || roomState?.phase !== 'meeting_vote') return;
   const me = getMe();
   if (!me || !me.alive) return;
   sound.playClick();
   hasVoted = true;
   socket.emit('cast_vote', { targetId: 'skip' });
   $('btnSkipVote').disabled = true;
-  $('voteStatusMsg').textContent = '스킵에 투표했습니다. 다른 플레이어를 기다리는 중...';
+  $('voteStatusMsg').textContent = '스킵에 투표했습니다. 모든 생존자가 투표할 때까지 대기 중...';
 };
 
 // ================= PROXIMITY & CONTEXTUAL ACTIONS =================
@@ -402,32 +389,36 @@ function findContextTarget() {
   const me = getMe();
   if (!me || !roomState || roomState.phase !== 'playing' || myInVent) return null;
 
-  // 1. Active Sabotage Repair Panel (alive players only)
-  if (me.alive && roomState.sabotage) {
+  // 1. Active Sabotage Repair Panel (alive players only, unfixed panels only)
+  if (me.alive && roomState.sabotage && MAP.SABOTAGES[roomState.sabotage.type]) {
     const sDef = MAP.SABOTAGES[roomState.sabotage.type];
-    if (sDef && Math.hypot(sDef.pos.x - myPos.x, sDef.pos.z - myPos.z) < 2.8) {
-      return { kind: 'sabotage', type: roomState.sabotage.type, label: '수리' };
+    const fixedSet = new Set(roomState.sabotage.fixedPanels || []);
+    for (const pn of sDef.panels) {
+      if (fixedSet.has(pn.id)) continue;
+      if (Math.hypot(pn.pos.x - myPos.x, pn.pos.z - myPos.z) < 2.9) {
+        return { kind: 'sabotage', type: roomState.sabotage.type, panelDef: pn, label: '수리' };
+      }
     }
   }
 
-  // 2. My uncompleted task (crewmates, alive or ghost!)
+  // 2. My uncompleted task (both living crewmates AND crewmate ghosts!)
   if (myRole === 'crewmate') {
     for (const t of myTasks) {
       if (t.completed) continue;
       const def = MAP.TASKS.find(d => d.id === t.id);
-      if (def && Math.hypot(def.pos.x - myPos.x, def.pos.z - myPos.z) < 2.6) {
+      if (def && Math.hypot(def.pos.x - myPos.x, def.pos.z - myPos.z) < 2.7) {
         return { kind: 'task', taskDef: def, label: '미션' };
       }
     }
   }
 
   // 3. Emergency Button (alive only)
-  if (me.alive && Math.hypot(MAP.EMERGENCY_BUTTON.x - myPos.x, MAP.EMERGENCY_BUTTON.z - myPos.z) < 2.6) {
+  if (me.alive && Math.hypot(MAP.EMERGENCY_BUTTON.x - myPos.x, MAP.EMERGENCY_BUTTON.z - myPos.z) < 2.7) {
     return { kind: 'emergency', label: '긴급회의' };
   }
 
   // 4. Security CCTV console (alive only)
-  if (me.alive && Math.hypot(MAP.CCTV_CONSOLE.pos.x - myPos.x, MAP.CCTV_CONSOLE.pos.z - myPos.z) < 2.5) {
+  if (me.alive && Math.hypot(MAP.CCTV_CONSOLE.pos.x - myPos.x, MAP.CCTV_CONSOLE.pos.z - myPos.z) < 2.6) {
     return { kind: 'cctv', label: 'CCTV' };
   }
 
@@ -438,7 +429,7 @@ function findReportableBody() {
   const me = getMe();
   if (!me || !me.alive || myInVent || !roomState) return null;
   for (const b of roomState.deadBodies || []) {
-    if (Math.hypot(b.x - myPos.x, b.z - myPos.z) < 4.0 && MAP.hasLineOfSight(myPos.x, myPos.z, b.x, b.z)) {
+    if (Math.hypot(b.x - myPos.x, b.z - myPos.z) < 4.1 && MAP.hasLineOfSight(myPos.x, myPos.z, b.x, b.z)) {
       return b;
     }
   }
@@ -481,7 +472,7 @@ function handleUseAction() {
     taskMiniGame.openTask(ctx.taskDef);
     updateControlsEnabled();
   } else if (ctx.kind === 'sabotage') {
-    taskMiniGame.openSabotageFix(ctx.type);
+    taskMiniGame.openSabotageFix(ctx.type, ctx.panelDef);
     updateControlsEnabled();
   } else if (ctx.kind === 'emergency') {
     socket.emit('report_or_emergency', { mode: 'emergency' });
@@ -502,7 +493,15 @@ function handleKillAction() {
   const target = findKillableTarget();
   if (!target) return;
   sound.playKill();
+  triggerSlashFlash();
   socket.emit('attempt_kill', { targetId: target.id });
+}
+
+function triggerSlashFlash() {
+  const el = $('killSlashFlash');
+  el.classList.remove('hidden');
+  void el.offsetWidth;
+  setTimeout(() => el.classList.add('hidden'), 420);
 }
 
 function handleVentAction() {
@@ -572,14 +571,14 @@ socket.on('role_reveal', ({ role, impostors, impostorCount, tasks }) => {
   if (role === 'impostor') {
     title.textContent = '임포스터';
     title.className = 'reveal-title impostor';
-    sub.textContent = '크루원 몰래 모두 처치하거나 사보타지로 우주선을 장악하세요!';
+    sub.textContent = '시민 몰래 모두 처치하거나 사보타지로 우주선을 장악하세요!';
     partners.textContent = impostors.length > 1
       ? `동료 임포스터: ${impostors.map(i => i.name).join(', ')}`
       : '당신은 단독 임포스터입니다.';
   } else {
-    title.textContent = '크루원';
+    title.textContent = '시민 (크루원)';
     title.className = 'reveal-title crewmate';
-    sub.textContent = `우주선 안에 임포스터가 ${impostorCount}명 숨어 있습니다. 미션을 완료하거나 임포스터를 찾아내세요!`;
+    sub.textContent = `우주선 안에 임포스터가 ${impostorCount}명 숨어 있습니다. 모든 시민이 미션을 완료하거나 임포스터를 추방하세요!`;
     partners.textContent = '';
   }
 
@@ -600,21 +599,38 @@ socket.on('kill_confirmed', ({ killCooldownEnd }) => {
   myKillCooldownEnd = killCooldownEnd;
 });
 
-socket.on('you_died', ({ killerName }) => {
+// 3D Slice Animation + Bloody Dead Body Spawn for everyone!
+socket.on('kill_event', (ev) => {
+  if (!roomState) return;
+  engine.spawnKillSliceEffect(ev.x, ev.z, ev.victimColor);
+  if (ev.body) {
+    const exists = (roomState.deadBodies || []).some(b => b.id === ev.body.id);
+    if (!exists) {
+      roomState.deadBodies = [...(roomState.deadBodies || []), ev.body];
+      engine.syncDeadBodies(roomState.deadBodies);
+    }
+  }
+});
+
+// Dramatic Slicing Cutscene + Killer Reveal for the victim!
+socket.on('you_died', ({ killerName, killerColor, victimColor }) => {
   sound.playKill();
   closeCCTV();
   taskMiniGame.close();
-  $('deathKillerText').textContent = `${killerName}님에게 당했습니다...`;
-  $('overlayDeathFlash').classList.remove('hidden');
-  setTimeout(() => {
-    $('overlayDeathFlash').classList.add('hidden');
-  }, 2600);
-});
 
-socket.on('body_spawned', (body) => {
-  if (!roomState) return;
-  roomState.deadBodies = [...(roomState.deadBodies || []), body];
-  engine.syncDeadBodies(roomState.deadBodies);
+  const kCol = (MAP.COLORS.find(c => c.id === killerColor) || MAP.COLORS[0]).hex;
+  const vCol = (MAP.COLORS.find(c => c.id === victimColor) || MAP.COLORS[1]).hex;
+
+  $('sliceKillerAvatar').style.background = kCol;
+  $('sliceVictimTop').style.background = vCol;
+  $('sliceVictimBot').style.background = vCol;
+  $('deathKillerText').textContent = `🔪 ${killerName} 님에게 살해당했습니다!`;
+
+  const overlay = $('overlayDeathFlash');
+  overlay.classList.remove('hidden');
+  setTimeout(() => {
+    overlay.classList.add('hidden');
+  }, 2600);
 });
 
 socket.on('vent_state', ({ inVent, x, z }) => {
@@ -641,8 +657,10 @@ socket.on('sabotage_update', (payload) => {
   if (payload && payload.sabotageCooldownEnd !== undefined) {
     roomState.sabotageCooldownEnd = payload.sabotageCooldownEnd;
   }
+  const wasNull = !roomState.sabotage;
   roomState.sabotage = sab;
-  if (sab) {
+  taskMiniGame.updateReactorStatus(sab);
+  if (sab && wasNull) {
     sound.playSabotageAlarm();
     const def = MAP.SABOTAGES[sab.type];
     if (def) showToast(`🚨 ${def.desc}`, 'danger');
@@ -678,9 +696,7 @@ socket.on('world_tick', (snap) => {
 });
 
 socket.on('room_state', (state) => {
-  if (state.serverNow) {
-    serverClockOffset = state.serverNow - Date.now();
-  }
+  if (state.serverNow) serverClockOffset = state.serverNow - Date.now();
   const prevPhase = lastPhase;
   roomState = state;
   lastPhase = state.phase;
@@ -693,7 +709,6 @@ socket.on('room_state', (state) => {
     myInVent = state.myInVent || null;
   }
 
-  // Phase transition handling
   if (state.phase === 'lobby') {
     closeCCTV();
     taskMiniGame.close();
@@ -737,7 +752,7 @@ socket.on('room_state', (state) => {
     engine.syncDeadBodies(state.deadBodies);
     engine.updateTaskBeacons(myTasks, myRole);
     updateControlsEnabled();
-  } else if (state.phase === 'meeting' || state.phase === 'voteResult') {
+  } else if (state.phase === 'meeting_discuss' || state.phase === 'meeting_vote' || state.phase === 'voteResult') {
     closeCCTV();
     taskMiniGame.close();
     $('modalMinimap').classList.add('hidden');
@@ -745,12 +760,18 @@ socket.on('room_state', (state) => {
     $('ventNavBar').classList.add('hidden');
     controls.setEnabled(false);
 
-    if (prevPhase !== 'meeting' && state.phase === 'meeting') {
+    const enteringMeeting = prevPhase !== 'meeting_discuss' && prevPhase !== 'meeting_vote' && prevPhase !== 'voteResult';
+    if (enteringMeeting) {
       sound.playMeeting();
       selectedVoteTarget = null;
-      hasVoted = state.votedIds.includes(myId);
+      hasVoted = false;
       $('chatMessages').innerHTML = '';
       (state.chatLog || []).forEach(appendChatMessage);
+    }
+    if (state.phase === 'meeting_vote' && prevPhase !== 'meeting_vote') {
+      sound.playClick();
+      selectedVoteTarget = null;
+      hasVoted = state.votedIds.includes(myId);
     }
 
     $('overlayMeeting').classList.remove('hidden');
@@ -763,8 +784,7 @@ socket.on('room_state', (state) => {
     renderGameOver();
     $('overlayGameOver').classList.remove('hidden');
     if (prevPhase !== 'gameover' && state.gameOverInfo) {
-      const won = state.gameOverInfo.winner === myRole;
-      sound.playVictory(won);
+      sound.playVictory(state.gameOverInfo.winner === myRole);
     }
   }
 });
@@ -778,7 +798,6 @@ function renderLobby() {
   $('lobbyRoomCode').textContent = roomState.code;
   $('lobbyPlayerCount').textContent = `${roomState.players.length} / ${roomState.maxPlayers}`;
 
-  // QR preview
   const url = getInviteUrl(roomState.code);
   $('lobbyJoinUrlText').textContent = url;
   const qrSrc = `/api/qr?url=${encodeURIComponent(url)}`;
@@ -787,7 +806,6 @@ function renderLobby() {
     $('lobbyQrImg').dataset.src = qrSrc;
   }
 
-  // Host controls
   $('hostAiControls').classList.toggle('hidden', !isHost);
   $('btnAddAI').disabled = roomState.players.length >= roomState.maxPlayers;
   $('btnRemoveAI').disabled = !roomState.players.some(p => p.isAI);
@@ -795,7 +813,6 @@ function renderLobby() {
   $('waitingHostMsg').classList.toggle('hidden', isHost);
   $('settingsLockBadge').textContent = isHost ? '방장 (편집 가능)' : '방장만 변경 가능';
 
-  // Player list (6 slots)
   const listEl = $('lobbyPlayerList');
   listEl.innerHTML = '';
   for (let i = 0; i < roomState.maxPlayers; i++) {
@@ -823,7 +840,6 @@ function renderLobby() {
     listEl.appendChild(slot);
   }
 
-  // Colors picker
   const takenColors = new Set(roomState.players.filter(p => p.id !== myId).map(p => p.color));
   const colorBox = $('colorPicker');
   colorBox.innerHTML = '';
@@ -835,37 +851,28 @@ function renderLobby() {
     btn.style.background = c.hex;
     btn.title = c.name;
     btn.disabled = isTaken;
-    btn.onclick = () => {
-      sound.playClick();
-      socket.emit('update_style', { color: c.id });
-    };
+    btn.onclick = () => { sound.playClick(); socket.emit('update_style', { color: c.id }); };
     colorBox.appendChild(btn);
   });
 
-  // Hats picker
   const hatBox = $('hatPicker');
   hatBox.innerHTML = '';
   MAP.HATS.forEach(h => {
     const btn = document.createElement('button');
     btn.className = 'hat-btn' + (me && me.hat === h.id ? ' selected' : '');
     btn.innerHTML = `<span class="hat-ico">${h.icon}</span><span>${h.name}</span>`;
-    btn.onclick = () => {
-      sound.playClick();
-      socket.emit('update_style', { hat: h.id });
-    };
+    btn.onclick = () => { sound.playClick(); socket.emit('update_style', { hat: h.id }); };
     hatBox.appendChild(btn);
   });
 
-  // Sync Settings values & lock state
   const s = roomState.settings;
   $('setAiImpostor').checked = Boolean(s.allowAiImpostor);
   $('setImpostorCount').value = String(s.impostorCount);
   $('setKillCooldown').value = String(s.killCooldown);
   $('setMoveSpeed').value = String(s.moveSpeed);
-  $('setMeetingTime').value = String(s.meetingTime);
   $('setTasksPerCrew').value = String(s.tasksPerCrew);
 
-  ['setAiImpostor', 'setImpostorCount', 'setKillCooldown', 'setMoveSpeed', 'setMeetingTime', 'setTasksPerCrew'].forEach(id => {
+  ['setAiImpostor', 'setImpostorCount', 'setKillCooldown', 'setMoveSpeed', 'setTasksPerCrew'].forEach(id => {
     $(id).disabled = !isHost;
   });
 }
@@ -876,25 +883,43 @@ function setupGameHUD() {
   const isImp = myRole === 'impostor';
 
   const pill = $('hudRolePill');
-  pill.textContent = isImp ? '🔪 임포스터' : '🛠️ 크루원';
+  pill.textContent = isImp ? '🔪 임포스터' : '🛠️ 시민 (크루원)';
   pill.className = 'role-pill ' + (isImp ? 'impostor' : 'crewmate');
 
   $('btnKill').classList.toggle('hidden', !isImp || !me?.alive);
   $('btnVent').classList.toggle('hidden', !isImp || !me?.alive);
   $('btnSabotage').classList.toggle('hidden', !isImp);
   $('btnReport').classList.toggle('hidden', !me?.alive);
-  $('ghostBanner').classList.toggle('hidden', Boolean(me?.alive));
+
+  // Ghost banner reveals Impostor identities!
+  const gb = $('ghostBanner');
+  if (me && !me.alive) {
+    const imps = (roomState.players || []).filter(p => p.role === 'impostor').map(p => p.name);
+    gb.innerHTML = `👻 유령 상태 · 남은 미션 가능` + (imps.length ? ` · <strong style="color:#fca5a5">임포스터: ${escapeHtml(imps.join(', '))}</strong>` : '');
+    gb.classList.remove('hidden');
+  } else {
+    gb.classList.add('hidden');
+  }
 
   updateTaskBarHUD(roomState.taskProgress);
   renderTaskListHUD();
   $('hudTaskList').classList.toggle('hidden', taskListCollapsed);
 }
 
+// Segmented Mission Gauge: 1 segment per Crewmate (excluding Impostors), fills when 1 crewmate finishes ALL their tasks!
 function updateTaskBarHUD(prog) {
   if (!prog) return;
-  const pct = Math.round((prog.ratio || 0) * 100);
-  $('hudTaskPct').textContent = `${pct}% (${prog.done}/${prog.total})`;
-  $('hudTaskBarFill').style.width = `${pct}%`;
+  const total = Math.max(1, prog.crewTotal || 0);
+  const done = prog.crewCompleted || 0;
+  $('hudTaskPct').textContent = `${done} / ${prog.crewTotal || 0}명 완료`;
+
+  const container = $('hudTaskSegments');
+  container.innerHTML = '';
+  for (let i = 0; i < total; i++) {
+    const seg = document.createElement('div');
+    seg.className = 'task-seg' + (i < done ? ' filled' : '');
+    container.appendChild(seg);
+  }
 }
 
 function renderTaskListHUD() {
@@ -902,7 +927,7 @@ function renderTaskListHUD() {
   ul.innerHTML = '';
   if (myRole === 'impostor') {
     const li = document.createElement('li');
-    li.textContent = '임포스터: 크루원을 처치하거나 사보타지를 발동하세요!';
+    li.textContent = '임포스터: 시민을 처치하거나 사보타지를 발동하세요!';
     ul.appendChild(li);
     return;
   }
@@ -911,23 +936,59 @@ function renderTaskListHUD() {
     if (!def) return;
     const li = document.createElement('li');
     li.className = t.completed ? 'done' : '';
-    li.textContent = (t.completed ? '✅ ' : '⬜ ') + def.title;
+    li.textContent = (t.completed ? '✅ ' : '❗ ') + def.title;
     ul.appendChild(li);
   });
 }
 
-// ================= MEETING & VOTING =================
+// ================= MEETING & VOTING (NO TIMER + HOST '진행') =================
 function renderMeetingPanel() {
   if (!roomState || !roomState.meetingInfo) return;
   const info = roomState.meetingInfo;
   const me = getMe();
+  const isHost = roomState.hostId === myId;
+  const isDiscuss = roomState.phase === 'meeting_discuss';
+  const isVote = roomState.phase === 'meeting_vote';
   const isResult = roomState.phase === 'voteResult';
+  const isGhost = me && !me.alive;
 
   $('meetingTitle').textContent = info.reason === 'report' ? '💀 시체 발견 신고!' : '🚨 긴급 회의 소집!';
   $('meetingSub').textContent = info.reason === 'report'
     ? `${info.callerName}님이 ${info.roomName}에서 ${info.victimName}님의 시체를 발견했습니다!`
     : `${info.callerName}님이 식당에서 긴급 회의를 소집했습니다!`;
 
+  const aliveCount = roomState.players.filter(p => p.alive).length;
+  const votedCount = (roomState.votedIds || []).length;
+
+  const stagePill = $('meetingStagePill');
+  if (isDiscuss) stagePill.textContent = '💬 토론 중 (시간제한 없음)';
+  else if (isVote) stagePill.textContent = `🗳️ 투표 중 (${votedCount}/${aliveCount}명 완료)`;
+  else stagePill.textContent = '📊 투표 결과 발표';
+
+  // Host '진행 (투표 시작)' bar (Host can click even if dead!)
+  const discussBar = $('meetingDiscussBar');
+  discussBar.classList.toggle('hidden', !isDiscuss);
+  if (isDiscuss) {
+    $('btnHostStartVote').classList.toggle('hidden', !isHost);
+    $('discussHintText').textContent = isHost
+      ? '💬 토론이 끝나면 [진행 (투표 시작)] 버튼을 눌러 투표를 시작하세요!'
+      : '💬 자유롭게 토론하세요! 방장이 [진행]을 누르면 투표가 시작됩니다.';
+  }
+
+  // Disable chat for dead players during meetings!
+  const chatInput = $('chatInput');
+  const chatBtn = $('btnChatSend');
+  if (isGhost) {
+    chatInput.disabled = true;
+    chatBtn.disabled = true;
+    chatInput.placeholder = '💀 사망한 플레이어는 회의 중 채팅할 수 없습니다';
+  } else {
+    chatInput.disabled = false;
+    chatBtn.disabled = false;
+    chatInput.placeholder = '메시지 입력...';
+  }
+
+  // Render player cards (clearly showing Alive vs Dead, plus Impostor tag for Ghosts!)
   const list = $('voteList');
   list.innerHTML = '';
   const votedSet = new Set(roomState.votedIds || []);
@@ -936,10 +997,9 @@ function renderMeetingPanel() {
     const cDef = MAP.COLORS.find(c => c.id === p.color) || MAP.COLORS[0];
     const hDef = MAP.HATS.find(h => h.id === p.hat) || MAP.HATS[0];
     const card = document.createElement('div');
-    const isSel = selectedVoteTarget === p.id && !hasVoted && !isResult;
+    const isSel = selectedVoteTarget === p.id && !hasVoted && isVote;
     card.className = 'vote-card' + (!p.alive ? ' dead' : '') + (isSel ? ' selected' : '');
 
-    // Show vote dots during voteResult
     let dotsHtml = '';
     if (isResult && roomState.voteResult?.tally?.[p.id]) {
       dotsHtml = roomState.voteResult.tally[p.id].map(v => {
@@ -948,23 +1008,27 @@ function renderMeetingPanel() {
       }).join('');
     }
 
+    const showImpBadge = (isGhost || myRole === 'impostor') && p.role === 'impostor';
+
     card.innerHTML = `
       <div class="vote-card-top">
         <div class="avatar-dot" style="background:${cDef.hex};width:28px;height:28px;font-size:13px">${hDef.id !== 'none' ? hDef.icon : ''}</div>
-        <div class="vote-card-name">${escapeHtml(p.name)} ${!p.alive ? '💀' : ''}</div>
+        <div class="vote-card-name">${escapeHtml(p.name)}</div>
+        ${showImpBadge ? '<span class="status-chip imp">🔪 임포스터</span>' : ''}
+        <span class="status-chip ${p.alive ? 'alive' : 'dead'}">${p.alive ? '생존' : '💀 사망'}</span>
         ${votedSet.has(p.id) ? '<span class="voted-badge">투표됨</span>' : ''}
       </div>
       ${isSel ? `<div class="vote-confirm-row"><button class="btn small danger full">✔ 투표 확정</button></div>` : ''}
       ${isResult ? `<div class="vote-dots">${dotsHtml}</div>` : ''}
     `;
 
-    if (p.alive && me?.alive && !hasVoted && !isResult) {
+    if (p.alive && me?.alive && !hasVoted && isVote) {
       card.onclick = () => {
         sound.playClick();
         if (selectedVoteTarget === p.id) {
           hasVoted = true;
           socket.emit('cast_vote', { targetId: p.id });
-          $('voteStatusMsg').textContent = `${p.name}님에게 투표했습니다!`;
+          $('voteStatusMsg').textContent = `${p.name}님에게 투표했습니다! 모든 생존자가 투표하면 종료됩니다.`;
           renderMeetingPanel();
         } else {
           selectedVoteTarget = p.id;
@@ -976,9 +1040,13 @@ function renderMeetingPanel() {
     list.appendChild(card);
   });
 
-  $('btnSkipVote').disabled = !me?.alive || hasVoted || isResult;
+  $('btnSkipVote').disabled = !me?.alive || hasVoted || !isVote;
   if (!me?.alive) {
-    $('voteStatusMsg').textContent = '유령은 투표에 참여할 수 없습니다.';
+    $('voteStatusMsg').textContent = '💀 사망한 플레이어는 투표와 채팅에 참여할 수 없습니다.';
+  } else if (isDiscuss) {
+    $('voteStatusMsg').textContent = '토론 단계입니다. 방장이 [진행]을 누르면 투표할 수 있습니다.';
+  } else if (isVote && !hasVoted) {
+    $('voteStatusMsg').textContent = '의심되는 플레이어를 눌러 투표하세요! (전원 투표 시 자동 종료)';
   }
 
   const resBanner = $('voteResultBanner');
@@ -995,8 +1063,8 @@ function appendChatMessage(entry) {
   const box = $('chatMessages');
   const cDef = MAP.COLORS.find(c => c.id === entry.color) || MAP.COLORS[0];
   const div = document.createElement('div');
-  div.className = 'chat-msg' + (!entry.alive ? ' ghost' : '');
-  div.innerHTML = `<strong style="color:${cDef.hex}">${escapeHtml(entry.senderName)}${!entry.alive ? '(유령)' : ''}:</strong> ${escapeHtml(entry.text)}`;
+  div.className = 'chat-msg';
+  div.innerHTML = `<strong style="color:${cDef.hex}">${escapeHtml(entry.senderName)}:</strong> ${escapeHtml(entry.text)}`;
   box.appendChild(div);
   box.scrollTop = box.scrollHeight;
 }
@@ -1006,7 +1074,7 @@ function renderGameOver() {
   const info = roomState?.gameOverInfo;
   if (!info) return;
   const title = $('gameOverTitle');
-  title.textContent = info.winner === 'crewmate' ? '🎉 크루원 승리!' : '😈 임포스터 승리!';
+  title.textContent = info.winner === 'crewmate' ? '🎉 시민 승리!' : '😈 임포스터 승리!';
   title.className = info.winner === 'crewmate' ? 'crew' : 'imp';
   $('gameOverReason').textContent = info.reason;
 
@@ -1038,18 +1106,11 @@ function gameLoop(now) {
   lastFrameTime = now;
 
   if (!roomState) return;
-
-  // Update meeting timer display
-  if (roomState.phase === 'meeting' && roomState.meetingEndTime) {
-    const left = Math.max(0, Math.ceil((roomState.meetingEndTime - serverNow()) / 1000));
-    $('meetingTimer').textContent = `${left}초`;
-  }
-
   if (roomState.phase !== 'playing' && roomState.phase !== 'intro') return;
 
   const me = getMe();
 
-  // 1. Apply local movement when playing & not in vent
+  // 1. Apply local movement (BOTH living players AND ghosts collide with walls, passing only through other players!)
   if (roomState.phase === 'playing' && isInActive3D() && !myInVent && me) {
     const { moveX, moveZ, moving } = controls.getMovementInput();
     myPos.moving = moving;
@@ -1057,27 +1118,21 @@ function gameLoop(now) {
     myPos.pitch = controls.pitch;
 
     if (moving) {
-      const speed = 4.9 * (roomState.settings?.moveSpeed || 1.0);
+      const speed = 5.0 * (roomState.settings?.moveSpeed || 1.0);
       const nx = myPos.x + moveX * speed * dt;
       const nz = myPos.z + moveZ * speed * dt;
-      if (me.alive) {
-        const res = MAP.resolveCollision(nx, nz);
-        myPos.x = res.x;
-        myPos.z = res.z;
-        sound.playFootstep();
-      } else {
-        myPos.x = Math.max(MAP.TILE_SIZE, Math.min((MAP.COLS - 1) * MAP.TILE_SIZE, nx));
-        myPos.z = Math.max(MAP.TILE_SIZE, Math.min((MAP.ROWS - 1) * MAP.TILE_SIZE, nz));
-      }
+      const res = MAP.resolveCollision(nx, nz);
+      myPos.x = res.x;
+      myPos.z = res.z;
+      if (me.alive) sound.playFootstep();
     }
 
-    // Send movement packet at ~20Hz
     if (now - lastMoveSend >= 48) {
       lastMoveSend = now;
       socket.emit('player_move', {
         x: myPos.x,
         z: myPos.z,
-        yaw: myPos.yaw + Math.PI, // Convert camera yaw (-Z forward) to character mesh yaw (+Z forward)
+        yaw: myPos.yaw + Math.PI,
         pitch: myPos.pitch
       });
     }
@@ -1095,22 +1150,33 @@ function gameLoop(now) {
     dt
   });
 
-  // 3. Update live HUD state (room name, action buttons, sabotage countdown)
+  // 3. Update live HUD, Top-Right Always-On MiniMap & Action Buttons
   if (roomState.phase === 'playing') {
     const roomInfo = MAP.getRoomAtWorld(myPos.x, myPos.z);
     $('hudRoomName').textContent = `📍 ${roomInfo.name}`;
 
+    // Always render Top-Right Mini Skeld Map (shows ONLY my pos + my `!` tasks + sabotage!)
+    const mapPayload = {
+      me: { ...myPos, color: me?.color },
+      myTasks,
+      sabotage: roomState.sabotage,
+      role: myRole
+    };
+    hudMiniMap.render(mapPayload);
+    if (!$('modalMinimap').classList.contains('hidden')) {
+      expandedMiniMap.render(mapPayload);
+    }
+
     // Context USE button
     const ctx = findContextTarget();
-    const btnUse = $('btnUse');
-    btnUse.classList.toggle('disabled', !ctx);
+    $('btnUse').classList.toggle('disabled', !ctx);
     $('btnUseLabel').textContent = ctx ? ctx.label : '사용';
 
-    // REPORT button
+    // Manual REPORT button (glows when near a dead body — never auto-reports!)
     const body = findReportableBody();
     $('btnReport').classList.toggle('disabled', !body);
 
-    // KILL button & cooldown
+    // KILL & VENT buttons
     if (myRole === 'impostor' && me?.alive) {
       const cdLeft = Math.max(0, Math.ceil((myKillCooldownEnd - serverNow()) / 1000));
       const target = findKillableTarget();
@@ -1123,12 +1189,20 @@ function gameLoop(now) {
 
     // Sabotage alert banner
     const sabBanner = $('sabotageBanner');
-    if (roomState.sabotage) {
-      const sDef = MAP.SABOTAGES[roomState.sabotage.type];
+    if (roomState.sabotage && MAP.SABOTAGES[roomState.sabotage.type]) {
+      const sab = roomState.sabotage;
+      const sDef = MAP.SABOTAGES[sab.type];
       let text = `🚨 ${sDef.desc}`;
-      if (roomState.sabotage.endTime) {
-        const left = Math.max(0, Math.ceil((roomState.sabotage.endTime - serverNow()) / 1000));
-        text = `☢️ 긴급 경보 ${left}초 남음! ${sDef.desc}`;
+      if (sab.endTime) {
+        const left = Math.max(0, Math.ceil((sab.endTime - serverNow()) / 1000));
+        if (sab.type === 'o2') {
+          const fixedCount = (sab.fixedPanels || []).length;
+          text = `🫧 산소 고갈 ${left}초! (${fixedCount}/2 복구) 산소실·관리실 2곳 수리`;
+        } else if (sab.type === 'reactor') {
+          const h = sab.reactorHolds || {};
+          const holdCount = (h.reactor_top > 0 ? 1 : 0) + (h.reactor_bot > 0 ? 1 : 0);
+          text = `☢️ 원자로 융해 ${left}초! (${holdCount}/2 스캔) 상·하단 동시 스캔`;
+        }
         if (now - lastSabotageAlarm > 2200) {
           lastSabotageAlarm = now;
           sound.playSabotageAlarm();
@@ -1138,16 +1212,6 @@ function gameLoop(now) {
       sabBanner.classList.remove('hidden');
     } else {
       sabBanner.classList.add('hidden');
-    }
-
-    // Render minimap if modal is open
-    if (!$('modalMinimap').classList.contains('hidden')) {
-      minimap.render({
-        me: { ...myPos, color: me?.color },
-        myTasks,
-        sabotage: roomState.sabotage,
-        role: myRole
-      });
     }
   }
 }

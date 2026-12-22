@@ -208,9 +208,19 @@ io.on('connection', (socket) => {
     if (room) room.triggerSabotage(socket.id, type);
   });
 
-  socket.on('fix_sabotage', () => {
+  socket.on('fix_sabotage_panel', ({ panelId } = {}) => {
     const room = getRoomForSocket(socket);
-    if (room) room.fixSabotage(socket.id);
+    if (room) room.fixSabotagePanel(socket.id, panelId);
+  });
+
+  socket.on('set_reactor_hold', ({ panelId, holding } = {}) => {
+    const room = getRoomForSocket(socket);
+    if (room) room.setReactorHold(socket.id, panelId, Boolean(holding));
+  });
+
+  socket.on('start_voting', () => {
+    const room = getRoomForSocket(socket);
+    if (room) room.startVoting(socket.id);
   });
 
   socket.on('report_or_emergency', ({ mode } = {}) => {

@@ -7,7 +7,7 @@ const AI_NAMES = [
 class AIBotManager {
   constructor(room) {
     this.room = room;
-    this.brains = new Map(); // playerId -> brain state
+    this.brains = new Map();
   }
 
   getNextAiName() {
@@ -24,13 +24,13 @@ class AIBotManager {
       if (!p.isAI) continue;
       this.brains.set(p.id, {
         path: [],
-        state: 'idle', // idle | moving | doing_task | fixing_sabotage | chasing | fleeing
+        state: 'idle',
         targetTaskId: null,
-        targetPlayerId: null,
-        waitUntil: Date.now() + 800 + Math.random() * 1500,
-        lastSighting: null, // { id, name, room, time }
+        targetPanelId: null,
+        waitUntil: Date.now() + 800 + Math.random() * 1400,
+        lastSighting: null,
         sawBodyAt: 0,
-        nextSabotageCheck: Date.now() + 10000 + Math.random() * 12000,
+        nextSabotageCheck: Date.now() + 12000 + Math.random() * 14000,
         meetingChatSent: false,
         meetingVoteTime: 0,
         meetingChatTime: 0
@@ -45,10 +45,21 @@ class AIBotManager {
       const b = this.brains.get(p.id);
       if (!b) continue;
       b.meetingChatSent = false;
-      b.meetingChatTime = now + 2200 + Math.random() * 5500;
-      b.meetingVoteTime = now + 5000 + Math.random() * 8000;
+      b.meetingChatTime = now + 2200 + Math.random() * 5000;
+      b.meetingVoteTime = 0;
       b.path = [];
       b.state = 'idle';
+      b.targetPanelId = null;
+    }
+  }
+
+  onVotingStart() {
+    const now = Date.now();
+    for (const p of this.room.players.values()) {
+      if (!p.isAI || !p.alive) continue;
+      const b = this.brains.get(p.id);
+      if (!b) continue;
+      b.meetingVoteTime = now + 1800 + Math.random() * 3500;
     }
   }
 
@@ -58,7 +69,7 @@ class AIBotManager {
       b.path = [];
       b.state = 'idle';
       b.targetTaskId = null;
-      b.targetPlayerId = null;
+      b.targetPanelId = null;
       b.waitUntil = now + 700 + Math.random() * 1200;
       b.sawBodyAt = 0;
     }
@@ -71,7 +82,7 @@ class AIBotManager {
         if (!p.isAI) continue;
         this.tickPlayingBot(p, dt, now);
       }
-    } else if (this.room.phase === 'meeting') {
+    } else if (this.room.phase === 'meeting_discuss' || this.room.phase === 'meeting_vote') {
       this.tickMeetingBots(now);
     }
   }
@@ -80,15 +91,15 @@ class AIBotManager {
     const brain = this.brains.get(bot.id);
     if (!brain) return;
 
-    // Ghost AI: still finishes tasks occasionally so crewmates aren't softlocked
+    // Ghost AI: still walks through corridors (obeying walls!) and completes remaining tasks
     if (!bot.alive) {
       if (bot.role === 'crewmate') {
-        this.handleCrewmateTasks(bot, brain, dt, now, true);
+        this.handleCrewmateTasks(bot, brain, dt, now, false);
       }
       return;
     }
 
-    // 1. Update sightings of other alive players
+    // 1. Update sightings
     for (const other of this.room.players.values()) {
       if (other.id === bot.id || !other.alive || other.inVent) continue;
       const d = Math.hypot(other.x - bot.x, other.z - bot.z);
@@ -106,11 +117,10 @@ class AIBotManager {
     // 2. Check for dead bodies to report
     for (const body of this.room.deadBodies) {
       const d = Math.hypot(body.x - bot.x, body.z - bot.z);
-      if (d < 6.5 && MAP.hasLineOfSight(bot.x, bot.z, body.x, body.z)) {
-        // Impostor AI usually ignores bodies unless rare self/bluff report
+      if (d < 6.0 && MAP.hasLineOfSight(bot.x, bot.z, body.x, body.z)) {
         if (bot.role === 'impostor' && Math.random() > 0.015) continue;
         if (!brain.sawBodyAt) {
-          brain.sawBodyAt = now + 700;
+          brain.sawBodyAt = now + 850;
         } else if (now >= brain.sawBodyAt) {
           brain.sawBodyAt = 0;
           this.room.triggerMeeting(bot.id, 'report', body);
@@ -119,51 +129,102 @@ class AIBotManager {
       }
     }
 
-    // 3. Impostor AI logic
+    // 3. Impostor AI
     if (bot.role === 'impostor') {
       this.tickImpostorBot(bot, brain, dt, now);
       return;
     }
 
-    // 4. Crewmate AI: react to active sabotage first!
+    // 4. Crewmate AI: react to active Skeld sabotages (lights / reactor 2-pad / o2 2-panel)
     if (this.room.sabotage) {
-      const sabInfo = MAP.SABOTAGES[this.room.sabotage.type];
-      if (sabInfo) {
-        const dist = Math.hypot(sabInfo.pos.x - bot.x, sabInfo.pos.z - bot.z);
-        if (dist < 1.8) {
-          if (brain.state !== 'fixing_sabotage') {
-            brain.state = 'fixing_sabotage';
-            brain.waitUntil = now + 2200;
-          } else if (now >= brain.waitUntil) {
-            this.room.fixSabotage(bot.id);
-            brain.state = 'idle';
-          }
-          return;
-        }
-        if (brain.state !== 'moving_sabotage' || brain.path.length === 0) {
-          brain.path = MAP.findPath(bot.x, bot.z, sabInfo.pos.x, sabInfo.pos.z);
-          brain.state = 'moving_sabotage';
-        }
-        this.followPath(bot, brain, dt);
-        return;
-      }
+      const handled = this.handleCrewmateSabotage(bot, brain, dt, now);
+      if (handled) return;
+    } else if (brain.state === 'holding_reactor' || brain.state === 'moving_sabotage' || brain.state === 'fixing_sabotage') {
+      brain.state = 'idle';
+      brain.targetPanelId = null;
+      brain.path = [];
     }
 
-    // 5. Crewmate AI: do tasks & roam
+    // 5. Crewmate AI: do tasks
     this.handleCrewmateTasks(bot, brain, dt, now, false);
   }
 
+  handleCrewmateSabotage(bot, brain, dt, now) {
+    const sab = this.room.sabotage;
+    const sabDef = MAP.SABOTAGES[sab.type];
+    if (!sabDef) return false;
+
+    // Pick appropriate panel
+    let panel = sabDef.panels.find(p => p.id === brain.targetPanelId);
+
+    if (sab.type === 'o2') {
+      if (!panel || sab.fixedPanels.includes(panel.id)) {
+        const unfixed = sabDef.panels.filter(p => !sab.fixedPanels.includes(p.id));
+        if (unfixed.length === 0) return false;
+        // Pick closest unfixed O2 panel
+        unfixed.sort((a, b) => Math.hypot(a.pos.x - bot.x, a.pos.z - bot.z) - Math.hypot(b.pos.x - bot.x, b.pos.z - bot.z));
+        panel = unfixed[0];
+        brain.targetPanelId = panel.id;
+        brain.path = [];
+      }
+    } else if (sab.type === 'reactor') {
+      if (!panel) {
+        // Choose whichever pad currently has fewer players holding it!
+        const topCount = this.room.reactorHolds.reactor_top.size;
+        const botCount = this.room.reactorHolds.reactor_bot.size;
+        if (topCount < botCount) panel = sabDef.panels[0];
+        else if (botCount < topCount) panel = sabDef.panels[1];
+        else panel = sabDef.panels[Math.random() < 0.5 ? 0 : 1];
+        brain.targetPanelId = panel.id;
+        brain.path = [];
+      }
+    } else {
+      panel = sabDef.panels[0];
+      brain.targetPanelId = panel.id;
+    }
+
+    const dist = Math.hypot(panel.pos.x - bot.x, panel.pos.z - bot.z);
+
+    if (sab.type === 'reactor') {
+      if (dist < 1.9) {
+        brain.state = 'holding_reactor';
+        this.room.setReactorHold(bot.id, panel.id, true);
+        return true;
+      }
+      this.room.clearReactorHoldFor(bot.id);
+    } else {
+      if (dist < 1.9) {
+        if (brain.state !== 'fixing_sabotage') {
+          brain.state = 'fixing_sabotage';
+          brain.waitUntil = now + 2000;
+        } else if (now >= brain.waitUntil) {
+          this.room.fixSabotagePanel(bot.id, panel.id);
+          brain.state = 'idle';
+          brain.targetPanelId = null;
+        }
+        return true;
+      }
+    }
+
+    if (brain.state !== 'moving_sabotage' || brain.path.length === 0) {
+      brain.path = MAP.findPath(bot.x, bot.z, panel.pos.x, panel.pos.z);
+      brain.state = 'moving_sabotage';
+    }
+    this.followPath(bot, brain, dt);
+    return true;
+  }
+
   tickImpostorBot(bot, brain, dt, now) {
-    // Occasionally trigger sabotage
+    // Occasionally trigger sabotage (lights, reactor, or o2)
     if (!this.room.sabotage && now >= this.room.sabotageCooldownEnd && now >= brain.nextSabotageCheck) {
-      brain.nextSabotageCheck = now + 18000 + Math.random() * 14000;
+      brain.nextSabotageCheck = now + 20000 + Math.random() * 14000;
       if (Math.random() < 0.45) {
-        const type = Math.random() < 0.65 ? 'lights' : 'reactor';
+        const types = ['lights', 'reactor', 'o2'];
+        const type = types[Math.floor(Math.random() * types.length)];
         this.room.triggerSabotage(bot.id, type);
       }
     }
 
-    // Fleeing after a kill
     if (brain.state === 'fleeing') {
       if (brain.path.length > 0) {
         this.followPath(bot, brain, dt);
@@ -173,7 +234,6 @@ class AIBotManager {
       brain.waitUntil = now + 1000;
     }
 
-    // Check kill opportunity if cooldown is ready
     if (now >= bot.killCooldownEnd) {
       let bestVictim = null;
       let bestDist = 7.5;
@@ -181,14 +241,11 @@ class AIBotManager {
         if (other.id === bot.id || !other.alive || other.role === 'impostor') continue;
         const d = Math.hypot(other.x - bot.x, other.z - bot.z);
         if (d < bestDist && MAP.hasLineOfSight(bot.x, bot.z, other.x, other.z)) {
-          // Count nearby witnesses (excluding victim and self)
           let witnesses = 0;
           for (const w of this.room.players.values()) {
             if (w.id === bot.id || w.id === other.id || !w.alive || w.role === 'impostor') continue;
             const wd = Math.hypot(w.x - other.x, w.z - other.z);
-            if (wd < 8.5 && MAP.hasLineOfSight(w.x, w.z, other.x, other.z)) {
-              witnesses++;
-            }
+            if (wd < 8.5 && MAP.hasLineOfSight(w.x, w.z, other.x, other.z)) witnesses++;
           }
           if (witnesses === 0) {
             bestDist = d;
@@ -201,8 +258,7 @@ class AIBotManager {
         if (bestDist <= 2.3) {
           const killed = this.room.attemptKill(bot.id, bestVictim.id);
           if (killed) {
-            // Flee to a distant random task spot
-            const farTasks = MAP.TASKS.filter(t => Math.hypot(t.pos.x - bot.x, t.pos.z - bot.z) > 14);
+            const farTasks = MAP.TASKS.filter(t => Math.hypot(t.pos.x - bot.x, t.pos.z - bot.z) > 16);
             const dest = farTasks.length > 0
               ? farTasks[Math.floor(Math.random() * farTasks.length)].pos
               : MAP.EMERGENCY_BUTTON;
@@ -211,18 +267,16 @@ class AIBotManager {
             return;
           }
         } else {
-          // Move directly toward isolated victim
           this.moveDirectly(bot, bestVictim.x, bestVictim.z, dt);
           return;
         }
       }
     }
 
-    // Otherwise pretend to do tasks (roam naturally)
-    this.handleCrewmateTasks(bot, brain, dt, now, false, true);
+    this.handleCrewmateTasks(bot, brain, dt, now, true);
   }
 
-  handleCrewmateTasks(bot, brain, dt, now, isGhost, fakeOnly = false) {
+  handleCrewmateTasks(bot, brain, dt, now, fakeOnly = false) {
     if (brain.state === 'doing_task') {
       if (now >= brain.waitUntil) {
         if (!fakeOnly && brain.targetTaskId) {
@@ -236,7 +290,7 @@ class AIBotManager {
     }
 
     if (brain.state === 'moving' && brain.path.length > 0) {
-      this.followPath(bot, brain, dt, isGhost);
+      this.followPath(bot, brain, dt);
       if (brain.path.length === 0) {
         brain.state = 'doing_task';
         brain.waitUntil = now + 2600 + Math.random() * 2400;
@@ -246,7 +300,6 @@ class AIBotManager {
 
     if (now < brain.waitUntil) return;
 
-    // Choose next destination
     let targetPos = null;
     let targetTaskId = null;
 
@@ -263,7 +316,6 @@ class AIBotManager {
     }
 
     if (!targetPos) {
-      // Roam to random task or room center
       const randomTask = MAP.TASKS[Math.floor(Math.random() * MAP.TASKS.length)];
       targetPos = randomTask.pos;
     }
@@ -277,7 +329,7 @@ class AIBotManager {
     }
   }
 
-  followPath(bot, brain, dt, isGhost = false) {
+  followPath(bot, brain, dt) {
     if (brain.path.length === 0) return;
     const next = brain.path[0];
     const dx = next.x - bot.x;
@@ -295,14 +347,10 @@ class AIBotManager {
     const nz = bot.z + (dz / dist) * step;
     bot.yaw = Math.atan2(dx, dz);
 
-    if (isGhost) {
-      bot.x = nx;
-      bot.z = nz;
-    } else {
-      const resolved = MAP.resolveCollision(nx, nz);
-      bot.x = resolved.x;
-      bot.z = resolved.z;
-    }
+    // Both alive and ghost bots obey wall collisions (cannot pass through walls!)
+    const resolved = MAP.resolveCollision(nx, nz);
+    bot.x = resolved.x;
+    bot.z = resolved.z;
   }
 
   moveDirectly(bot, tx, tz, dt) {
@@ -319,27 +367,24 @@ class AIBotManager {
   }
 
   tickMeetingBots(now) {
-    // Check if all alive humans have voted -> speed up remaining AI votes!
+    const isVotingPhase = this.room.phase === 'meeting_vote';
     const aliveHumans = Array.from(this.room.players.values()).filter(p => !p.isAI && p.alive);
-    const allHumansVoted = aliveHumans.every(h => this.room.votes.has(h.id));
+    const allHumansVoted = isVotingPhase && aliveHumans.every(h => this.room.votes.has(h.id));
 
     for (const bot of this.room.players.values()) {
+      // Dead AI cannot chat or vote
       if (!bot.isAI || !bot.alive) continue;
       const brain = this.brains.get(bot.id);
       if (!brain) continue;
 
-      // Send a short natural chat message
       if (!brain.meetingChatSent && now >= brain.meetingChatTime) {
         brain.meetingChatSent = true;
         const msg = this.generateChatLine(bot, brain);
-        if (msg) {
-          this.room.addChatMessage(bot.id, msg);
-        }
+        if (msg) this.room.addChatMessage(bot.id, msg);
       }
 
-      // Cast vote
-      if (!this.room.votes.has(bot.id)) {
-        const voteReady = allHumansVoted ? (now >= this.room.meetingStartTime + 2500) : (now >= brain.meetingVoteTime);
+      if (isVotingPhase && !this.room.votes.has(bot.id)) {
+        const voteReady = allHumansVoted ? (now >= this.room.votingStartTime + 900) : (now >= brain.meetingVoteTime);
         if (voteReady) {
           const choice = this.chooseVote(bot, brain);
           this.room.castVote(bot.id, choice);
@@ -349,12 +394,11 @@ class AIBotManager {
   }
 
   generateChatLine(bot, brain) {
-    const rm = MAP.getRoomAtWorld(bot.x, bot.z);
     if (bot.role === 'impostor') {
       const bluffs = [
         '저 아까 미션하고 있었어요!',
         '누가 수상한지 모르겠네... 일단 스킵할까요?',
-        '방금 식당 쪽에서 누구 지나가는 걸 본 것 같은데...',
+        '방금 복도에서 누구 지나가는 걸 본 것 같은데...',
         '난 결백함! 증거 있어?'
       ];
       return bluffs[Math.floor(Math.random() * bluffs.length)];
@@ -373,7 +417,7 @@ class AIBotManager {
     const generic = [
       '전 계속 미션만 하고 있었어요!',
       '확실한 증거 없으면 일단 스킵해요.',
-      '혹시 CCTV 보신 분 있나요?',
+      '혹시 보안실 CCTV 보신 분 있나요?',
       '시체 발견된 위치가 어디였죠?'
     ];
     return generic[Math.floor(Math.random() * generic.length)];
@@ -383,7 +427,6 @@ class AIBotManager {
     const aliveOthers = Array.from(this.room.players.values()).filter(p => p.alive && p.id !== bot.id);
     if (aliveOthers.length === 0) return 'skip';
 
-    // If someone already has votes, sometimes bandwagon
     const tally = new Map();
     for (const target of this.room.votes.values()) {
       if (target !== 'skip' && target !== bot.id) {
@@ -392,29 +435,20 @@ class AIBotManager {
     }
 
     if (bot.role === 'impostor') {
-      // Impostor prefers voting for a crewmate who already has votes or skip
       const crewOthers = aliveOthers.filter(p => p.role !== 'impostor');
       for (const [tid, count] of tally.entries()) {
         const tp = this.room.players.get(tid);
-        if (tp && tp.role !== 'impostor' && count >= 1 && Math.random() < 0.7) {
-          return tid;
-        }
+        if (tp && tp.role !== 'impostor' && count >= 1 && Math.random() < 0.7) return tid;
       }
       if (Math.random() < 0.55) return 'skip';
-      return crewOthers.length > 0
-        ? crewOthers[Math.floor(Math.random() * crewOthers.length)].id
-        : 'skip';
+      return crewOthers.length > 0 ? crewOthers[Math.floor(Math.random() * crewOthers.length)].id : 'skip';
     }
 
-    // Crewmate AI
     if (brain.lastSighting && Date.now() - brain.lastSighting.time < 18000) {
       const suspect = this.room.players.get(brain.lastSighting.id);
-      if (suspect && suspect.alive && Math.random() < 0.45) {
-        return suspect.id;
-      }
+      if (suspect && suspect.alive && Math.random() < 0.45) return suspect.id;
     }
 
-    // Follow majority if strong suspicion
     let topTarget = null;
     let topCount = 0;
     for (const [tid, count] of tally.entries()) {
@@ -423,10 +457,7 @@ class AIBotManager {
         topTarget = tid;
       }
     }
-    if (topTarget && topCount >= 2 && Math.random() < 0.65) {
-      return topTarget;
-    }
-
+    if (topTarget && topCount >= 2 && Math.random() < 0.65) return topTarget;
     if (Math.random() < 0.5) return 'skip';
     return aliveOthers[Math.floor(Math.random() * aliveOthers.length)].id;
   }

@@ -1,21 +1,27 @@
 /**
- * Interactive Touch & Mouse Friendly Task + Sabotage Mini-Games
+ * Interactive Touch & Mouse Friendly Task + 3-Type Authentic Skeld Sabotage Mini-Games
  */
 export class TaskMiniGame {
-  constructor(modalEl, titleEl, bodyEl, onComplete, onCancel, sound) {
+  constructor(modalEl, titleEl, bodyEl, onComplete, onCancel, sound, onReactorHold) {
     this.modalEl = modalEl;
     this.titleEl = titleEl;
     this.bodyEl = bodyEl;
     this.onComplete = onComplete;
     this.onCancel = onCancel;
     this.sound = sound;
+    this.onReactorHold = onReactorHold;
     this.activeTimer = null;
+    this.activeReactorPanelId = null;
   }
 
   close() {
     if (this.activeTimer) {
       clearInterval(this.activeTimer);
       this.activeTimer = null;
+    }
+    if (this.activeReactorPanelId) {
+      this.onReactorHold?.(this.activeReactorPanelId, false);
+      this.activeReactorPanelId = null;
     }
     this.modalEl.classList.add('hidden');
     this.bodyEl.innerHTML = '';
@@ -32,7 +38,7 @@ export class TaskMiniGame {
       setTimeout(() => {
         this.close();
         this.onComplete(taskDef.id, false);
-      }, 650);
+      }, 600);
     };
 
     if (taskDef.type === 'wiring') this.renderWiring(finish);
@@ -42,11 +48,11 @@ export class TaskMiniGame {
     else this.renderDownload(finish);
   }
 
-  openSabotageFix(sabotageType) {
+  openSabotageFix(sabotageType, panelDef) {
     this.close();
     const MAP = window.MAP_DATA;
     const def = MAP.SABOTAGES[sabotageType];
-    this.titleEl.textContent = `🚨 ${def ? def.name : '긴급 수리'}`;
+    this.titleEl.textContent = `🚨 ${panelDef ? panelDef.label : (def ? def.name : '긴급 수리')}`;
     this.modalEl.classList.remove('hidden');
 
     const finish = () => {
@@ -54,18 +60,57 @@ export class TaskMiniGame {
       this.bodyEl.innerHTML = `<div class="task-done-banner">⚡ 복구 완료!</div>`;
       setTimeout(() => {
         this.close();
-        this.onComplete(sabotageType, true);
-      }, 500);
+        this.onComplete(panelDef ? panelDef.id : sabotageType, true);
+      }, 450);
     };
 
     if (sabotageType === 'lights') {
       this.renderLightsFix(finish);
-    } else {
-      this.renderReactorFix(finish);
+    } else if (sabotageType === 'o2') {
+      this.renderO2Keypad(finish);
+    } else if (sabotageType === 'reactor') {
+      this.renderReactorHandScan(panelDef.id);
     }
   }
 
-  // 1. Fix Wiring: tap matching left/right wire colors
+  // Update live 2-pad reactor scan status while modal is open
+  updateReactorStatus(sabotage) {
+    if (!this.activeReactorPanelId) return;
+    if (!sabotage || sabotage.type !== 'reactor') {
+      this.sound?.playTaskComplete();
+      this.activeReactorPanelId = null;
+      this.bodyEl.innerHTML = `<div class="task-done-banner">✅ 원자로 안정화 완료!</div>`;
+      setTimeout(() => {
+        this.close();
+        this.onCancel?.();
+      }, 650);
+      return;
+    }
+    const holds = sabotage.reactorHolds || {};
+    const topEl = this.bodyEl.querySelector('#reactTopState');
+    const botEl = this.bodyEl.querySelector('#reactBotState');
+    if (topEl) topEl.textContent = holds.reactor_top > 0 ? '🟢 상단 스캔 중!' : '⚪ 상단 대기 중';
+    if (botEl) botEl.textContent = holds.reactor_bot > 0 ? '🟢 하단 스캔 중!' : '⚪ 하단 대기 중';
+  }
+
+  renderReactorHandScan(panelId) {
+    this.activeReactorPanelId = panelId;
+    this.onReactorHold?.(panelId, true);
+
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">손바닥 스캔 유지 중! 다른 플레이어가 반대편 원자로 스캐너를 동시에 누르면 즉시 해제됩니다.</p>
+      <div class="reactor-hand-box">
+        <div class="hand-icon">🖐️</div>
+        <div class="hand-pulse-text">스캔 유지 중... (창을 닫지 마세요!)</div>
+      </div>
+      <div class="reactor-status-row">
+        <span id="reactTopState">${panelId === 'reactor_top' ? '🟢 상단 스캔 중!' : '⚪ 상단 대기 중'}</span>
+        <span id="reactBotState">${panelId === 'reactor_bot' ? '🟢 하단 스캔 중!' : '⚪ 하단 대기 중'}</span>
+      </div>
+    `;
+  }
+
+  // 1. Fix Wiring
   renderWiring(finish) {
     const colors = [
       { id: 'red', label: '빨강', hex: '#ef4444' },
@@ -128,7 +173,7 @@ export class TaskMiniGame {
     redraw();
   }
 
-  // 2. Swipe Card: slide range slider smoothly across!
+  // 2. Swipe Card
   renderCardSwipe(finish) {
     let startTime = 0;
     this.bodyEl.innerHTML = `
@@ -229,7 +274,7 @@ export class TaskMiniGame {
         pctEl.textContent = `스캔 중... ${progress}%`;
         fillEl.style.width = `${progress}%`;
       }
-    }, 110);
+    }, 105);
   }
 
   // 5. Fuel / Download Transfer
@@ -265,11 +310,11 @@ export class TaskMiniGame {
           fill.style.width = `${progress}%`;
           text.textContent = `전송 중... ${progress}%`;
         }
-      }, 120);
+      }, 115);
     };
   }
 
-  // Sabotage Fix 1: Lights breakers (turn all 5 switches ON)
+  // Sabotage Fix: Lights breakers
   renderLightsFix(finish) {
     const switches = [false, true, false, false, true].sort(() => Math.random() - 0.5);
     if (switches.every(Boolean)) switches[0] = false;
@@ -298,21 +343,21 @@ export class TaskMiniGame {
     redraw();
   }
 
-  // Sabotage Fix 2: Reactor / O2 emergency keypad code
-  renderReactorFix(finish) {
-    const code = String(Math.floor(1000 + Math.random() * 9000));
+  // Sabotage Fix: O2 keypad
+  renderO2Keypad(finish) {
+    const code = String(Math.floor(10000 + Math.random() * 90000));
     let entered = '';
 
     this.bodyEl.innerHTML = `
-      <p class="task-hint">비상 해제 코드 <strong>${code}</strong> 를 입력하세요!</p>
-      <div class="keypad-display" id="kpDisp">____</div>
+      <p class="task-hint">산소 복구 코드 <strong>${code}</strong> 를 입력하세요!</p>
+      <div class="keypad-display" id="kpDisp">_____</div>
       <div class="keypad-grid" id="kpGrid"></div>
     `;
     const disp = this.bodyEl.querySelector('#kpDisp');
     const grid = this.bodyEl.querySelector('#kpGrid');
 
     const updateDisp = () => {
-      disp.textContent = entered.padEnd(4, '_');
+      disp.textContent = entered.padEnd(5, '_');
     };
 
     const keys = ['1','2','3','4','5','6','7','8','9','C','0','✓'];
@@ -332,7 +377,7 @@ export class TaskMiniGame {
             disp.textContent = '오류! 다시 입력';
             setTimeout(updateDisp, 500);
           }
-        } else if (entered.length < 4) {
+        } else if (entered.length < 5) {
           entered += k;
           updateDisp();
           if (entered === code) finish();

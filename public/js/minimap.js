@@ -1,10 +1,13 @@
 /**
- * 2D Spaceship Minimap Renderer
+ * 2D Authentic Skeld Minimap Renderer
+ * Works both as the always-visible Top-Right HUD Mini-Map AND expanded Map Modal.
+ * Shows ONLY your own position, your uncompleted task `!` markers, and active sabotage alerts.
  */
 export class MinimapRenderer {
-  constructor(canvas) {
+  constructor(canvas, compact = false) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
+    this.compact = compact;
   }
 
   render({ me, myTasks, sabotage, role }) {
@@ -16,11 +19,10 @@ export class MinimapRenderer {
     const h = this.canvas.height;
     ctx.clearRect(0, 0, w, h);
 
-    // Background
-    ctx.fillStyle = '#090f1d';
+    ctx.fillStyle = '#070d1a';
     ctx.fillRect(0, 0, w, h);
 
-    const pad = 12;
+    const pad = this.compact ? 6 : 14;
     const cellW = (w - pad * 2) / MAP.COLS;
     const cellH = (h - pad * 2) / MAP.ROWS;
     const cell = Math.min(cellW, cellH);
@@ -32,19 +34,17 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // Draw grid tiles
+    // Draw Skeld ship grid
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
+        if (ch === '#') continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
-        if (ch === '#') {
-          ctx.fillStyle = '#182235';
-          ctx.fillRect(x, y, cell + 0.5, cell + 0.5);
-        } else {
-          const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
-          ctx.fillStyle = room.floorColor;
-          ctx.fillRect(x, y, cell + 0.5, cell + 0.5);
+        const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
+        ctx.fillStyle = room.floorColor;
+        ctx.fillRect(x, y, cell + 0.6, cell + 0.6);
+        if (!this.compact) {
           ctx.strokeStyle = 'rgba(255,255,255,0.06)';
           ctx.lineWidth = 0.5;
           ctx.strokeRect(x, y, cell, cell);
@@ -52,101 +52,106 @@ export class MinimapRenderer {
       }
     }
 
-    // Room labels
+    // Room labels (full on modal, concise on compact HUD minimap)
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 11px sans-serif';
+    ctx.font = this.compact ? 'bold 7.5px sans-serif' : 'bold 11px sans-serif';
     for (const [code, room] of Object.entries(MAP.ROOMS)) {
       if (code === '.') continue;
       const p = worldToMap(room.center.x, room.center.z);
-      ctx.fillStyle = 'rgba(0,0,0,0.65)';
+      ctx.fillStyle = 'rgba(0,0,0,0.78)';
       ctx.fillText(room.name, p.x + 1, p.y + 1);
-      ctx.fillStyle = '#f8fafc';
+      ctx.fillStyle = '#e2e8f0';
       ctx.fillText(room.name, p.x, p.y);
     }
 
-    // Draw Vents for Impostor
-    if (role === 'impostor') {
+    // Vents shown only to Impostor on expanded map
+    if (role === 'impostor' && !this.compact) {
       for (const v of MAP.VENTS) {
         const p = worldToMap(v.pos.x, v.pos.z);
         ctx.fillStyle = '#f43f5e';
-        ctx.fillRect(p.x - 4, p.y - 3, 8, 6);
+        ctx.fillRect(p.x - 3.5, p.y - 2.5, 7, 5);
         ctx.strokeStyle = '#fff';
         ctx.lineWidth = 1;
-        ctx.strokeRect(p.x - 4, p.y - 3, 8, 6);
+        ctx.strokeRect(p.x - 3.5, p.y - 2.5, 7, 5);
       }
     }
 
-    // Draw CCTV icon in Security
-    const cctvP = worldToMap(MAP.CCTV_CONSOLE.pos.x, MAP.CCTV_CONSOLE.pos.z);
-    ctx.fillStyle = '#818cf8';
-    ctx.beginPath();
-    ctx.arc(cctvP.x, cctvP.y, 4.5, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Draw uncompleted tasks (!)
-    const pulse = 0.75 + Math.sin(performance.now() * 0.008) * 0.25;
-    if (Array.isArray(myTasks)) {
+    // My uncompleted tasks -> yellow `!` badge
+    const pulse = 0.85 + Math.sin(performance.now() * 0.008) * 0.15;
+    if (Array.isArray(myTasks) && role === 'crewmate') {
+      const rBadge = this.compact ? 6.2 : 8.5;
       for (const t of myTasks) {
         if (t.completed) continue;
         const def = MAP.TASKS.find(d => d.id === t.id);
         if (!def) continue;
         const p = worldToMap(def.pos.x, def.pos.z);
-        ctx.fillStyle = role === 'impostor' ? 'rgba(250,204,21,0.45)' : '#facc15';
+
+        ctx.fillStyle = '#facc15';
+        ctx.strokeStyle = '#713f12';
+        ctx.lineWidth = 1.4;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, 6.5 * pulse, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, rBadge * pulse, 0, Math.PI * 2);
         ctx.fill();
+        ctx.stroke();
+
         ctx.fillStyle = '#0f172a';
-        ctx.font = 'bold 10px sans-serif';
+        ctx.font = this.compact ? '900 9px sans-serif' : '900 12px sans-serif';
         ctx.fillText('!', p.x, p.y + 0.5);
       }
     }
 
-    // Draw active sabotage warning
+    // Active sabotage markers on unfixed panels
     if (sabotage && MAP.SABOTAGES[sabotage.type]) {
       const sDef = MAP.SABOTAGES[sabotage.type];
-      const p = worldToMap(sDef.pos.x, sDef.pos.z);
-      ctx.strokeStyle = '#ef4444';
-      ctx.lineWidth = 2.5;
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 9 + Math.sin(performance.now() * 0.014) * 4, 0, Math.PI * 2);
-      ctx.stroke();
-      ctx.fillStyle = '#ef4444';
-      ctx.beginPath();
-      ctx.arc(p.x, p.y, 6, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillStyle = '#fff';
-      ctx.font = 'bold 10px sans-serif';
-      ctx.fillText('⚡', p.x, p.y + 0.5);
+      const fixedSet = new Set(sabotage.fixedPanels || []);
+      const rBase = this.compact ? 6.5 : 9;
+      for (const pn of sDef.panels) {
+        if (fixedSet.has(pn.id)) continue;
+        const p = worldToMap(pn.pos.x, pn.pos.z);
+        ctx.strokeStyle = '#ef4444';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, rBase + Math.sin(performance.now() * 0.015) * 3, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ef4444';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, this.compact ? 4.5 : 6.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.fillStyle = '#fff';
+        ctx.font = this.compact ? 'bold 8px sans-serif' : 'bold 10px sans-serif';
+        ctx.fillText('⚡', p.x, p.y + 0.5);
+      }
     }
 
-    // Draw my player position + facing arrow
+    // ONLY my own current position + facing direction arrow!
     if (me) {
       const p = worldToMap(me.x, me.z);
       const colorDef = MAP.COLORS.find(c => c.id === me.color) || MAP.COLORS[0];
       ctx.save();
       ctx.translate(p.x, p.y);
-      // Forward direction in world is (-sin(yaw), -cos(yaw))
       const angle = Math.atan2(-Math.cos(me.yaw), -Math.sin(me.yaw));
       ctx.rotate(angle);
 
-      // View cone
-      ctx.fillStyle = 'rgba(96, 165, 250, 0.28)';
+      const coneR = this.compact ? 14 : 24;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
       ctx.beginPath();
       ctx.moveTo(0, 0);
-      ctx.arc(0, 0, 22, -0.5, 0.5);
+      ctx.arc(0, 0, coneR, -0.5, 0.5);
       ctx.closePath();
       ctx.fill();
 
-      // Arrow body
+      const s = this.compact ? 0.72 : 1.05;
       ctx.fillStyle = colorDef.hex;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 2;
+      ctx.lineWidth = 1.8;
       ctx.beginPath();
-      ctx.moveTo(8, 0);
-      ctx.lineTo(-6, -5);
-      ctx.lineTo(-3, 0);
-      ctx.lineTo(-6, 5);
+      ctx.moveTo(8 * s, 0);
+      ctx.lineTo(-6 * s, -5 * s);
+      ctx.lineTo(-3 * s, 0);
+      ctx.lineTo(-6 * s, 5 * s);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();

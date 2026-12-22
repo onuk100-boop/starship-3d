@@ -1,7 +1,8 @@
 import * as THREE from '/vendor/three/three.module.min.js';
 
 /**
- * STARSHIP 3D - Mobile-Optimized First-Person Three.js Spaceship Engine
+ * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
+ * Includes bloody dead bodies, 3D slicing kill animation, ghosts & 3-type Skeld sabotage panels.
  */
 export class SpaceshipEngine3D {
   constructor(canvas) {
@@ -10,17 +11,14 @@ export class SpaceshipEngine3D {
 
     this.scene = new THREE.Scene();
     this.scene.background = new THREE.Color(0x070b14);
-    this.scene.fog = new THREE.Fog(0x0c1426, 16, 44);
+    this.scene.fog = new THREE.Fog(0x0c1426, 18, 48);
 
-    // Main 1st-person camera
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 80);
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 85);
     this.camera.rotation.order = 'YXZ';
 
-    // Secondary CCTV camera
-    this.cctvCamera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 60);
-    this.activeCCTVIndex = -1; // -1 = normal 1st person
+    this.cctvCamera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 65);
+    this.activeCCTVIndex = -1;
 
-    // Renderer tuned for crisp visuals + high mobile FPS
     this.renderer = new THREE.WebGLRenderer({
       canvas: this.canvas,
       antialias: true,
@@ -29,7 +27,6 @@ export class SpaceshipEngine3D {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
 
-    // Dynamic lights
     this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.15);
     this.scene.add(this.hemiLight);
 
@@ -37,20 +34,19 @@ export class SpaceshipEngine3D {
     this.scene.add(this.ambientLight);
 
     this.dirLight = new THREE.DirectionalLight(0xe0f2fe, 0.45);
-    this.dirLight.position.set(20, 35, 15);
+    this.dirLight.position.set(25, 38, 18);
     this.scene.add(this.dirLight);
 
-    // Player personal headlamp (crucial during Lights Out sabotage!)
     this.headLight = new THREE.PointLight(0xf8fafc, 1.4, 15, 1.4);
     this.scene.add(this.headLight);
 
-    // Entity containers
-    this.playerMeshes = new Map(); // id -> { group, leftLeg, rightLeg, label, data, targetPos, targetYaw }
-    this.bodyMeshes = new Map();   // bodyId -> Group
-    this.taskBeacons = new Map();  // taskId -> Mesh
-    this.sabotageBeacons = {};     // lights/reactor -> Mesh
-    this.cctvLeds = [];            // blinking red LEDs on ceiling cams
+    this.playerMeshes = new Map();
+    this.bodyMeshes = new Map();
+    this.taskBeacons = new Map();
+    this.sabotageBeacons = new Map(); // panelId -> Mesh
+    this.cctvLeds = [];
     this.cctvActive = false;
+    this.sliceEffects = []; // active 3D slicing animations
 
     this.wallTex = this.createSciFiWallTexture();
     this.floorTex = this.createSciFiFloorTexture();
@@ -79,17 +75,14 @@ export class SpaceshipEngine3D {
     ctx.fillStyle = '#334155';
     ctx.fillRect(0, 0, 256, 256);
 
-    // Upper & lower wall panels
     ctx.fillStyle = '#3f4f66';
     ctx.fillRect(8, 12, 240, 108);
     ctx.fillStyle = '#293548';
     ctx.fillRect(8, 136, 240, 108);
 
-    // Glowing cyan sci-fi trim strip in middle
     ctx.fillStyle = '#38bdf8';
     ctx.fillRect(0, 122, 256, 8);
 
-    // Subtle rivets & seam lines
     ctx.strokeStyle = '#1e293b';
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, 252, 252);
@@ -131,7 +124,7 @@ export class SpaceshipEngine3D {
     return tex;
   }
 
-  createTextSprite(text, subText = '', bgColor = 'rgba(15,23,42,0.82)', textColor = '#f8fafc', borderColor = '#38bdf8') {
+  createTextSprite(text, subText = '', bgColor = 'rgba(15,23,42,0.84)', textColor = '#f8fafc', borderColor = '#38bdf8') {
     const c = document.createElement('canvas');
     c.width = 512;
     c.height = 140;
@@ -152,12 +145,12 @@ export class SpaceshipEngine3D {
     ctx.fillStyle = textColor;
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = 'bold 54px sans-serif';
+    ctx.font = 'bold 50px sans-serif';
     ctx.fillText(text, 256, subText ? 54 : 72);
 
     if (subText) {
       ctx.fillStyle = '#94a3b8';
-      ctx.font = 'bold 26px sans-serif';
+      ctx.font = 'bold 24px sans-serif';
       ctx.fillText(subText, 256, 102);
     }
 
@@ -169,12 +162,12 @@ export class SpaceshipEngine3D {
   }
 
   buildStarfield() {
-    const count = 400;
+    const count = 420;
     const positions = new Float32Array(count * 3);
     for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 140 + 30;
+      positions[i * 3] = (Math.random() - 0.5) * 160 + 40;
       positions[i * 3 + 1] = Math.random() * 25 - 6;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 120 + 20;
+      positions[i * 3 + 2] = (Math.random() - 0.5) * 140 + 30;
     }
     const geo = new THREE.BufferGeometry();
     geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
@@ -187,13 +180,13 @@ export class SpaceshipEngine3D {
     const T = MAP.TILE_SIZE;
     const H = MAP.WALL_HEIGHT;
 
-    // 1. Merge adjacent walls horizontally per row for low draw calls
     const wallMat = new THREE.MeshStandardMaterial({
       map: this.wallTex,
       roughness: 0.55,
       metalness: 0.25
     });
 
+    // 1. Merged row walls
     for (let r = 0; r < MAP.ROWS; r++) {
       let c = 0;
       while (c < MAP.COLS) {
@@ -211,8 +204,8 @@ export class SpaceshipEngine3D {
       }
     }
 
-    // 2. Floor & Ceiling grouped by room code
-    const floorGeosByRoom = {};
+    // 2. Merged floors per room
+    const floorMats = {};
     for (let r = 0; r < MAP.ROWS; r++) {
       let c = 0;
       while (c < MAP.COLS) {
@@ -222,8 +215,8 @@ export class SpaceshipEngine3D {
           while (c < MAP.COLS && MAP.GRID[r][c] === ch) c++;
           const runLen = c - startC;
           const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
-          if (!floorGeosByRoom[ch]) {
-            floorGeosByRoom[ch] = new THREE.MeshStandardMaterial({
+          if (!floorMats[ch]) {
+            floorMats[ch] = new THREE.MeshStandardMaterial({
               color: new THREE.Color(room.floorColor),
               map: this.floorTex,
               roughness: 0.72,
@@ -231,7 +224,7 @@ export class SpaceshipEngine3D {
             });
           }
           const fGeo = new THREE.PlaneGeometry(runLen * T, T);
-          const fMesh = new THREE.Mesh(fGeo, floorGeosByRoom[ch]);
+          const fMesh = new THREE.Mesh(fGeo, floorMats[ch]);
           fMesh.rotation.x = -Math.PI / 2;
           fMesh.position.set((startC + runLen / 2) * T, 0, (r + 0.5) * T);
           this.scene.add(fMesh);
@@ -241,7 +234,7 @@ export class SpaceshipEngine3D {
       }
     }
 
-    // Single crisp spaceship ceiling plane
+    // Ceiling
     const ceilGeo = new THREE.PlaneGeometry(MAP.COLS * T, MAP.ROWS * T);
     const ceilMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.85 });
     const ceil = new THREE.Mesh(ceilGeo, ceilMat);
@@ -249,25 +242,23 @@ export class SpaceshipEngine3D {
     ceil.position.set((MAP.COLS * T) / 2, H, (MAP.ROWS * T) / 2);
     this.scene.add(ceil);
 
-    // 3. Hanging Room Signs + Ceiling Light Panels
+    // 3. Room Ceiling Lights + Signs for all 14 Skeld Rooms
     for (const [code, room] of Object.entries(MAP.ROOMS)) {
       if (code === '.') continue;
-      // Glowing ceiling panel
       const lightPanel = new THREE.Mesh(
-        new THREE.BoxGeometry(2.6, 0.1, 1.0),
+        new THREE.BoxGeometry(2.4, 0.1, 0.9),
         new THREE.MeshBasicMaterial({ color: room.accent })
       );
       lightPanel.position.set(room.center.x, H - 0.06, room.center.z);
       this.scene.add(lightPanel);
 
-      // Floating room label near ceiling
       const sign = this.createTextSprite(room.name, room.eng, 'rgba(15,23,42,0.85)', '#ffffff', room.accent);
-      sign.position.set(room.center.x, H - 0.85, room.center.z);
-      sign.scale.set(2.8, 0.78, 1);
+      sign.position.set(room.center.x, H - 0.82, room.center.z);
+      sign.scale.set(2.5, 0.7, 1);
       this.scene.add(sign);
     }
 
-    // 4. Cafeteria Emergency Table + Button
+    // 4. Cafeteria Emergency Table + Red Button
     const eb = MAP.EMERGENCY_BUTTON;
     const tableGroup = new THREE.Group();
     tableGroup.position.set(eb.x, 0, eb.z);
@@ -312,34 +303,32 @@ export class SpaceshipEngine3D {
         g.add(pad);
       } else {
         const stand = new THREE.Mesh(
-          new THREE.BoxGeometry(0.75, 1.25, 0.55),
+          new THREE.BoxGeometry(0.72, 1.25, 0.52),
           new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.4, roughness: 0.4 })
         );
         stand.position.y = 0.625;
         g.add(stand);
 
         const screen = new THREE.Mesh(
-          new THREE.BoxGeometry(0.62, 0.46, 0.6),
+          new THREE.BoxGeometry(0.6, 0.44, 0.58),
           new THREE.MeshBasicMaterial({ color: 0x38bdf8 })
         );
         screen.position.y = 1.05;
         g.add(screen);
       }
 
-      // Pulsing golden beacon ring (shown only if this task is assigned & incomplete for local player)
       const beacon = new THREE.Mesh(
         new THREE.OctahedronGeometry(0.28, 0),
-        new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: false })
+        new THREE.MeshBasicMaterial({ color: 0xfacc15 })
       );
       beacon.position.y = 1.95;
       beacon.visible = false;
       g.add(beacon);
       this.taskBeacons.set(t.id, beacon);
-
       this.scene.add(g);
     }
 
-    // 6. Security CCTV Console + 4 Ceiling Cameras
+    // 6. Security CCTV Console + 4 Skeld Cameras
     const cc = MAP.CCTV_CONSOLE;
     const cctvDesk = new THREE.Group();
     cctvDesk.position.set(cc.pos.x, 0, cc.pos.z);
@@ -363,7 +352,6 @@ export class SpaceshipEngine3D {
     cctvDesk.add(cctvSign);
     this.scene.add(cctvDesk);
 
-    // 4 ceiling cameras with blinking LED
     for (const camDef of MAP.CCTV_CAMERAS) {
       const camGroup = new THREE.Group();
       camGroup.position.set(camDef.pos.x, H - 0.35, camDef.pos.z);
@@ -383,55 +371,61 @@ export class SpaceshipEngine3D {
       this.scene.add(camGroup);
     }
 
-    // 7. Vents (floor grates)
+    // 7. Vents
     for (const v of MAP.VENTS) {
       const vent = new THREE.Mesh(
-        new THREE.BoxGeometry(1.05, 0.08, 0.78),
+        new THREE.BoxGeometry(1.0, 0.08, 0.74),
         new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 })
       );
       vent.position.set(v.pos.x, 0.04, v.pos.z);
       this.scene.add(vent);
 
-      // Slats
       for (let i = -2; i <= 2; i++) {
         const slat = new THREE.Mesh(
-          new THREE.BoxGeometry(0.88, 0.1, 0.06),
+          new THREE.BoxGeometry(0.84, 0.1, 0.06),
           new THREE.MeshBasicMaterial({ color: 0x0f172a })
         );
-        slat.position.set(v.pos.x, 0.05, v.pos.z + i * 0.14);
+        slat.position.set(v.pos.x, 0.05, v.pos.z + i * 0.13);
         this.scene.add(slat);
       }
     }
 
-    // 8. Sabotage Repair Panels (Electrical Lights + O2 Reactor)
-    for (const [sType, sDef] of Object.entries(MAP.SABOTAGES)) {
-      const sg = new THREE.Group();
-      sg.position.set(sDef.pos.x, 0, sDef.pos.z);
+    // 8. Authentic Skeld Sabotage Panels (Lights + 2 Reactor Pads + 2 O2 Pads)
+    for (const sDef of Object.values(MAP.SABOTAGES)) {
+      for (const pn of sDef.panels) {
+        const sg = new THREE.Group();
+        sg.position.set(pn.pos.x, 0, pn.pos.z);
 
-      const panel = new THREE.Mesh(
-        new THREE.BoxGeometry(0.85, 1.45, 0.55),
-        new THREE.MeshStandardMaterial({ color: 0x7f1d1d, metalness: 0.4, roughness: 0.4 })
-      );
-      panel.position.y = 0.725;
-      sg.add(panel);
+        const panelColor = sDef.id === 'lights' ? 0x854d0e : sDef.id === 'o2' ? 0x14532d : 0x7f1d1d;
+        const panel = new THREE.Mesh(
+          new THREE.BoxGeometry(0.8, 1.45, 0.5),
+          new THREE.MeshStandardMaterial({ color: panelColor, metalness: 0.4, roughness: 0.4 })
+        );
+        panel.position.y = 0.725;
+        sg.add(panel);
 
-      const beacon = new THREE.Mesh(
-        new THREE.SphereGeometry(0.32, 12, 12),
-        new THREE.MeshBasicMaterial({ color: 0xef4444 })
-      );
-      beacon.position.y = 2.05;
-      beacon.visible = false;
-      sg.add(beacon);
-      this.sabotageBeacons[sType] = beacon;
+        const screenMat = new THREE.MeshBasicMaterial({
+          color: sDef.id === 'lights' ? 0xfacc15 : sDef.id === 'o2' ? 0x4ade80 : 0xef4444
+        });
+        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.54), screenMat);
+        screen.position.y = 1.08;
+        sg.add(screen);
 
-      this.scene.add(sg);
+        const beacon = new THREE.Mesh(
+          new THREE.SphereGeometry(0.32, 12, 12),
+          new THREE.MeshBasicMaterial({ color: 0xef4444 })
+        );
+        beacon.position.y = 2.05;
+        beacon.visible = false;
+        sg.add(beacon);
+        this.sabotageBeacons.set(pn.id, beacon);
+
+        this.scene.add(sg);
+      }
     }
   }
 
-  /**
-   * Build stylized 3D Among Us bean character with visor, backpack, legs, hat & floating nameplate
-   */
-  createPlayerMesh(player, viewerIsImpostor) {
+  createPlayerMesh(player, revealImpostors) {
     const MAP = this.MAP;
     const colorDef = MAP.COLORS.find(c => c.id === player.color) || MAP.COLORS[0];
     const group = new THREE.Group();
@@ -444,12 +438,10 @@ export class SpaceshipEngine3D {
       opacity: 1.0
     });
 
-    // Capsule torso
     const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.38, 0.55, 8, 16), bodyMat);
     torso.position.y = 1.05;
     group.add(torso);
 
-    // Visor (+Z is front of model)
     const visorMat = new THREE.MeshStandardMaterial({
       color: 0xbae6fd,
       emissive: 0x0284c7,
@@ -463,12 +455,10 @@ export class SpaceshipEngine3D {
     visor.position.set(0, 1.24, 0.31);
     group.add(visor);
 
-    // Backpack (-Z is back)
     const pack = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.58, 0.24), bodyMat);
     pack.position.set(0, 1.02, -0.36);
     group.add(pack);
 
-    // Legs
     const legGeo = new THREE.CapsuleGeometry(0.14, 0.26, 6, 10);
     const leftLeg = new THREE.Mesh(legGeo, bodyMat);
     leftLeg.position.set(-0.18, 0.32, 0);
@@ -478,20 +468,20 @@ export class SpaceshipEngine3D {
     rightLeg.position.set(0.18, 0.32, 0);
     group.add(rightLeg);
 
-    // Hat on head (y ~ 1.72)
     const hatGroup = this.createHatMesh(player.hat);
     if (hatGroup) {
       hatGroup.position.y = 1.66;
       group.add(hatGroup);
     }
 
-    // Nameplate
-    const isPartnerImp = viewerIsImpostor && player.role === 'impostor';
-    const nameColor = isPartnerImp ? '#f87171' : '#f8fafc';
-    const borderColor = isPartnerImp ? '#ef4444' : colorDef.hex;
-    const label = this.createTextSprite(player.name, '', 'rgba(15,23,42,0.78)', nameColor, borderColor);
+    // Impostor name is highlighted red for fellow Impostors AND for Ghosts!
+    const showImpTag = revealImpostors && player.role === 'impostor';
+    const labelText = showImpTag ? `🔪 ${player.name}` : player.name;
+    const nameColor = showImpTag ? '#f87171' : '#f8fafc';
+    const borderColor = showImpTag ? '#ef4444' : colorDef.hex;
+    const label = this.createTextSprite(labelText, '', 'rgba(15,23,42,0.8)', nameColor, borderColor);
     label.position.set(0, 2.25, 0);
-    label.scale.set(1.75, 0.44, 1);
+    label.scale.set(1.85, 0.45, 1);
     group.add(label);
 
     return {
@@ -505,6 +495,7 @@ export class SpaceshipEngine3D {
       hat: player.hat,
       name: player.name,
       role: player.role,
+      revealImpostors,
       targetPos: new THREE.Vector3(player.x || 0, 0, player.z || 0),
       targetYaw: player.yaw || 0,
       walkPhase: 0
@@ -577,43 +568,154 @@ export class SpaceshipEngine3D {
     return g;
   }
 
+  /**
+   * Dead Body with classic half-bean + white bone + crimson blood pool & splatter!
+   */
   createDeadBodyMesh(body) {
     const MAP = this.MAP;
     const colorDef = MAP.COLORS.find(c => c.id === body.color) || MAP.COLORS[0];
     const g = new THREE.Group();
     g.position.set(body.x, 0, body.z);
 
+    // Blood pool underneath & splatter spots around the corpse
+    const bloodMat = new THREE.MeshBasicMaterial({ color: 0x991b1b, transparent: true, opacity: 0.92 });
+    const brightBloodMat = new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.88 });
+
+    const mainPool = new THREE.Mesh(new THREE.CircleGeometry(0.82, 20), bloodMat);
+    mainPool.rotation.x = -Math.PI / 2;
+    mainPool.position.y = 0.02;
+    g.add(mainPool);
+
+    const innerPool = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16), brightBloodMat);
+    innerPool.rotation.x = -Math.PI / 2;
+    innerPool.position.set(0.14, 0.025, 0.08);
+    g.add(innerPool);
+
+    const splats = [
+      [0.85, 0.35, 0.24], [-0.78, 0.42, 0.2], [0.42, -0.82, 0.26],
+      [-0.55, -0.68, 0.18], [1.05, -0.22, 0.14], [-0.96, -0.15, 0.15]
+    ];
+    for (const [sx, sz, sr] of splats) {
+      const sp = new THREE.Mesh(new THREE.CircleGeometry(sr, 12), bloodMat);
+      sp.rotation.x = -Math.PI / 2;
+      sp.position.set(sx, 0.022, sz);
+      g.add(sp);
+    }
+
+    // Lower half of sliced body
     const mat = new THREE.MeshStandardMaterial({ color: new THREE.Color(colorDef.hex), roughness: 0.4 });
-    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.45, 14), mat);
-    lower.position.y = 0.22;
+    const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.36, 0.46, 14), mat);
+    lower.position.y = 0.23;
     g.add(lower);
 
-    // Classic white bone sticking out
+    // Dark red sliced top cap
+    const cutCap = new THREE.Mesh(new THREE.CircleGeometry(0.37, 14), brightBloodMat);
+    cutCap.rotation.x = -Math.PI / 2;
+    cutCap.position.y = 0.465;
+    g.add(cutCap);
+
+    // White bone sticking up
     const boneMat = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.3 });
-    const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 0.42, 8), boneMat);
-    bone.position.y = 0.56;
+    const bone = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.42, 8), boneMat);
+    bone.position.y = 0.62;
     g.add(bone);
-    const knob1 = new THREE.Mesh(new THREE.SphereGeometry(0.09, 8, 8), boneMat);
-    knob1.position.set(-0.07, 0.74, 0);
+    const knob1 = new THREE.Mesh(new THREE.SphereGeometry(0.095, 8, 8), boneMat);
+    knob1.position.set(-0.075, 0.81, 0);
     g.add(knob1);
     const knob2 = knob1.clone();
-    knob2.position.set(0.07, 0.74, 0);
+    knob2.position.set(0.075, 0.81, 0);
     g.add(knob2);
 
     return g;
   }
 
+  /**
+   * 3D Slicing-in-Half Kill Animation (glowing red slash + flying upper half + blood burst!)
+   */
+  spawnKillSliceEffect(x, z, victimColorId) {
+    const colorDef = this.MAP.COLORS.find(c => c.id === victimColorId) || this.MAP.COLORS[0];
+    const group = new THREE.Group();
+    group.position.set(x, 0, z);
+
+    // Upper torso being sliced off and flying away
+    const upperGroup = new THREE.Group();
+    upperGroup.position.set(0, 0.95, 0);
+    const topMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(colorDef.hex),
+      roughness: 0.35,
+      transparent: true,
+      opacity: 1
+    });
+    const upperBody = new THREE.Mesh(new THREE.SphereGeometry(0.39, 14, 12, 0, Math.PI * 2, 0, Math.PI * 0.62), topMat);
+    upperGroup.add(upperBody);
+    const visor = new THREE.Mesh(
+      new THREE.BoxGeometry(0.46, 0.24, 0.22),
+      new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 1 })
+    );
+    visor.position.set(0, 0.14, 0.3);
+    upperGroup.add(visor);
+    group.add(upperGroup);
+
+    // Crimson blade slash arc
+    const slashMat = new THREE.MeshBasicMaterial({ color: 0xff1e42, side: THREE.DoubleSide, transparent: true, opacity: 0.95 });
+    const slash = new THREE.Mesh(new THREE.RingGeometry(0.45, 1.35, 24, 1, 0, Math.PI * 1.15), slashMat);
+    slash.rotation.x = -Math.PI / 2 + 0.18;
+    slash.position.y = 0.72;
+    group.add(slash);
+
+    // Spraying blood droplets
+    const droplets = [];
+    const dropGeo = new THREE.SphereGeometry(0.075, 6, 6);
+    const dropMat = new THREE.MeshBasicMaterial({ color: 0xdc2626, transparent: true, opacity: 0.95 });
+    for (let i = 0; i < 14; i++) {
+      const m = new THREE.Mesh(dropGeo, dropMat);
+      m.position.set(0, 0.75, 0);
+      const ang = (i / 14) * Math.PI * 2 + Math.random() * 0.4;
+      const spd = 1.6 + Math.random() * 2.2;
+      group.add(m);
+      droplets.push({
+        mesh: m,
+        vx: Math.cos(ang) * spd,
+        vy: 1.8 + Math.random() * 2.2,
+        vz: Math.sin(ang) * spd
+      });
+    }
+
+    this.scene.add(group);
+    this.sliceEffects.push({
+      group,
+      upperGroup,
+      topMat,
+      visorMat: visor.material,
+      slash,
+      slashMat,
+      droplets,
+      dropMat,
+      age: 0,
+      duration: 1.25
+    });
+  }
+
   syncPlayers(players, myId, viewerIsImpostor, viewerAlive) {
     const activeIds = new Set();
+    // Both Impostors AND Ghosts see who the Impostor(s) are!
+    const revealImpostors = viewerIsImpostor || !viewerAlive;
 
     for (const p of players) {
-      if (p.id === myId) continue; // Don't render own body in 1st-person
+      if (p.id === myId) continue;
       activeIds.add(p.id);
 
       let entry = this.playerMeshes.get(p.id);
-      if (!entry || entry.color !== p.color || entry.hat !== p.hat || entry.name !== p.name || entry.role !== p.role) {
+      if (
+        !entry ||
+        entry.color !== p.color ||
+        entry.hat !== p.hat ||
+        entry.name !== p.name ||
+        entry.role !== p.role ||
+        entry.revealImpostors !== revealImpostors
+      ) {
         if (entry) this.scene.remove(entry.group);
-        entry = this.createPlayerMesh(p, viewerIsImpostor);
+        entry = this.createPlayerMesh(p, revealImpostors);
         entry.group.position.set(p.x, 0, p.z);
         this.scene.add(entry.group);
         this.playerMeshes.set(p.id, entry);
@@ -624,9 +726,9 @@ export class SpaceshipEngine3D {
       entry.alive = p.alive;
       entry.inVent = Boolean(p.inVent);
 
-      // Visibility rules:
-      // - In vent -> hidden
-      // - Ghost -> only visible if viewer is also dead
+      // Visibility:
+      // - In vent -> invisible
+      // - Ghost -> invisible to living players, visible semi-transparently to other ghosts!
       if (p.inVent) {
         entry.group.visible = false;
       } else if (!p.alive) {
@@ -678,13 +780,12 @@ export class SpaceshipEngine3D {
   }
 
   setCCTVViewIndex(idx) {
-    this.activeCCTVIndex = idx; // -1 = 1st person, 0..3 = CCTV camera
+    this.activeCCTVIndex = idx;
   }
 
   renderFrame({ me, sabotage, role, dt }) {
     const now = performance.now();
 
-    // 1. Update camera & headlight
     if (me) {
       const bob = me.moving && me.alive && !me.inVent ? Math.sin(now * 0.014) * 0.045 : 0;
       const eyeY = me.inVent ? 0.55 : (this.MAP.EYE_HEIGHT + bob);
@@ -694,15 +795,13 @@ export class SpaceshipEngine3D {
       this.headLight.position.set(me.x, eyeY + 0.2, me.z);
     }
 
-    // 2. Smoothly interpolate other players & animate walking feet
+    // Interpolate players
     const lerpAlpha = Math.min(1, dt * 14);
     for (const entry of this.playerMeshes.values()) {
       const prevX = entry.group.position.x;
       const prevZ = entry.group.position.z;
       entry.group.position.x = THREE.MathUtils.lerp(prevX, entry.targetPos.x, lerpAlpha);
       entry.group.position.z = THREE.MathUtils.lerp(prevZ, entry.targetPos.z, lerpAlpha);
-
-      // Ghosts float gently
       entry.group.position.y = entry.alive ? 0 : (0.3 + Math.sin(now * 0.005) * 0.14);
 
       const moved = Math.hypot(entry.group.position.x - prevX, entry.group.position.z - prevZ);
@@ -715,14 +814,12 @@ export class SpaceshipEngine3D {
         entry.rightLeg.rotation.x *= 0.82;
       }
 
-      // Smooth yaw rotation (server yaw: atan2(dx, dz) -> Three.js +Z forward matches rotation.y = yaw)
       let diff = entry.targetYaw - entry.group.rotation.y;
       while (diff > Math.PI) diff -= Math.PI * 2;
       while (diff < -Math.PI) diff += Math.PI * 2;
       entry.group.rotation.y += diff * Math.min(1, dt * 12);
 
-      // Hide distant nameplates during Lights Out for Crewmates
-      if (sabotage && sabotage.type === 'lights' && role !== 'impostor' && me) {
+      if (sabotage && sabotage.type === 'lights' && role !== 'impostor' && me?.alive) {
         const dist = Math.hypot(entry.group.position.x - me.x, entry.group.position.z - me.z);
         entry.label.visible = dist < 5.5;
       } else {
@@ -730,31 +827,71 @@ export class SpaceshipEngine3D {
       }
     }
 
-    // 3. Spin task beacons & sabotage beacons
+    // Animate 3D kill slice effects
+    for (let i = this.sliceEffects.length - 1; i >= 0; i--) {
+      const fx = this.sliceEffects[i];
+      fx.age += dt;
+      const t = fx.age / fx.duration;
+      if (t >= 1) {
+        this.scene.remove(fx.group);
+        this.sliceEffects.splice(i, 1);
+        continue;
+      }
+      // Slash sweeps rapidly then fades
+      fx.slash.rotation.z += dt * 18;
+      fx.slashMat.opacity = Math.max(0, 1 - t * 3.2);
+      // Upper half flies upward/sideways & spins
+      fx.upperGroup.position.y = 0.95 + t * 1.15 - t * t * 1.4;
+      fx.upperGroup.position.x = t * 0.75;
+      fx.upperGroup.rotation.z = -t * 3.8;
+      fx.upperGroup.rotation.x = t * 1.6;
+      const fade = Math.max(0, 1 - Math.max(0, (t - 0.45) / 0.55));
+      fx.topMat.opacity = fade;
+      fx.visorMat.opacity = fade;
+      // Droplets fall with gravity
+      fx.dropMat.opacity = Math.max(0, 1 - t);
+      for (const d of fx.droplets) {
+        d.vy -= 9.5 * dt;
+        d.mesh.position.x += d.vx * dt;
+        d.mesh.position.y = Math.max(0.04, d.mesh.position.y + d.vy * dt);
+        d.mesh.position.z += d.vz * dt;
+      }
+    }
+
+    // Spin task beacons
     for (const mesh of this.taskBeacons.values()) {
       if (mesh.visible) {
         mesh.rotation.y += dt * 2.2;
         mesh.position.y = 1.9 + Math.sin(now * 0.006) * 0.14;
       }
     }
-    for (const [sType, beacon] of Object.entries(this.sabotageBeacons)) {
-      const isAct = Boolean(sabotage && sabotage.type === sType);
-      beacon.visible = isAct;
-      if (isAct) {
+
+    // Active sabotage beacons (only show on unfixed panels of active sabotage!)
+    const activePanelIds = new Set();
+    if (sabotage && this.MAP.SABOTAGES[sabotage.type]) {
+      const fixed = new Set(sabotage.fixedPanels || []);
+      for (const pn of this.MAP.SABOTAGES[sabotage.type].panels) {
+        if (!fixed.has(pn.id)) activePanelIds.add(pn.id);
+      }
+    }
+    for (const [panelId, beacon] of this.sabotageBeacons.entries()) {
+      const show = activePanelIds.has(panelId);
+      beacon.visible = show;
+      if (show) {
         const s = 0.85 + Math.sin(now * 0.015) * 0.25;
         beacon.scale.set(s, s, s);
       }
     }
 
-    // 4. Blinking red LED on ceiling CCTV cameras when anyone watches CCTV
+    // Blinking red LED on ceiling CCTV cameras
     const blinkOn = this.cctvActive && Math.floor(now / 450) % 2 === 0;
     for (const led of this.cctvLeds) {
       led.material.color.setHex(blinkOn ? 0xef4444 : 0x334155);
     }
 
-    // 5. Dynamic Lighting for Sabotages (Lights Out vs Reactor vs Normal)
+    // Dynamic Lighting for Sabotages
     const isLightsOut = sabotage && sabotage.type === 'lights' && role !== 'impostor' && me?.alive;
-    const isReactor = sabotage && sabotage.type === 'reactor';
+    const isEmergency = sabotage && (sabotage.type === 'reactor' || sabotage.type === 'o2');
 
     if (isLightsOut && this.activeCCTVIndex < 0) {
       this.hemiLight.intensity = 0.08;
@@ -766,7 +903,7 @@ export class SpaceshipEngine3D {
       this.scene.fog.near = 2.0;
       this.scene.fog.far = 9.0;
       this.scene.fog.color.setHex(0x020617);
-    } else if (isReactor) {
+    } else if (isEmergency) {
       const alarm = 0.5 + 0.5 * Math.sin(now * 0.008);
       this.hemiLight.intensity = 0.9;
       this.ambientLight.intensity = 0.55;
@@ -774,8 +911,8 @@ export class SpaceshipEngine3D {
       this.dirLight.intensity = 0.35;
       this.headLight.intensity = 1.2;
       this.headLight.distance = 16;
-      this.scene.fog.near = 14;
-      this.scene.fog.far = 42;
+      this.scene.fog.near = 16;
+      this.scene.fog.far = 46;
       this.scene.fog.color.setHex(0x280c12);
     } else {
       this.hemiLight.intensity = 1.15;
@@ -784,12 +921,11 @@ export class SpaceshipEngine3D {
       this.dirLight.intensity = 0.45;
       this.headLight.intensity = 1.3;
       this.headLight.distance = 16;
-      this.scene.fog.near = 16;
-      this.scene.fog.far = 46;
+      this.scene.fog.near = 18;
+      this.scene.fog.far = 48;
       this.scene.fog.color.setHex(0x0c1426);
     }
 
-    // 6. Render either CCTV camera or 1st-person player camera
     if (this.activeCCTVIndex >= 0 && this.activeCCTVIndex < this.MAP.CCTV_CAMERAS.length) {
       const camDef = this.MAP.CCTV_CAMERAS[this.activeCCTVIndex];
       this.cctvCamera.position.set(camDef.pos.x, camDef.pos.y, camDef.pos.z);
