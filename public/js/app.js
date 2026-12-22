@@ -34,6 +34,7 @@ let lastPhase = null;
 let lastMoveSend = 0;
 let lastSabotageAlarm = 0;
 let serverClockOffset = 0;
+let latestAdminCounts = {};
 let taskListCollapsed = window.innerWidth < 720;
 
 function serverNow() {
@@ -93,6 +94,7 @@ if (urlRoom) $('inputRoomCode').value = urlRoom;
 const engine = new SpaceshipEngine3D($('gameCanvas'));
 const hudMiniMap = new MinimapRenderer($('hudMiniMapCanvas'), true);
 const expandedMiniMap = new MinimapRenderer($('minimapCanvas'), false);
+const adminMapRenderer = new MinimapRenderer($('adminMapCanvas'), false);
 
 const taskMiniGame = new TaskMiniGame(
   $('modalTask'),
@@ -110,6 +112,9 @@ const taskMiniGame = new TaskMiniGame(
   sound,
   (panelId, holding) => {
     socket.emit('set_reactor_hold', { panelId, holding });
+  },
+  (scanning) => {
+    socket.emit('set_scanning', { active: scanning });
   }
 );
 
@@ -137,6 +142,7 @@ function isInActive3D() {
   if (!roomState || roomState.phase !== 'playing') return false;
   if (!$('modalTask').classList.contains('hidden')) return false;
   if (!$('modalMinimap').classList.contains('hidden')) return false;
+  if (!$('modalAdminMap').classList.contains('hidden')) return false;
   if (!$('modalSettings').classList.contains('hidden')) return false;
   if (!$('modalSabotage').classList.contains('hidden')) return false;
   if (isWatchingCCTV) return false;
@@ -696,9 +702,44 @@ $('btnToggleTaskList').onclick = () => {
   $('hudTaskList').classList.toggle('hidden', taskListCollapsed);
 };
 
-$('hudMinimapWrap').onclick = () => toggleMinimap();
+// Direct Interactive Minimap Tap/Click (Impostors—alive OR ghost!—can trigger Sabotage & Lock Doors WITHOUT expanding!)
+function handleMinimapInteraction(renderer, clientX, clientY, allowExpandFallback) {
+  if (!roomState || roomState.phase !== 'playing') return;
+  if (myRole === 'impostor') {
+    const hit = renderer.hitTest(clientX, clientY);
+    if (hit) {
+      sound.playClick();
+      if (hit.kind === 'sabotage') {
+        socket.emit('trigger_sabotage', { type: hit.id });
+      } else if (hit.kind === 'door') {
+        socket.emit('lock_door', { roomId: hit.id });
+      }
+      return;
+    }
+  }
+  if (allowExpandFallback) {
+    toggleMinimap();
+  }
+}
+
+$('hudMiniMapCanvas').addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleMinimapInteraction(hudMiniMap, e.clientX, e.clientY, true);
+});
+$('minimapCanvas').addEventListener('click', (e) => {
+  e.stopPropagation();
+  handleMinimapInteraction(expandedMiniMap, e.clientX, e.clientY, false);
+});
+$('btnExpandMap').onclick = (e) => {
+  e.stopPropagation();
+  toggleMinimap();
+};
 $('btnCloseMap').onclick = () => {
   $('modalMinimap').classList.add('hidden');
+  updateControlsEnabled();
+};
+$('btnCloseAdminMap').onclick = () => {
+  $('modalAdminMap').classList.add('hidden');
   updateControlsEnabled();
 };
 
@@ -856,6 +897,11 @@ function findContextTarget() {
     return { kind: 'cctv', label: 'CCTV' };
   }
 
+  // 5. Admin Map Table (alive only — anonymous live room occupancy!)
+  if (me.alive && MAP.ADMIN_CONSOLE && Math.hypot(MAP.ADMIN_CONSOLE.pos.x - myPos.x, MAP.ADMIN_CONSOLE.pos.z - myPos.z) < 2.6) {
+    return { kind: 'admin_map', label: '인원지도' };
+  }
+
   return null;
 }
 
@@ -863,7 +909,7 @@ function findReportableBody() {
   const me = getMe();
   if (!me || !me.alive || myInVent || !roomState) return null;
   for (const b of roomState.deadBodies || []) {
-    if (Math.hypot(b.x - myPos.x, b.z - myPos.z) < 4.1 && MAP.hasLineOfSight(myPos.x, myPos.z, b.x, b.z)) {
+    if (Math.hypot(b.x - myPos.x, b.z - myPos.z) < 4.1 && MAP.hasLineOfSight(myPos.x, myPos.z, b.x, b.z, roomState.lockedDoors)) {
       return b;
     }
   }
@@ -880,7 +926,7 @@ function findKillableTarget() {
   for (const p of roomState.players) {
     if (p.id === myId || !p.alive || p.role === 'impostor') continue;
     const d = Math.hypot(p.x - myPos.x, p.z - myPos.z);
-    if (d < bestD && MAP.hasLineOfSight(myPos.x, myPos.z, p.x, p.z)) {
+    if (d < bestD && MAP.hasLineOfSight(myPos.x, myPos.z, p.x, p.z, roomState.lockedDoors)) {
       bestD = d;
       best = p;
     }
@@ -912,6 +958,9 @@ function handleUseAction() {
     socket.emit('report_or_emergency', { mode: 'emergency' });
   } else if (ctx.kind === 'cctv') {
     openCCTV();
+  } else if (ctx.kind === 'admin_map') {
+    $('modalAdminMap').classList.remove('hidden');
+    updateControlsEnabled();
   }
 }
 
@@ -1067,10 +1116,11 @@ socket.on('you_died', ({ killerName, killerColor, victimColor }) => {
   }, 2600);
 });
 
-socket.on('vent_state', ({ inVent, x, z }) => {
+socket.on('vent_state', ({ inVent, x, z, killCooldownEnd }) => {
   myInVent = inVent;
   myPos.x = x;
   myPos.z = z;
+  if (killCooldownEnd) myKillCooldownEnd = killCooldownEnd;
   const bar = $('ventNavBar');
   if (inVent) {
     const v = MAP.VENTS.find(item => item.id === inVent);
@@ -1078,6 +1128,19 @@ socket.on('vent_state', ({ inVent, x, z }) => {
     bar.classList.remove('hidden');
   } else {
     bar.classList.add('hidden');
+  }
+});
+
+socket.on('doors_update', ({ lockedDoors, doorCooldownEnd, justLockedRoom }) => {
+  if (!roomState) return;
+  roomState.lockedDoors = lockedDoors || {};
+  if (doorCooldownEnd !== undefined) roomState.doorCooldownEnd = doorCooldownEnd;
+  if (justLockedRoom) {
+    sound.playDoorSlam();
+    const dDef = MAP.DOOR_ROOMS[justLockedRoom];
+    if (dDef && myRole === 'impostor') {
+      showToast(`🚪 ${dDef.name} 문이 10초간 잠겼습니다!`, 'warn');
+    }
   }
 });
 
@@ -1114,6 +1177,8 @@ socket.on('vote_update', ({ votedIds }) => {
 socket.on('world_tick', (snap) => {
   if (!roomState || roomState.phase !== 'playing') return;
   roomState.sabotage = snap.sabotage;
+  if (snap.lockedDoors) roomState.lockedDoors = snap.lockedDoors;
+  if (snap.adminCounts) latestAdminCounts = snap.adminCounts;
   for (const sp of snap.players) {
     const p = roomState.players.find(pl => pl.id === sp.id);
     if (p) {
@@ -1123,6 +1188,7 @@ socket.on('world_tick', (snap) => {
       p.alive = sp.alive;
       p.inVent = sp.inVent;
       p.watchingCCTV = sp.watchingCCTV;
+      p.scanning = sp.scanning;
     }
   }
   const me = getMe();
@@ -1150,6 +1216,7 @@ socket.on('room_state', (state) => {
     $('overlayMeeting').classList.add('hidden');
     $('overlayGameOver').classList.add('hidden');
     $('modalMinimap').classList.add('hidden');
+    $('modalAdminMap').classList.add('hidden');
     $('modalSabotage').classList.add('hidden');
     $('ventNavBar').classList.add('hidden');
     myRole = null;
@@ -1190,6 +1257,7 @@ socket.on('room_state', (state) => {
     closeCCTV();
     taskMiniGame.close();
     $('modalMinimap').classList.add('hidden');
+    $('modalAdminMap').classList.add('hidden');
     $('modalSabotage').classList.add('hidden');
     $('ventNavBar').classList.add('hidden');
     controls.setEnabled(false);
@@ -1325,11 +1393,15 @@ function setupGameHUD() {
   $('btnSabotage').classList.toggle('hidden', !isImp);
   $('btnReport').classList.toggle('hidden', !me?.alive);
 
-  // Ghost banner reveals Impostor identities!
+  // Ghost banner reveals Impostor identities (and Ghost Impostors can still sabotage & lock doors on minimap!)
   const gb = $('ghostBanner');
   if (me && !me.alive) {
-    const imps = (roomState.players || []).filter(p => p.role === 'impostor').map(p => p.name);
-    gb.innerHTML = `👻 유령 상태 · 남은 미션 가능` + (imps.length ? ` · <strong style="color:#fca5a5">임포스터: ${escapeHtml(imps.join(', '))}</strong>` : '');
+    if (isImp) {
+      gb.innerHTML = '👻 유령 임포스터 · 우측 상단 미니맵에서 사보타지 & 문 잠그기 가능!';
+    } else {
+      const imps = (roomState.players || []).filter(p => p.role === 'impostor').map(p => p.name);
+      gb.innerHTML = `👻 유령 상태 · 남은 미션 가능` + (imps.length ? ` · <strong style="color:#fca5a5">임포스터: ${escapeHtml(imps.join(', '))}</strong>` : '');
+    }
     gb.classList.remove('hidden');
   } else {
     gb.classList.add('hidden');
@@ -1555,7 +1627,8 @@ function gameLoop(now) {
       const speed = 5.0 * (roomState.settings?.moveSpeed || 1.0);
       const nx = myPos.x + moveX * speed * dt;
       const nz = myPos.z + moveZ * speed * dt;
-      const res = MAP.resolveCollision(nx, nz);
+      // Living players collide with walls + locked doors; ghosts collide with walls only!
+      const res = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, me.alive ? roomState.lockedDoors : null);
       myPos.x = res.x;
       myPos.z = res.z;
       if (me.alive) sound.playFootstep();
@@ -1576,29 +1649,39 @@ function gameLoop(now) {
     myPos.pitch = controls.pitch;
   }
 
-  // 2. Render 3D scene
+  const srvNow = serverNow();
+
+  // 2. Render 3D scene (with animated sliding blast doors!)
   engine.renderFrame({
     me: { ...myPos, alive: me ? me.alive : true, inVent: Boolean(myInVent), color: me?.color },
     sabotage: roomState.sabotage,
+    lockedDoors: roomState.lockedDoors,
     role: myRole,
-    dt
+    dt,
+    nowMs: srvNow
   });
 
-  // 3. Update live HUD, Top-Right Always-On MiniMap & Action Buttons
+  // 3. Update live HUD, Larger Interactive Top-Right MiniMap & Action Buttons
   if (roomState.phase === 'playing') {
     const roomInfo = MAP.getRoomAtWorld(myPos.x, myPos.z);
     $('hudRoomName').textContent = `📍 ${roomInfo.name}`;
 
-    // Always render Top-Right Mini Skeld Map (shows ONLY my pos + my `!` tasks + sabotage!)
     const mapPayload = {
       me: { ...myPos, color: me?.color },
       myTasks,
       sabotage: roomState.sabotage,
-      role: myRole
+      sabotageCooldownEnd: roomState.sabotageCooldownEnd || 0,
+      lockedDoors: roomState.lockedDoors || {},
+      doorCooldownEnd: roomState.doorCooldownEnd || 0,
+      role: myRole,
+      nowMs: srvNow
     };
     hudMiniMap.render(mapPayload);
     if (!$('modalMinimap').classList.contains('hidden')) {
       expandedMiniMap.render(mapPayload);
+    }
+    if (!$('modalAdminMap').classList.contains('hidden')) {
+      adminMapRenderer.render({ ...mapPayload, adminCounts: latestAdminCounts });
     }
 
     // Context USE button

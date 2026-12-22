@@ -435,7 +435,7 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 }
 .pc-hint { background: rgba(15, 23, 42, 0.72); padding: 4px 12px; border-radius: 999px; font-size: 11px; color: #cbd5e1; }
 
-/* Top-Right Always-Visible Small Minimap + Settings */
+/* Top-Right Larger Always-Visible Interactive Minimap + Settings */
 .hud-top-right {
   position: fixed;
   top: max(10px, env(safe-area-inset-top));
@@ -445,34 +445,38 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
   flex-direction: column;
   align-items: flex-end;
   gap: 6px;
+  pointer-events: none;
 }
+.hud-top-right > * { pointer-events: auto; }
 .hud-minimap-wrap {
   position: relative;
-  width: 196px;
-  height: 142px;
-  background: rgba(7, 13, 26, 0.88);
-  border: 2px solid rgba(56, 189, 248, 0.55);
-  border-radius: 12px;
+  width: 280px;
+  height: 202px;
+  background: rgba(7, 13, 26, 0.9);
+  border: 2px solid rgba(56, 189, 248, 0.65);
+  border-radius: 14px;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(0,0,0,0.5);
+  box-shadow: 0 10px 26px rgba(0,0,0,0.55);
+  touch-action: manipulation;
 }
 #hudMiniMapCanvas {
   width: 100%;
   height: 100%;
   display: block;
 }
-.minimap-mini-tag {
+.minimap-expand-btn {
   position: absolute;
-  bottom: 3px;
-  right: 5px;
-  background: rgba(15,23,42,0.82);
-  color: #93c5fd;
-  font-size: 10px;
+  bottom: 5px;
+  right: 6px;
+  background: rgba(15, 23, 42, 0.9);
+  border: 1px solid rgba(56, 189, 248, 0.6);
+  color: #bae6fd;
+  font-size: 11px;
   font-weight: 800;
-  padding: 1px 6px;
-  border-radius: 6px;
-  pointer-events: none;
+  padding: 3px 8px;
+  border-radius: 8px;
+  cursor: pointer;
 }
 
 .hud-icon-btn {
@@ -502,7 +506,7 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
   box-shadow: 0 4px 12px rgba(0,0,0,0.4);
 }
 
-/* Action Buttons */
+/* Action Buttons (pointer-events:none on grid container so gaps never block mobile touch look!) */
 .action-buttons {
   position: fixed;
   bottom: max(18px, env(safe-area-inset-bottom));
@@ -512,7 +516,9 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
   grid-template-columns: repeat(2, 74px);
   gap: 10px;
   justify-items: end;
+  pointer-events: none;
 }
+.action-buttons > * { pointer-events: auto; }
 .act-btn {
   width: 74px; height: 74px; border-radius: 50%;
   border: 3px solid rgba(255,255,255,0.78); color: #fff;
@@ -571,7 +577,7 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 .qr-big-code strong { color: #38bdf8; letter-spacing: 3px; font-size: 26px; }
 .qr-big-img { width: 220px; height: 220px; background: #fff; border-radius: 14px; padding: 6px; }
 
-#minimapCanvas { width: 100%; height: auto; border-radius: 12px; border: 1px solid #334155; }
+#minimapCanvas, #adminMapCanvas { width: 100%; height: auto; border-radius: 12px; border: 1px solid #334155; }
 .map-legend { display: flex; justify-content: center; flex-wrap: wrap; gap: 14px; font-size: 12px; color: var(--muted); }
 
 /* Role Reveal & Slicing Kill Cutscene */
@@ -786,8 +792,8 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 @media (max-width: 720px) {
   .meeting-body { grid-template-columns: 1fr; }
   .vote-list { grid-template-columns: 1fr; }
-  .hud-top-left { max-width: 170px; }
-  .hud-minimap-wrap { width: 146px; height: 108px; }
+  .hud-top-left { max-width: 158px; }
+  .hud-minimap-wrap { width: min(47vw, 224px); height: min(34vw, 162px); }
   .action-buttons { grid-template-columns: repeat(2, 64px); gap: 8px; }
   .act-btn { width: 64px; height: 64px; font-size: 19px; }
   .joystick-base { width: 112px; height: 112px; }

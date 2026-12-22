@@ -266,11 +266,11 @@
       <div id="pcLookHint" class="pc-hint hidden">화면을 클릭하면 마우스로 시점 회전 (ESC로 해제)</div>
     </div>
 
-    <!-- Top-Right HUD: Always-Visible Small Skeld Minimap + Settings Button -->
+    <!-- Top-Right HUD: Larger Always-Visible Interactive Skeld Minimap + Settings Button -->
     <div class="hud-top-right">
-      <div id="hudMinimapWrap" class="hud-minimap-wrap" title="클릭하면 지도를 크게 봅니다 (M)">
-        <canvas id="hudMiniMapCanvas" width="220" height="160"></canvas>
-        <div class="minimap-mini-tag">🗺️ The Skeld (확대)</div>
+      <div id="hudMinimapWrap" class="hud-minimap-wrap">
+        <canvas id="hudMiniMapCanvas" width="420" height="304"></canvas>
+        <button id="btnExpandMap" class="minimap-expand-btn" title="지도 크게 보기 (M)">🔍 확대</button>
       </div>
       <button id="btnOpenSettings" class="hud-icon-btn" title="조작 설정">⚙️<span>설정</span></button>
     </div>
@@ -434,10 +434,25 @@
         <button id="btnCloseMap" class="btn small secondary">닫기</button>
       </div>
       <canvas id="minimapCanvas" width="720" height="520"></canvas>
-      <div class="map-legend">
+      <div class="map-legend" id="mapLegend">
         <span>🟡 ! : 내 남은 미션 위치</span>
         <span>🔺 화살표 : 현재 내 위치</span>
-        <span>🔴 ⚡ : 긴급 사보타지 수리 위치</span>
+        <span>🔴 💡☢️🫧 : 사보타지 (임포스터)</span>
+        <span>🟠 🚪 : 10초 문 잠금 (임포스터)</span>
+      </div>
+    </div>
+  </div>
+
+  <!-- Admin Map Table Modal (Anonymous Live Room Occupancy!) -->
+  <div id="modalAdminMap" class="modal hidden">
+    <div class="modal-card map-card">
+      <div class="modal-head">
+        <h3>🖥️ 관리실 인원 현황 (ADMIN MAP)</h3>
+        <button id="btnCloseAdminMap" class="btn small secondary">닫기</button>
+      </div>
+      <canvas id="adminMapCanvas" width="720" height="520"></canvas>
+      <div class="map-legend">
+        <span>🟡 노란 아이콘 = 각 구역에 현재 생존해 있는 플레이어 수 (색상/이름 익명)</span>
       </div>
     </div>
   </div>

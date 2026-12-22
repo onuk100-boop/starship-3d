@@ -1,6 +1,6 @@
 /**
  * STARSHIP 3D - Authentic 14-Room "The Skeld" Spaceship Map
- * Single source of truth used by both Node.js server and Browser client.
+ * Includes 7 lockable room door systems, Admin map console, 3 Sabotages, 4 Vent networks & 4 CCTV cams.
  */
 (function (root, factory) {
   if (typeof module === 'object' && module.exports) {
@@ -14,11 +14,7 @@
   const PLAYER_RADIUS = 0.45;
   const EYE_HEIGHT = 1.48;
 
-  // Exact 14-Room "The Skeld" Grid (36 cols x 26 rows = 79.2m x 57.2m)
-  // # = wall, . = corridor
-  // U = Upper Engine, M = MedBay, C = Cafeteria, W = Weapons
-  // R = Reactor, S = Security, A = Admin, O = O2, N = Navigation
-  // D = Lower Engine, L = Electrical, T = Storage, K = Communications, H = Shields
+  // Exact 14-Room "The Skeld" Grid (36 cols x 26 rows)
   const GRID = [
     '####################################', // 0
     '####UUUUU####CCCCCCCCCC####WWWWW####', // 1
@@ -99,11 +95,101 @@
     return ROOMS[code] || ROOMS['.'];
   }
 
+  // Authentic Skeld 7 Lockable Rooms (each locks all of its doorways for 10 seconds!)
+  const DOOR_ROOMS = {
+    C: {
+      id: 'C',
+      name: '식당',
+      iconPos: tileToWorld(17.5, 3.0),
+      gates: [
+        { orientation: 'v', tiles: [[12, 2], [12, 3]] },
+        { orientation: 'v', tiles: [[23, 2], [23, 3]] },
+        { orientation: 'h', tiles: [[17, 6], [18, 6]] }
+      ]
+    },
+    U: {
+      id: 'U',
+      name: '상부 엔진',
+      iconPos: tileToWorld(6.0, 2.5),
+      gates: [
+        { orientation: 'v', tiles: [[9, 2], [9, 3]] },
+        { orientation: 'h', tiles: [[6, 5], [7, 5]] }
+      ]
+    },
+    M: {
+      id: 'M',
+      name: '의무실',
+      iconPos: tileToWorld(10.5, 7.5),
+      gates: [
+        { orientation: 'h', tiles: [[10, 5], [11, 5]] }
+      ]
+    },
+    S: {
+      id: 'S',
+      name: '보안실',
+      iconPos: tileToWorld(10.5, 12.5),
+      gates: [
+        { orientation: 'v', tiles: [[8, 11], [8, 12]] }
+      ]
+    },
+    D: {
+      id: 'D',
+      name: '하부 엔진',
+      iconPos: tileToWorld(6.0, 18.5),
+      gates: [
+        { orientation: 'h', tiles: [[6, 15], [7, 15]] },
+        { orientation: 'v', tiles: [[9, 20], [9, 21]] }
+      ]
+    },
+    L: {
+      id: 'L',
+      name: '전기실',
+      iconPos: tileToWorld(12.0, 18.2),
+      gates: [
+        { orientation: 'h', tiles: [[12, 19], [13, 19]] }
+      ]
+    },
+    T: {
+      id: 'T',
+      name: '창고',
+      iconPos: tileToWorld(20.5, 18.5),
+      gates: [
+        { orientation: 'h', tiles: [[17, 15], [18, 15]] },
+        { orientation: 'v', tiles: [[16, 20], [16, 21]] },
+        { orientation: 'v', tiles: [[25, 19], [25, 20]] }
+      ]
+    }
+  };
+
+  // Precompute tile -> doorRoomId lookup for O(1) collision checks
+  const DOOR_TILE_LOOKUP = {};
+  for (const [roomId, def] of Object.entries(DOOR_ROOMS)) {
+    for (const gate of def.gates) {
+      for (const [c, r] of gate.tiles) {
+        DOOR_TILE_LOOKUP[`${c},${r}`] = roomId;
+      }
+    }
+  }
+
+  function isBlockedByLockedDoor(col, row, lockedDoors) {
+    if (!lockedDoors) return false;
+    const roomId = DOOR_TILE_LOOKUP[`${col},${row}`];
+    if (!roomId) return false;
+    return Boolean(lockedDoors[roomId]);
+  }
+
   // Emergency button in Cafeteria center
   const EMERGENCY_BUTTON = {
     x: (17.5 + 0.5) * TILE_SIZE,
     z: (3.0 + 0.5) * TILE_SIZE,
     radius: 2.3
+  };
+
+  // Admin Map Table console (shows live anonymous room occupancy across The Skeld!)
+  const ADMIN_CONSOLE = {
+    room: 'A',
+    pos: tileToWorld(23.0, 12.8),
+    radius: 2.4
   };
 
   // Spawn ring around Cafeteria table (up to 6 players)
@@ -117,7 +203,7 @@
     });
   }
 
-  // Authentic Skeld Tasks across all rooms
+  // Authentic Skeld Tasks
   const TASKS = [
     { id: 'cafe_wire', type: 'wiring', room: 'C', title: '배선 수리 (식당)', pos: tileToWorld(14.0, 1.5) },
     { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: tileToWorld(5.0, 1.6) },
@@ -128,7 +214,7 @@
     { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(13.4, 16.5) },
     { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: tileToWorld(5.0, 20.2) },
     { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: tileToWorld(23.5, 17.0) },
-    { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: tileToWorld(24.2, 12.2) },
+    { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: tileToWorld(24.4, 11.6) },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(23.6, 7.0) },
     { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: tileToWorld(33.5, 9.5) },
     { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(26.0, 23.6) },
@@ -137,20 +223,16 @@
 
   // Authentic Skeld 4 Vent Networks
   const VENTS = [
-    // Classic MedBay - Security - Electrical triangle
     { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: tileToWorld(9.5, 8.8) },
     { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(11.6, 13.6) },
     { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(10.6, 18.0) },
 
-    // Upper Engine - Reactor
     { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: tileToWorld(4.6, 3.6) },
     { id: 'v_react_u', network: 'B', room: 'R', label: '원자로 상단 벤트', pos: tileToWorld(3.6, 7.4) },
 
-    // Lower Engine - Reactor
     { id: 'v_leng', network: 'C', room: 'D', label: '하부 엔진 벤트', pos: tileToWorld(4.6, 16.6) },
     { id: 'v_react_d', network: 'C', room: 'R', label: '원자로 하단 벤트', pos: tileToWorld(3.6, 11.8) },
 
-    // East Skeld network: Cafeteria - Admin - Weapons - Navigation - Shields
     { id: 'v_cafe', network: 'D', room: 'C', label: '식당 벤트', pos: tileToWorld(21.6, 4.4) },
     { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: tileToWorld(21.6, 11.4) },
     { id: 'v_weap', network: 'D', room: 'W', label: '무기고 벤트', pos: tileToWorld(30.6, 3.6) },
@@ -158,7 +240,7 @@
     { id: 'v_shield', network: 'D', room: 'H', label: '실드 벤트', pos: tileToWorld(28.6, 16.6) }
   ];
 
-  // Security Room CCTV console & authentic 4 Skeld hallway cameras
+  // Security Room CCTV console & 4 hallway cameras
   const CCTV_CONSOLE = {
     room: 'S',
     pos: tileToWorld(11.5, 11.6),
@@ -192,14 +274,13 @@
     }
   ];
 
-  // Authentic Skeld 3 Sabotages:
-  // 1) Lights (Electrical - 1 panel)
-  // 2) Reactor Meltdown (Reactor Top + Bottom - 2 panels simultaneous hold!)
-  // 3) O2 Depletion (O2 Room + Admin - 2 panels keypad fix!)
+  // Authentic Skeld 3 Major Sabotages (with minimap button positions for Impostor!)
   const SABOTAGES = {
     lights: {
       id: 'lights',
       name: '정전 (전력 복구)',
+      icon: '💡',
+      mapPos: tileToWorld(12.2, 16.0),
       mode: 'single',
       desc: '전기실 배전반에서 전력을 복구하세요!',
       panels: [
@@ -209,6 +290,8 @@
     reactor: {
       id: 'reactor',
       name: '원자로 융해 경보',
+      icon: '☢️',
+      mapPos: tileToWorld(2.5, 9.5),
       mode: 'simultaneous',
       duration: 45,
       desc: '원자로 상·하단 2곳에서 동시에 손바닥 스캔을 누르세요!',
@@ -220,6 +303,8 @@
     o2: {
       id: 'o2',
       name: '산소 고갈 경보',
+      icon: '🫧',
+      mapPos: tileToWorld(24.5, 7.5),
       mode: 'both_fix',
       duration: 45,
       desc: '산소실과 관리실 2곳 모두에서 산소 공급을 복구하세요!',
@@ -230,7 +315,6 @@
     }
   };
 
-  // Player customization options
   const COLORS = [
     { id: 'red', name: '빨강', hex: '#ef4444' },
     { id: 'blue', name: '파랑', hex: '#3b82f6' },
@@ -257,8 +341,11 @@
     { id: 'cap', name: '야구모자', icon: '🧢' }
   ];
 
-  // Circle vs Grid wall collision resolver (used for BOTH living players AND ghosts so ghosts cannot clip walls!)
-  function resolveCollision(x, z, radius = PLAYER_RADIUS) {
+  /**
+   * Circle vs Grid wall + optional locked doors collision resolver.
+   * Ghosts pass lockedDoors=null (still collide with walls, pass through players & locked blast doors).
+   */
+  function resolveCollision(x, z, radius = PLAYER_RADIUS, lockedDoors = null) {
     let nx = x;
     let nz = z;
 
@@ -269,7 +356,7 @@
 
     for (let r = minRow; r <= maxRow; r++) {
       for (let c = minCol; c <= maxCol; c++) {
-        if (!isWall(c, r)) continue;
+        if (!isWall(c, r) && !isBlockedByLockedDoor(c, r, lockedDoors)) continue;
         const rxMin = c * TILE_SIZE;
         const rxMax = (c + 1) * TILE_SIZE;
         const rzMin = r * TILE_SIZE;
@@ -316,7 +403,7 @@
     return { x: nx, z: nz };
   }
 
-  function hasLineOfSight(x1, z1, x2, z2) {
+  function hasLineOfSight(x1, z1, x2, z2, lockedDoors = null) {
     const dx = x2 - x1;
     const dz = z2 - z1;
     const dist = Math.hypot(dx, dz);
@@ -324,12 +411,12 @@
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
       const { col, row } = worldToTile(x1 + dx * t, z1 + dz * t);
-      if (isWall(col, row)) return false;
+      if (isWall(col, row) || isBlockedByLockedDoor(col, row, lockedDoors)) return false;
     }
     return true;
   }
 
-  function findPath(fromX, fromZ, toX, toZ) {
+  function findPath(fromX, fromZ, toX, toZ, lockedDoors = null) {
     const start = worldToTile(fromX, fromZ);
     const goal = worldToTile(toX, toZ);
     if (isWall(start.col, start.row) || isWall(goal.col, goal.row)) return [];
@@ -351,7 +438,7 @@
       for (const [dc, dr] of dirs) {
         const nc = cur.col + dc;
         const nr = cur.row + dr;
-        if (isWall(nc, nr)) continue;
+        if (isWall(nc, nr) || isBlockedByLockedDoor(nc, nr, lockedDoors)) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
         visited.add(k);
@@ -383,7 +470,9 @@
     ROWS,
     COLS,
     ROOMS,
+    DOOR_ROOMS,
     EMERGENCY_BUTTON,
+    ADMIN_CONSOLE,
     SPAWN_POINTS,
     TASKS,
     VENTS,
@@ -395,6 +484,7 @@
     tileToWorld,
     worldToTile,
     isWall,
+    isBlockedByLockedDoor,
     getTileCode,
     getRoomAtWorld,
     resolveCollision,

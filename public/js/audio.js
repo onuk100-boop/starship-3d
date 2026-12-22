@@ -68,6 +68,12 @@ export class SoundFX {
     this.tone(360, 0.12, 'triangle', 0.08, 180, 0.08);
   }
 
+  playDoorSlam() {
+    this.unlock();
+    this.tone(130, 0.18, 'sawtooth', 0.22, 48, 0);
+    this.tone(85, 0.24, 'square', 0.18, 36, 0.04);
+  }
+
   playMeeting() {
     this.unlock();
     this.tone(440, 0.18, 'sawtooth', 0.18, null, 0);

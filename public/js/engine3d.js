@@ -46,12 +46,15 @@ export class SpaceshipEngine3D {
     this.sabotageBeacons = new Map(); // panelId -> Mesh
     this.cctvLeds = [];
     this.cctvActive = false;
-    this.sliceEffects = []; // active 3D slicing animations
+    this.sliceEffects = [];
+    this.doorMeshes = new Map(); // roomId -> [{ mesh, openY, closedY }]
 
     this.wallTex = this.createSciFiWallTexture();
     this.floorTex = this.createSciFiFloorTexture();
+    this.doorTex = this.createBlastDoorTexture();
 
     this.buildSpaceship();
+    this.buildBlastDoors();
     this.buildStarfield();
 
     window.addEventListener('resize', () => this.onResize());
@@ -101,6 +104,69 @@ export class SpaceshipEngine3D {
     return tex;
   }
 
+  createBlastDoorTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(10, 10, 236, 236);
+    // Hazard stripes across middle
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 106, 256, 44);
+    ctx.fillStyle = '#0f172a';
+    for (let x = -256; x < 512; x += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, 106);
+      ctx.lineTo(x + 18, 106);
+      ctx.lineTo(x + 36, 150);
+      ctx.lineTo(x + 18, 150);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 248);
+    return new THREE.CanvasTexture(c);
+  }
+
+  buildBlastDoors() {
+    const MAP = this.MAP;
+    const T = MAP.TILE_SIZE;
+    const H = MAP.WALL_HEIGHT;
+    const doorMat = new THREE.MeshStandardMaterial({
+      map: this.doorTex,
+      roughness: 0.4,
+      metalness: 0.65
+    });
+
+    for (const [roomId, def] of Object.entries(MAP.DOOR_ROOMS)) {
+      const list = [];
+      for (const gate of def.gates) {
+        const xs = gate.tiles.map(([c]) => (c + 0.5) * T);
+        const zs = gate.tiles.map(([, r]) => (r + 0.5) * T);
+        const avgX = xs.reduce((a, b) => a + b, 0) / xs.length;
+        const avgZ = zs.reduce((a, b) => a + b, 0) / zs.length;
+        const span = gate.tiles.length * T;
+
+        const geo = gate.orientation === 'h'
+          ? new THREE.BoxGeometry(span, H, 0.36)
+          : new THREE.BoxGeometry(0.36, H, span);
+
+        const mesh = new THREE.Mesh(geo, doorMat);
+        const openY = H * 1.55;
+        const closedY = H / 2;
+        mesh.position.set(avgX, openY, avgZ);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        list.push({ mesh, openY, closedY });
+      }
+      this.doorMeshes.set(roomId, list);
+    }
+  }
+
   createSciFiFloorTexture() {
     const c = document.createElement('canvas');
     c.width = 128;
@@ -122,6 +188,69 @@ export class SpaceshipEngine3D {
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
     return tex;
+  }
+
+  createBlastDoorTexture() {
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(10, 10, 236, 236);
+    // Hazard stripes across middle
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(0, 106, 256, 44);
+    ctx.fillStyle = '#0f172a';
+    for (let x = -256; x < 512; x += 36) {
+      ctx.beginPath();
+      ctx.moveTo(x, 106);
+      ctx.lineTo(x + 18, 106);
+      ctx.lineTo(x + 36, 150);
+      ctx.lineTo(x + 18, 150);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.strokeStyle = '#ef4444';
+    ctx.lineWidth = 8;
+    ctx.strokeRect(4, 4, 248, 248);
+    return new THREE.CanvasTexture(c);
+  }
+
+  buildBlastDoors() {
+    const MAP = this.MAP;
+    const T = MAP.TILE_SIZE;
+    const H = MAP.WALL_HEIGHT;
+    const doorMat = new THREE.MeshStandardMaterial({
+      map: this.doorTex,
+      roughness: 0.4,
+      metalness: 0.65
+    });
+
+    for (const [roomId, def] of Object.entries(MAP.DOOR_ROOMS)) {
+      const list = [];
+      for (const gate of def.gates) {
+        const xs = gate.tiles.map(([c]) => (c + 0.5) * T);
+        const zs = gate.tiles.map(([, r]) => (r + 0.5) * T);
+        const avgX = xs.reduce((a, b) => a + b, 0) / xs.length;
+        const avgZ = zs.reduce((a, b) => a + b, 0) / zs.length;
+        const span = gate.tiles.length * T;
+
+        const geo = gate.orientation === 'h'
+          ? new THREE.BoxGeometry(span, H, 0.36)
+          : new THREE.BoxGeometry(0.36, H, span);
+
+        const mesh = new THREE.Mesh(geo, doorMat);
+        const openY = H * 1.55;
+        const closedY = H / 2;
+        mesh.position.set(avgX, openY, avgZ);
+        mesh.visible = false;
+        this.scene.add(mesh);
+        list.push({ mesh, openY, closedY });
+      }
+      this.doorMeshes.set(roomId, list);
+    }
   }
 
   createTextSprite(text, subText = '', bgColor = 'rgba(15,23,42,0.84)', textColor = '#f8fafc', borderColor = '#38bdf8') {
@@ -423,6 +552,30 @@ export class SpaceshipEngine3D {
         this.scene.add(sg);
       }
     }
+
+    // 9. Admin Map Table Console (shows anonymous live room occupancy!)
+    if (MAP.ADMIN_CONSOLE) {
+      const ac = MAP.ADMIN_CONSOLE;
+      const ag = new THREE.Group();
+      ag.position.set(ac.pos.x, 0, ac.pos.z);
+      const base = new THREE.Mesh(
+        new THREE.BoxGeometry(1.5, 0.95, 1.0),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.4 })
+      );
+      base.position.y = 0.475;
+      ag.add(base);
+      const top = new THREE.Mesh(
+        new THREE.BoxGeometry(1.36, 0.08, 0.86),
+        new THREE.MeshBasicMaterial({ color: 0x06b6d4 })
+      );
+      top.position.y = 0.99;
+      ag.add(top);
+      const sign = this.createTextSprite('관리실 지도', 'ADMIN MAP', 'rgba(8,51,68,0.88)', '#a5f3fc', '#22d3ee');
+      sign.position.set(0, 1.95, 0);
+      sign.scale.set(1.8, 0.5, 1);
+      ag.add(sign);
+      this.scene.add(ag);
+    }
   }
 
   createPlayerMesh(player, revealImpostors) {
@@ -484,6 +637,16 @@ export class SpaceshipEngine3D {
     label.scale.set(1.85, 0.45, 1);
     group.add(label);
 
+    // Visual MedBay Scan Hologram Ring (other players can literally SEE you scanning!)
+    const scanRing = new THREE.Mesh(
+      new THREE.TorusGeometry(0.62, 0.045, 10, 24),
+      new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.9 })
+    );
+    scanRing.rotation.x = Math.PI / 2;
+    scanRing.position.y = 1.0;
+    scanRing.visible = false;
+    group.add(scanRing);
+
     return {
       group,
       bodyMat,
@@ -491,6 +654,8 @@ export class SpaceshipEngine3D {
       leftLeg,
       rightLeg,
       label,
+      scanRing,
+      scanning: false,
       color: player.color,
       hat: player.hat,
       name: player.name,
@@ -725,6 +890,7 @@ export class SpaceshipEngine3D {
       entry.targetYaw = p.yaw || 0;
       entry.alive = p.alive;
       entry.inVent = Boolean(p.inVent);
+      entry.scanning = Boolean(p.scanning);
 
       // Visibility:
       // - In vent -> invisible
@@ -783,7 +949,7 @@ export class SpaceshipEngine3D {
     this.activeCCTVIndex = idx;
   }
 
-  renderFrame({ me, sabotage, role, dt }) {
+  renderFrame({ me, sabotage, lockedDoors = {}, role, dt, nowMs = Date.now() }) {
     const now = performance.now();
 
     if (me) {
@@ -793,6 +959,16 @@ export class SpaceshipEngine3D {
       this.camera.rotation.y = me.yaw;
       this.camera.rotation.x = me.pitch;
       this.headLight.position.set(me.x, eyeY + 0.2, me.z);
+    }
+
+    // Animate 3D Sliding Blast Doors!
+    for (const [roomId, list] of this.doorMeshes.entries()) {
+      const isLocked = Boolean(lockedDoors && lockedDoors[roomId] && lockedDoors[roomId] > nowMs);
+      for (const item of list) {
+        const targetY = isLocked ? item.closedY : item.openY;
+        item.mesh.position.y = THREE.MathUtils.lerp(item.mesh.position.y, targetY, Math.min(1, dt * 12));
+        item.mesh.visible = item.mesh.position.y < item.openY - 0.15;
+      }
     }
 
     // Interpolate players
@@ -824,6 +1000,13 @@ export class SpaceshipEngine3D {
         entry.label.visible = dist < 5.5;
       } else {
         entry.label.visible = true;
+      }
+
+      if (entry.scanRing) {
+        entry.scanRing.visible = Boolean(entry.scanning && entry.alive);
+        if (entry.scanRing.visible) {
+          entry.scanRing.position.y = 0.95 + Math.sin(now * 0.008) * 0.65;
+        }
       }
     }
 

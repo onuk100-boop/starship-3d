@@ -1,16 +1,52 @@
 /**
  * 2D Authentic Skeld Minimap Renderer
- * Works both as the always-visible Top-Right HUD Mini-Map AND expanded Map Modal.
- * Shows ONLY your own position, your uncompleted task `!` markers, and active sabotage alerts.
+ * - Always-visible larger Top-Right HUD Minimap & Expanded Map Modal & Admin Room Occupancy Map
+ * - For Impostors (alive OR ghost!), renders directly tappable Sabotage (💡/☢️/🫧) & Door Lock (🚪) buttons
+ *   right on the minimap — works WITHOUT even expanding the map!
  */
 export class MinimapRenderer {
   constructor(canvas, compact = false) {
     this.canvas = canvas;
     this.ctx = canvas.getContext('2d');
     this.compact = compact;
+    this.hitTargets = []; // [{ kind: 'sabotage'|'door', id, x, y, r }]
   }
 
-  render({ me, myTasks, sabotage, role }) {
+  /**
+   * Check if a click/tap at (clientX, clientY) hit near an Impostor Sabotage or Door Lock button!
+   */
+  hitTest(clientX, clientY) {
+    if (!this.hitTargets.length) return null;
+    const rect = this.canvas.getBoundingClientRect();
+    if (!rect.width || !rect.height) return null;
+    const cx = ((clientX - rect.left) / rect.width) * this.canvas.width;
+    const cy = ((clientY - rect.top) / rect.height) * this.canvas.height;
+
+    let best = null;
+    let bestDist = Infinity;
+    for (const t of this.hitTargets) {
+      const d = Math.hypot(cx - t.x, cy - t.y);
+      // Generous touch hit radius around each button!
+      const hitR = t.r + (this.compact ? 14 : 18);
+      if (d <= hitR && d < bestDist) {
+        bestDist = d;
+        best = t;
+      }
+    }
+    return best;
+  }
+
+  render({
+    me,
+    myTasks,
+    sabotage,
+    sabotageCooldownEnd = 0,
+    lockedDoors = {},
+    doorCooldownEnd = 0,
+    role,
+    nowMs = Date.now(),
+    adminCounts = null // when non-null, draws Admin Table anonymous room occupancy!
+  }) {
     const MAP = window.MAP_DATA;
     if (!MAP || !this.ctx) return;
 
@@ -18,11 +54,12 @@ export class MinimapRenderer {
     const w = this.canvas.width;
     const h = this.canvas.height;
     ctx.clearRect(0, 0, w, h);
+    this.hitTargets = [];
 
     ctx.fillStyle = '#070d1a';
     ctx.fillRect(0, 0, w, h);
 
-    const pad = this.compact ? 6 : 14;
+    const pad = this.compact ? 8 : 16;
     const cellW = (w - pad * 2) / MAP.COLS;
     const cellH = (h - pad * 2) / MAP.ROWS;
     const cell = Math.min(cellW, cellH);
@@ -34,7 +71,7 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // Draw Skeld ship grid
+    // 1. Draw Skeld ship tiles
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
@@ -52,35 +89,57 @@ export class MinimapRenderer {
       }
     }
 
-    // Room labels (full on modal, concise on compact HUD minimap)
+    // 2. Highlight currently locked doors in bright red across doorways!
+    for (const [roomId, unlockAt] of Object.entries(lockedDoors || {})) {
+      if (unlockAt <= nowMs) continue;
+      const dDef = MAP.DOOR_ROOMS[roomId];
+      if (!dDef) continue;
+      ctx.fillStyle = '#ef4444';
+      for (const gate of dDef.gates) {
+        for (const [gc, gr] of gate.tiles) {
+          ctx.fillRect(offX + gc * cell, offY + gr * cell, cell + 0.5, cell + 0.5);
+        }
+      }
+    }
+
+    // 3. Room Labels
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
-    ctx.font = this.compact ? 'bold 7.5px sans-serif' : 'bold 11px sans-serif';
+    ctx.font = this.compact ? 'bold 10px sans-serif' : 'bold 12px sans-serif';
     for (const [code, room] of Object.entries(MAP.ROOMS)) {
       if (code === '.') continue;
       const p = worldToMap(room.center.x, room.center.z);
-      ctx.fillStyle = 'rgba(0,0,0,0.78)';
+      ctx.fillStyle = 'rgba(0,0,0,0.82)';
       ctx.fillText(room.name, p.x + 1, p.y + 1);
       ctx.fillStyle = '#e2e8f0';
       ctx.fillText(room.name, p.x, p.y);
     }
 
-    // Vents shown only to Impostor on expanded map
-    if (role === 'impostor' && !this.compact) {
-      for (const v of MAP.VENTS) {
-        const p = worldToMap(v.pos.x, v.pos.z);
-        ctx.fillStyle = '#f43f5e';
-        ctx.fillRect(p.x - 3.5, p.y - 2.5, 7, 5);
-        ctx.strokeStyle = '#fff';
-        ctx.lineWidth = 1;
-        ctx.strokeRect(p.x - 3.5, p.y - 2.5, 7, 5);
+    // 4. ADMIN TABLE MODE: anonymous yellow crew icons per room!
+    if (adminCounts) {
+      for (const [code, count] of Object.entries(adminCounts)) {
+        if (!count || !MAP.ROOMS[code]) continue;
+        const p = worldToMap(MAP.ROOMS[code].center.x, MAP.ROOMS[code].center.z);
+        const startX = p.x - ((count - 1) * 14) / 2;
+        for (let i = 0; i < count; i++) {
+          const ix = startX + i * 14;
+          const iy = p.y + 16;
+          ctx.fillStyle = '#facc15';
+          ctx.strokeStyle = '#0f172a';
+          ctx.lineWidth = 1.5;
+          ctx.beginPath();
+          ctx.arc(ix, iy, 6, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.stroke();
+        }
       }
+      return;
     }
 
-    // My uncompleted tasks -> yellow `!` badge
-    const pulse = 0.85 + Math.sin(performance.now() * 0.008) * 0.15;
+    // 5. Crewmate uncompleted tasks -> yellow `!` badge
+    const pulse = 0.88 + Math.sin(performance.now() * 0.008) * 0.12;
     if (Array.isArray(myTasks) && role === 'crewmate') {
-      const rBadge = this.compact ? 6.2 : 8.5;
+      const rBadge = this.compact ? 9.5 : 11;
       for (const t of myTasks) {
         if (t.completed) continue;
         const def = MAP.TASKS.find(d => d.id === t.id);
@@ -89,44 +148,110 @@ export class MinimapRenderer {
 
         ctx.fillStyle = '#facc15';
         ctx.strokeStyle = '#713f12';
-        ctx.lineWidth = 1.4;
+        ctx.lineWidth = 1.8;
         ctx.beginPath();
         ctx.arc(p.x, p.y, rBadge * pulse, 0, Math.PI * 2);
         ctx.fill();
         ctx.stroke();
 
         ctx.fillStyle = '#0f172a';
-        ctx.font = this.compact ? '900 9px sans-serif' : '900 12px sans-serif';
+        ctx.font = this.compact ? '900 13px sans-serif' : '900 15px sans-serif';
         ctx.fillText('!', p.x, p.y + 0.5);
       }
     }
 
-    // Active sabotage markers on unfixed panels
+    // 6. Active Sabotage Repair Beacons (for everyone)
     if (sabotage && MAP.SABOTAGES[sabotage.type]) {
       const sDef = MAP.SABOTAGES[sabotage.type];
       const fixedSet = new Set(sabotage.fixedPanels || []);
-      const rBase = this.compact ? 6.5 : 9;
       for (const pn of sDef.panels) {
         if (fixedSet.has(pn.id)) continue;
         const p = worldToMap(pn.pos.x, pn.pos.z);
         ctx.strokeStyle = '#ef4444';
-        ctx.lineWidth = 2;
+        ctx.lineWidth = 2.4;
         ctx.beginPath();
-        ctx.arc(p.x, p.y, rBase + Math.sin(performance.now() * 0.015) * 3, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, (this.compact ? 11 : 14) + Math.sin(performance.now() * 0.015) * 3, 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.fillStyle = '#ef4444';
-        ctx.beginPath();
-        ctx.arc(p.x, p.y, this.compact ? 4.5 : 6.5, 0, Math.PI * 2);
-        ctx.fill();
-
-        ctx.fillStyle = '#fff';
-        ctx.font = this.compact ? 'bold 8px sans-serif' : 'bold 10px sans-serif';
-        ctx.fillText('⚡', p.x, p.y + 0.5);
+        if (role !== 'impostor') {
+          ctx.fillStyle = '#ef4444';
+          ctx.beginPath();
+          ctx.arc(p.x, p.y, this.compact ? 8 : 10, 0, Math.PI * 2);
+          ctx.fill();
+          ctx.fillStyle = '#fff';
+          ctx.font = this.compact ? 'bold 10px sans-serif' : 'bold 12px sans-serif';
+          ctx.fillText('⚡', p.x, p.y + 0.5);
+        }
       }
     }
 
-    // ONLY my own current position + facing direction arrow!
+    // 7. IMPOSTOR INTERACTIVE MINIMAP BUTTONS (Works for BOTH living Impostor & Ghost Impostor, even WITHOUT expanding!)
+    if (role === 'impostor') {
+      const sabCdLeft = Math.max(0, Math.ceil((sabotageCooldownEnd - nowMs) / 1000));
+      const doorCdLeft = Math.max(0, Math.ceil((doorCooldownEnd - nowMs) / 1000));
+      const sabReady = !sabotage && sabCdLeft <= 0;
+
+      // 7a. 3 Major Sabotage Buttons (💡 Lights, ☢️ Reactor, 🫧 O2)
+      const sabR = this.compact ? 13 : 18;
+      for (const sDef of Object.values(MAP.SABOTAGES)) {
+        const p = worldToMap(sDef.mapPos.x, sDef.mapPos.z);
+        const isActive = sabotage && sabotage.type === sDef.id;
+        ctx.fillStyle = isActive ? '#dc2626' : (sabReady ? 'rgba(220, 38, 38, 0.92)' : 'rgba(51, 65, 85, 0.88)');
+        ctx.strokeStyle = sabReady ? '#fde047' : '#94a3b8';
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, sabR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff';
+        if (!sabReady && !isActive && sabCdLeft > 0) {
+          ctx.font = this.compact ? '900 10px sans-serif' : '900 13px sans-serif';
+          ctx.fillText(`${sabCdLeft}`, p.x, p.y + 0.5);
+        } else {
+          ctx.font = this.compact ? '13px sans-serif' : '18px sans-serif';
+          ctx.fillText(sDef.icon, p.x, p.y + 1);
+        }
+        this.hitTargets.push({ kind: 'sabotage', id: sDef.id, x: p.x, y: p.y, r: sabR });
+      }
+
+      // 7b. 7 Lockable Room Door Buttons (🚪)
+      const doorR = this.compact ? 11.5 : 15;
+      for (const dDef of Object.values(MAP.DOOR_ROOMS)) {
+        const p = worldToMap(dDef.iconPos.x, dDef.iconPos.z);
+        // Offset Electrical door button slightly down so it doesn't overlap Lights 💡 button!
+        const dy = dDef.id === 'L' ? (this.compact ? 14 : 20) : (this.compact ? 12 : 16);
+        const bx = p.x;
+        const by = p.y + dy;
+
+        const lockLeft = Math.max(0, Math.ceil(((lockedDoors?.[dDef.id] || 0) - nowMs) / 1000));
+        const isLocked = lockLeft > 0;
+        const ready = !isLocked && doorCdLeft <= 0;
+
+        ctx.fillStyle = isLocked ? '#b91c1c' : (ready ? 'rgba(234, 88, 12, 0.92)' : 'rgba(30, 41, 59, 0.85)');
+        ctx.strokeStyle = isLocked ? '#fca5a5' : (ready ? '#fed7aa' : '#64748b');
+        ctx.lineWidth = 1.8;
+        ctx.beginPath();
+        ctx.arc(bx, by, doorR, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.stroke();
+
+        ctx.fillStyle = '#fff';
+        if (isLocked) {
+          ctx.font = this.compact ? '900 10px sans-serif' : '900 12px sans-serif';
+          ctx.fillText(`🔒${lockLeft}`, bx, by + 0.5);
+        } else if (doorCdLeft > 0) {
+          ctx.font = this.compact ? '900 10px sans-serif' : '900 12px sans-serif';
+          ctx.fillText(`${doorCdLeft}`, bx, by + 0.5);
+        } else {
+          ctx.font = this.compact ? '12px sans-serif' : '15px sans-serif';
+          ctx.fillText('🚪', bx, by + 1);
+        }
+        this.hitTargets.push({ kind: 'door', id: dDef.id, x: bx, y: by, r: doorR });
+      }
+    }
+
+    // 8. ONLY my own current position + facing arrow!
     if (me) {
       const p = worldToMap(me.x, me.z);
       const colorDef = MAP.COLORS.find(c => c.id === me.color) || MAP.COLORS[0];
@@ -135,23 +260,23 @@ export class MinimapRenderer {
       const angle = Math.atan2(-Math.cos(me.yaw), -Math.sin(me.yaw));
       ctx.rotate(angle);
 
-      const coneR = this.compact ? 14 : 24;
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.32)';
+      const coneR = this.compact ? 22 : 28;
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.34)';
       ctx.beginPath();
       ctx.moveTo(0, 0);
       ctx.arc(0, 0, coneR, -0.5, 0.5);
       ctx.closePath();
       ctx.fill();
 
-      const s = this.compact ? 0.72 : 1.05;
+      const s = this.compact ? 0.95 : 1.15;
       ctx.fillStyle = colorDef.hex;
       ctx.strokeStyle = '#ffffff';
-      ctx.lineWidth = 1.8;
+      ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.moveTo(8 * s, 0);
-      ctx.lineTo(-6 * s, -5 * s);
+      ctx.moveTo(9 * s, 0);
+      ctx.lineTo(-6 * s, -5.5 * s);
       ctx.lineTo(-3 * s, 0);
-      ctx.lineTo(-6 * s, 5 * s);
+      ctx.lineTo(-6 * s, 5.5 * s);
       ctx.closePath();
       ctx.fill();
       ctx.stroke();

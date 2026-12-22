@@ -28,6 +28,8 @@ class GameRoom {
     this.reactorHolds = { reactor_top: new Set(), reactor_bot: new Set() };
     this.soloHoldSince = 0;
     this.sabotageCooldownEnd = 0;
+    this.lockedDoors = {}; // roomId -> unlockTimestampMs (10s lock!)
+    this.doorCooldownEnd = 0; // 10s cooldown between door locks!
     this.emergencyCooldownEnd = 0;
 
     this.meetingInfo = null;
@@ -109,6 +111,7 @@ class GameRoom {
       pitch: 0,
       inVent: null,
       watchingCCTV: false,
+      scanning: false,
       tasks: [],
       killCooldownEnd: 0,
       emergencyUsed: false,
@@ -196,6 +199,7 @@ class GameRoom {
       pitch: 0,
       inVent: null,
       watchingCCTV: false,
+      scanning: false,
       tasks: [],
       killCooldownEnd: 0,
       emergencyUsed: false,
@@ -286,6 +290,8 @@ class GameRoom {
     this.deadBodies = [];
     this.sabotage = null;
     this.clearAllReactorHolds();
+    this.lockedDoors = {};
+    this.doorCooldownEnd = now + 10000;
     this.sabotageCooldownEnd = now + 15000;
     this.emergencyCooldownEnd = now + 15000;
     this.chatLog = [];
@@ -303,6 +309,7 @@ class GameRoom {
       p.pitch = 0;
       p.inVent = null;
       p.watchingCCTV = false;
+      p.scanning = false;
       p.emergencyUsed = false;
       p.killCooldownEnd = now + this.settings.killCooldown * 1000 + 3500;
 
@@ -348,6 +355,7 @@ class GameRoom {
     this.deadBodies = [];
     this.sabotage = null;
     this.clearAllReactorHolds();
+    this.lockedDoors = {};
     this.meetingInfo = null;
     this.voteResult = null;
     this.gameOverInfo = null;
@@ -383,8 +391,8 @@ class GameRoom {
       nz = p.z + (dz / dist) * maxStep;
     }
 
-    // BOTH living players AND ghosts collide with walls (ghosts only pass through other players!)
-    const resolved = MAP.resolveCollision(nx, nz);
+    // Living players collide with walls + locked doors; ghosts collide with walls only (pass through players & locked doors!)
+    const resolved = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, p.alive ? this.lockedDoors : null);
     p.x = resolved.x;
     p.z = resolved.z;
 
@@ -444,7 +452,7 @@ class GameRoom {
       const candidate = this.players.get(targetId);
       if (candidate && candidate.alive && candidate.role !== 'impostor') {
         const d = Math.hypot(candidate.x - killer.x, candidate.z - killer.z);
-        if (d <= 3.0 && MAP.hasLineOfSight(killer.x, killer.z, candidate.x, candidate.z)) {
+        if (d <= 3.0 && MAP.hasLineOfSight(killer.x, killer.z, candidate.x, candidate.z, this.lockedDoors)) {
           victim = candidate;
         }
       }
@@ -453,7 +461,7 @@ class GameRoom {
       for (const p of this.players.values()) {
         if (!p.alive || p.role === 'impostor' || p.id === killer.id) continue;
         const d = Math.hypot(p.x - killer.x, p.z - killer.z);
-        if (d <= bestDist && MAP.hasLineOfSight(killer.x, killer.z, p.x, p.z)) {
+        if (d <= bestDist && MAP.hasLineOfSight(killer.x, killer.z, p.x, p.z, this.lockedDoors)) {
           bestDist = d;
           victim = p;
         }
@@ -464,6 +472,7 @@ class GameRoom {
 
     victim.alive = false;
     victim.watchingCCTV = false;
+    victim.scanning = false;
     this.clearReactorHoldFor(victim.id);
     killer.killCooldownEnd = now + this.settings.killCooldown * 1000;
 
@@ -568,8 +577,42 @@ class GameRoom {
     }
 
     if (!p.isAI) {
-      this.io.to(p.id).emit('vent_state', { inVent: p.inVent, x: p.x, z: p.z });
+      this.io.to(p.id).emit('vent_state', { inVent: p.inVent, x: p.x, z: p.z, killCooldownEnd: p.killCooldownEnd });
     }
+  }
+
+  setScanning(playerId, active) {
+    if (this.phase !== 'playing') return;
+    const p = this.players.get(playerId);
+    if (!p || p.role !== 'crewmate') return;
+    p.scanning = Boolean(active);
+  }
+
+  lockDoor(playerId, roomId) {
+    if (this.phase !== 'playing') return false;
+    const p = this.players.get(playerId);
+    // Both living Impostors AND Ghost Impostors can lock doors from the minimap!
+    if (!p || p.role !== 'impostor') return false;
+    if (!MAP.DOOR_ROOMS[roomId]) return false;
+
+    const now = Date.now();
+    if (now < this.doorCooldownEnd) {
+      const left = Math.ceil((this.doorCooldownEnd - now) / 1000);
+      if (!p.isAI) this.io.to(p.id).emit('toast', { text: `문 잠그기 쿨타임: ${left}초 남음`, tone: 'warn' });
+      return false;
+    }
+    if (this.lockedDoors[roomId] && this.lockedDoors[roomId] > now) {
+      return false;
+    }
+
+    this.lockedDoors[roomId] = now + 10000; // Locked for 10 seconds!
+    this.doorCooldownEnd = now + 10000;     // 10s cooldown before locking another room!
+    this.io.to(this.code).emit('doors_update', {
+      lockedDoors: this.lockedDoors,
+      doorCooldownEnd: this.doorCooldownEnd,
+      justLockedRoom: roomId
+    });
+    return true;
   }
 
   setCCTV(playerId, active) {
@@ -632,10 +675,15 @@ class GameRoom {
   triggerSabotage(playerId, type) {
     if (this.phase !== 'playing') return false;
     const p = this.players.get(playerId);
+    // Both living Impostors AND Ghost Impostors can trigger major sabotages!
     if (!p || p.role !== 'impostor') return false;
     if (this.sabotage) return false;
     const now = Date.now();
-    if (now < this.sabotageCooldownEnd) return false;
+    if (now < this.sabotageCooldownEnd) {
+      const left = Math.ceil((this.sabotageCooldownEnd - now) / 1000);
+      if (!p.isAI) this.io.to(p.id).emit('toast', { text: `사보타지 쿨타임: ${left}초 남음`, tone: 'warn' });
+      return false;
+    }
     if (!MAP.SABOTAGES[type]) return false;
 
     const sabDef = MAP.SABOTAGES[type];
@@ -653,7 +701,7 @@ class GameRoom {
   resolveSabotage(fixerName, label) {
     this.sabotage = null;
     this.clearAllReactorHolds();
-    this.sabotageCooldownEnd = Date.now() + 24000;
+    this.sabotageCooldownEnd = Date.now() + 30000; // 30s cooldown after sabotage!
     this.broadcastSabotageUpdate();
     this.io.to(this.code).emit('toast', { text: `${fixerName}님이 ${label}을(를) 복구했습니다!`, tone: 'good' });
   }
@@ -769,7 +817,7 @@ class GameRoom {
     this.phase = 'meeting_discuss';
     this.sabotage = null;
     this.clearAllReactorHolds();
-    // All remaining dead bodies automatically disappear on any report/meeting (just like original Among Us!)
+    this.lockedDoors = {};
     this.deadBodies = [];
     this.votes.clear();
     this.voteResult = null;
@@ -789,6 +837,7 @@ class GameRoom {
     for (const p of this.players.values()) {
       p.inVent = null;
       p.watchingCCTV = false;
+      p.scanning = false;
       const sp = MAP.SPAWN_POINTS[idx % MAP.SPAWN_POINTS.length];
       p.x = sp.x;
       p.z = sp.z;
@@ -929,6 +978,8 @@ class GameRoom {
       this.phase = 'playing';
       this.emergencyCooldownEnd = now + 15000;
       this.sabotageCooldownEnd = now + 15000;
+      this.doorCooldownEnd = now + 10000;
+      this.lockedDoors = {};
       for (const p of this.players.values()) {
         if (p.role === 'impostor') {
           p.killCooldownEnd = now + this.settings.killCooldown * 1000;
@@ -1056,10 +1107,33 @@ class GameRoom {
       }
     }
 
+    // Expire 10s locked doors & pause kill cooldown while inside a vent (authentic Among Us!)
+    if (this.phase === 'playing') {
+      let doorsChanged = false;
+      for (const [roomId, unlockAt] of Object.entries(this.lockedDoors)) {
+        if (now >= unlockAt) {
+          delete this.lockedDoors[roomId];
+          doorsChanged = true;
+        }
+      }
+      if (doorsChanged) {
+        this.io.to(this.code).emit('doors_update', {
+          lockedDoors: this.lockedDoors,
+          doorCooldownEnd: this.doorCooldownEnd
+        });
+      }
+      for (const p of this.players.values()) {
+        if (p.alive && p.role === 'impostor' && p.inVent && p.killCooldownEnd > now) {
+          p.killCooldownEnd += Math.round(dt * 1000);
+        }
+      }
+    }
+
     this.aiManager.tick(dt);
 
     if (this.phase === 'playing') {
       const positions = [];
+      const adminCounts = {};
       for (const p of this.players.values()) {
         positions.push({
           id: p.id,
@@ -1068,13 +1142,22 @@ class GameRoom {
           yaw: Number(p.yaw.toFixed(2)),
           alive: p.alive,
           inVent: Boolean(p.inVent),
-          watchingCCTV: p.watchingCCTV
+          watchingCCTV: p.watchingCCTV,
+          scanning: Boolean(p.scanning)
         });
+        if (p.alive && !p.inVent) {
+          const rm = MAP.getRoomAtWorld(p.x, p.z);
+          if (rm && rm.id !== '.') {
+            adminCounts[rm.id] = (adminCounts[rm.id] || 0) + 1;
+          }
+        }
       }
       this.io.to(this.code).emit('world_tick', {
         t: now,
         players: positions,
-        sabotage: this.serializeSabotage()
+        sabotage: this.serializeSabotage(),
+        lockedDoors: this.lockedDoors,
+        adminCounts
       });
     }
   }
@@ -1112,6 +1195,8 @@ class GameRoom {
       deadBodies: this.deadBodies,
       sabotage: this.serializeSabotage(),
       sabotageCooldownEnd: this.sabotageCooldownEnd,
+      lockedDoors: this.lockedDoors,
+      doorCooldownEnd: this.doorCooldownEnd,
       emergencyCooldownEnd: this.emergencyCooldownEnd,
       taskProgress: this.getTaskProgress(),
       myTasks: viewer ? viewer.tasks : [],

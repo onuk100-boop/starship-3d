@@ -2,7 +2,7 @@
  * Interactive Touch & Mouse Friendly Task + 3-Type Authentic Skeld Sabotage Mini-Games
  */
 export class TaskMiniGame {
-  constructor(modalEl, titleEl, bodyEl, onComplete, onCancel, sound, onReactorHold) {
+  constructor(modalEl, titleEl, bodyEl, onComplete, onCancel, sound, onReactorHold, onScanState) {
     this.modalEl = modalEl;
     this.titleEl = titleEl;
     this.bodyEl = bodyEl;
@@ -10,8 +10,10 @@ export class TaskMiniGame {
     this.onCancel = onCancel;
     this.sound = sound;
     this.onReactorHold = onReactorHold;
+    this.onScanState = onScanState;
     this.activeTimer = null;
     this.activeReactorPanelId = null;
+    this.isScanning = false;
   }
 
   close() {
@@ -22,6 +24,10 @@ export class TaskMiniGame {
     if (this.activeReactorPanelId) {
       this.onReactorHold?.(this.activeReactorPanelId, false);
       this.activeReactorPanelId = null;
+    }
+    if (this.isScanning) {
+      this.isScanning = false;
+      this.onScanState?.(false);
     }
     this.modalEl.classList.add('hidden');
     this.bodyEl.innerHTML = '';
@@ -247,11 +253,13 @@ export class TaskMiniGame {
     redraw();
   }
 
-  // 4. MedBay Scan
+  // 4. MedBay Scan (Visual Task — broadcasts 3D green scan hologram to nearby players!)
   renderMedScan(finish) {
     let progress = 0;
+    this.isScanning = true;
+    this.onScanState?.(true);
     this.bodyEl.innerHTML = `
-      <p class="task-hint">생체 스캔 진행 중... 완료될 때까지 기다리세요!</p>
+      <p class="task-hint">생체 스캔 진행 중... 주변 플레이어에게 초록 레이저가 보입니다! (확시)</p>
       <div class="scan-box">
         <div class="scan-beam"></div>
         <div class="scan-text" id="scanPct">스캔 중... 0%</div>

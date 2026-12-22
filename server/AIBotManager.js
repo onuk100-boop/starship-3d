@@ -347,8 +347,8 @@ class AIBotManager {
     const nz = bot.z + (dz / dist) * step;
     bot.yaw = Math.atan2(dx, dz);
 
-    // Both alive and ghost bots obey wall collisions (cannot pass through walls!)
-    const resolved = MAP.resolveCollision(nx, nz);
+    // Living AI respects walls + locked doors; ghost AI respects walls only
+    const resolved = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, bot.alive ? this.room.lockedDoors : null);
     bot.x = resolved.x;
     bot.z = resolved.z;
   }

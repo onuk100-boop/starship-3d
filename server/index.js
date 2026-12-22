@@ -313,6 +313,16 @@ io.on('connection', (socket) => {
     if (room) room.triggerSabotage(socket.id, type);
   });
 
+  socket.on('lock_door', ({ roomId } = {}) => {
+    const room = getRoomForSocket(socket);
+    if (room && roomId) room.lockDoor(socket.id, roomId);
+  });
+
+  socket.on('set_scanning', ({ active } = {}) => {
+    const room = getRoomForSocket(socket);
+    if (room) room.setScanning(socket.id, Boolean(active));
+  });
+
   socket.on('fix_sabotage_panel', ({ panelId } = {}) => {
     const room = getRoomForSocket(socket);
     if (room) room.fixSabotagePanel(socket.id, panelId);
