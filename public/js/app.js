@@ -338,6 +338,15 @@ $('formRegister').onsubmit = async (e) => {
   }
 };
 
+async function refreshAuthStatus() {
+  try {
+    const res = await fetch('/api/auth/status').then(r => r.json());
+    const needsSetup = Boolean(res?.adminNeedsSetup);
+    $('loginPassword').placeholder = needsSetup ? '최초 admin 로그인 시 비워두고 로그인' : '비밀번호 입력';
+    $('loginAdminHint').classList.toggle('hidden', !needsSetup);
+  } catch {}
+}
+
 $('btnLogout').onclick = async () => {
   sound.playClick();
   try { await apiFetch('/api/auth/logout', { method: 'POST' }); } catch {}
@@ -347,6 +356,7 @@ $('btnLogout').onclick = async () => {
   sessionStorage.removeItem('starship_last_room');
   showAuthTab('login');
   showScreen('auth');
+  refreshAuthStatus();
   showToast('로그아웃되었습니다.');
 };
 
@@ -548,6 +558,7 @@ $('adminRestoreFile').onchange = async (e) => {
 
 // Check saved login session on startup
 async function initAuthSession() {
+  refreshAuthStatus();
   if (!authToken) {
     showScreen('auth');
     return;

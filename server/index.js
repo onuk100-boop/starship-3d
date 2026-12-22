@@ -49,6 +49,11 @@ app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
 app.use('/vendor/three', express.static(path.join(__dirname, '..', 'node_modules', 'three', 'build')));
 
 // ================= AUTH & ACCOUNT APIs =================
+app.get('/api/auth/status', (req, res) => {
+  const admin = userStore.users.admin;
+  res.json({ adminNeedsSetup: Boolean(!admin || !admin.passwordHash) });
+});
+
 app.get('/api/auth/me', (req, res) => {
   const token = getBearerToken(req);
   const user = userStore.getUserByToken(token);

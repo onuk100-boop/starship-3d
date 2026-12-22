@@ -30,14 +30,14 @@
       <form id="formLogin" class="auth-form">
         <div class="form-group">
           <label for="loginUsername">아이디 (ID)</label>
-          <input id="loginUsername" type="text" maxlength="16" placeholder="아이디 입력 (관리자: admin)" autocomplete="username" />
+          <input id="loginUsername" type="text" maxlength="16" placeholder="아이디 입력" autocomplete="username" />
         </div>
         <div class="form-group">
           <label for="loginPassword">비밀번호</label>
-          <input id="loginPassword" type="password" maxlength="64" placeholder="최초 admin 로그인 시 비워두고 로그인" autocomplete="current-password" />
+          <input id="loginPassword" type="password" maxlength="64" placeholder="비밀번호 입력" autocomplete="current-password" />
         </div>
         <button type="submit" class="btn primary big full">로그인</button>
-        <p class="auth-hint">💡 관리자(<code>admin</code>) 최초 로그인 시 비밀번호를 비워두고 로그인하면 직접 암호를 지정할 수 있습니다.</p>
+        <p id="loginAdminHint" class="auth-hint hidden">💡 관리자(<code>admin</code>) 최초 로그인 시 비밀번호를 비워두고 로그인하면 직접 암호를 지정할 수 있습니다.</p>
       </form>
 
       <!-- Register Form -->
