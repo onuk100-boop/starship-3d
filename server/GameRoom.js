@@ -18,6 +18,7 @@ class GameRoom {
     this.settings = {
       impostorCount: 1,
       allowAiImpostor: true,
+      visualTasks: true, // 확시 (의무실 스캔 3D 이펙트) ON/OFF!
       killCooldown: 20,
       moveSpeed: 1.0,
       tasksPerCrew: 4
@@ -251,6 +252,9 @@ class GameRoom {
     }
     if (partial.allowAiImpostor !== undefined) {
       this.settings.allowAiImpostor = Boolean(partial.allowAiImpostor);
+    }
+    if (partial.visualTasks !== undefined) {
+      this.settings.visualTasks = Boolean(partial.visualTasks);
     }
     if (partial.killCooldown !== undefined) {
       this.settings.killCooldown = Math.max(10, Math.min(45, Number(partial.killCooldown) || 20));
@@ -585,7 +589,8 @@ class GameRoom {
     if (this.phase !== 'playing') return;
     const p = this.players.get(playerId);
     if (!p || p.role !== 'crewmate') return;
-    p.scanning = Boolean(active);
+    // Only broadcast visual scan hologram when Host enabled visualTasks (확시 ON)!
+    p.scanning = Boolean(active && this.settings.visualTasks);
   }
 
   lockDoor(playerId, roomId) {

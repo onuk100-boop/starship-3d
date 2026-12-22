@@ -191,6 +191,13 @@
               </label>
             </div>
             <div class="setting-row">
+              <span>🔬 확시 (스캔 이펙트) 허용</span>
+              <label class="switch">
+                <input type="checkbox" id="setVisualTasks" checked />
+                <span class="slider"></span>
+              </label>
+            </div>
+            <div class="setting-row">
               <span>🔪 임포스터 수</span>
               <select id="setImpostorCount">
                 <option value="1">1명</option>
@@ -401,8 +408,8 @@
       </div>
 
       <div class="admin-section">
-        <h4>💾 회원 데이터 백업 / 복원</h4>
-        <p class="small-note" style="margin:0 0 8px">Render 무료 서버가 재시작될 때를 대비해 승인된 회원 목록을 백업해 둘 수 있습니다.</p>
+        <h4>💾 저장 상태 &amp; 백업/복원 <span id="adminStorageBadge" class="badge">확인 중</span></h4>
+        <p id="adminStorageNote" class="small-note" style="margin:0 0 8px"></p>
         <div class="admin-backup-row">
           <button id="btnAdminBackup" class="btn small secondary">📥 백업 저장 (.json)</button>
           <button id="btnAdminRestore" class="btn small secondary">📤 백업 복원</button>

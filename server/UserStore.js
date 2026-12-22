@@ -22,13 +22,59 @@ function verifyPassword(password, storedHash) {
 
 class UserStore {
   constructor() {
-    this.users = {}; // username(lowercase) -> user object
-    this.sessions = {}; // token -> { username, createdAt }
-    this.load();
-    this.ensureAdmin();
+    this.users = {};
+    this.sessions = {};
+    this.pool = null;
+    this.storageMode = 'file'; // 'postgres' | 'file'
+    this.saveQueue = Promise.resolve();
   }
 
-  load() {
+  /**
+   * Initializes storage:
+   * - If DATABASE_URL is configured (Neon / Supabase / Render Postgres), loads & persists permanently in PostgreSQL!
+   * - Otherwise falls back to local data/users.json.
+   */
+  async init() {
+    const dbUrl = (process.env.DATABASE_URL || '').trim();
+    if (dbUrl) {
+      try {
+        const { Pool } = require('pg');
+        this.pool = new Pool({
+          connectionString: dbUrl,
+          ssl: dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1')
+            ? false
+            : { rejectUnauthorized: false }
+        });
+        await this.pool.query(`
+          CREATE TABLE IF NOT EXISTS starship_store (
+            key TEXT PRIMARY KEY,
+            data JSONB NOT NULL,
+            updated_at BIGINT NOT NULL
+          )
+        `);
+        const res = await this.pool.query(`SELECT data FROM starship_store WHERE key = 'auth_state'`);
+        if (res.rows.length > 0 && res.rows[0].data) {
+          this.users = res.rows[0].data.users || {};
+          this.sessions = res.rows[0].data.sessions || {};
+        }
+        this.storageMode = 'postgres';
+        console.log('[UserStore] Connected to PostgreSQL (permanent cloud storage active!)');
+      } catch (err) {
+        console.error('[UserStore] PostgreSQL connection failed, falling back to local JSON:', err.message);
+        this.pool = null;
+        this.storageMode = 'file';
+        this.loadFromFile();
+      }
+    } else {
+      this.storageMode = 'file';
+      this.loadFromFile();
+    }
+
+    this.ensureAdmin();
+    await this.flushSave();
+  }
+
+  loadFromFile() {
     try {
       if (fs.existsSync(DATA_FILE)) {
         const raw = JSON.parse(fs.readFileSync(DATA_FILE, 'utf8'));
@@ -43,16 +89,37 @@ class UserStore {
   }
 
   save() {
-    try {
-      if (!fs.existsSync(DATA_DIR)) {
-        fs.mkdirSync(DATA_DIR, { recursive: true });
+    const snapshot = JSON.stringify({ users: this.users, sessions: this.sessions });
+    if (this.pool) {
+      this.saveQueue = this.saveQueue.then(async () => {
+        try {
+          await this.pool.query(
+            `INSERT INTO starship_store (key, data, updated_at)
+             VALUES ('auth_state', $1::jsonb, $2)
+             ON CONFLICT (key) DO UPDATE SET data = EXCLUDED.data, updated_at = EXCLUDED.updated_at`,
+            [snapshot, Date.now()]
+          );
+        } catch (err) {
+          console.error('[UserStore] Failed to save to PostgreSQL:', err.message);
+        }
+      });
+    } else {
+      try {
+        if (!fs.existsSync(DATA_DIR)) {
+          fs.mkdirSync(DATA_DIR, { recursive: true });
+        }
+        const tmp = DATA_FILE + '.tmp';
+        fs.writeFileSync(tmp, JSON.stringify({ users: this.users, sessions: this.sessions }, null, 2), 'utf8');
+        fs.renameSync(tmp, DATA_FILE);
+      } catch (err) {
+        console.error('[UserStore] Failed to save users.json:', err.message);
       }
-      const tmp = DATA_FILE + '.tmp';
-      fs.writeFileSync(tmp, JSON.stringify({ users: this.users, sessions: this.sessions }, null, 2), 'utf8');
-      fs.renameSync(tmp, DATA_FILE);
-    } catch (err) {
-      console.error('[UserStore] Failed to save users.json:', err.message);
     }
+  }
+
+  async flushSave() {
+    this.save();
+    await this.saveQueue;
   }
 
   ensureAdmin() {
@@ -65,7 +132,6 @@ class UserStore {
         passwordHash: null, // Empty initially -> set on first admin login!
         createdAt: Date.now()
       };
-      this.save();
     }
   }
 
@@ -136,7 +202,7 @@ class UserStore {
       username: cleanId,
       nickname: cleanNick,
       role: 'member',
-      status: 'pending', // Must be approved by admin!
+      status: 'pending',
       passwordHash: hashPassword(cleanPw),
       createdAt: Date.now()
     };
@@ -157,7 +223,6 @@ class UserStore {
       return { ok: false, error: '존재하지 않는 아이디입니다.' };
     }
 
-    // First-time admin login (or password-reset user) with empty password -> require setting password!
     if (!user.passwordHash) {
       return {
         ok: true,
@@ -242,7 +307,6 @@ class UserStore {
     return { ok: true, user: this.sanitizeUser(user) };
   }
 
-  // ================= ADMIN OPERATIONS =================
   requireAdmin(token) {
     const user = this.getUserByToken(token);
     if (!user || user.role !== 'admin') return null;
@@ -261,7 +325,7 @@ class UserStore {
         return (b.createdAt || 0) - (a.createdAt || 0);
       });
     const pendingCount = list.filter(u => u.status === 'pending').length;
-    return { ok: true, users: list, pendingCount };
+    return { ok: true, users: list, pendingCount, storageMode: this.storageMode };
   }
 
   approveUser(token, targetUsername) {
@@ -290,7 +354,7 @@ class UserStore {
     if (key === 'admin') return { ok: false, error: '관리자 비밀번호는 내 암호 변경에서 수정하세요.' };
     const u = this.users[key];
     if (!u) return { ok: false, error: '회원을 찾을 수 없습니다.' };
-    u.passwordHash = null; // Clears password -> user will set new password on next login!
+    u.passwordHash = null;
     this.invalidateUserSessions(key);
     this.save();
     return { ok: true };
@@ -306,7 +370,6 @@ class UserStore {
     if (!data || typeof data.users !== 'object') {
       return { ok: false, error: '올바른 백업 파일 형식이 아닙니다.' };
     }
-    // Keep current admin if backup doesn't have one
     const currentAdmin = this.users.admin;
     this.users = { ...data.users };
     if (!this.users.admin && currentAdmin) {

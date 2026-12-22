@@ -445,6 +445,13 @@ async function loadAdminUsers() {
   $('adminPendingCountText').textContent = `${pending.length}명`;
   $('adminApprovedCountText').textContent = `${approved.length}명`;
 
+  const isPg = res.storageMode === 'postgres';
+  $('adminStorageBadge').textContent = isPg ? '🟢 클라우드 DB 영구 저장' : '🟡 임시 파일 저장';
+  $('adminStorageBadge').style.background = isPg ? '#166534' : '#854d0e';
+  $('adminStorageNote').textContent = isPg
+    ? 'PostgreSQL DB에 연결되어 서버가 재시작/재배포되어도 관리자 암호와 회원 목록이 영구 보존됩니다.'
+    : '현재 임시 파일(users.json) 모드입니다. Render 재배포 시 초기화되지 않게 하려면 Render 환경변수에 DATABASE_URL(무료 Neon/Supabase Postgres)을 추가하거나 아래 백업을 사용해 주세요.';
+
   const pList = $('adminPendingList');
   pList.innerHTML = '';
   if (pending.length === 0) {
@@ -678,6 +685,7 @@ const bindSetting = (id, key, isCheckbox = false) => {
   });
 };
 bindSetting('setAiImpostor', 'allowAiImpostor', true);
+bindSetting('setVisualTasks', 'visualTasks', true);
 bindSetting('setImpostorCount', 'impostorCount');
 bindSetting('setKillCooldown', 'killCooldown');
 bindSetting('setMoveSpeed', 'moveSpeed');
@@ -949,7 +957,7 @@ function handleUseAction() {
   if (!ctx) return;
   sound.playClick();
   if (ctx.kind === 'task') {
-    taskMiniGame.openTask(ctx.taskDef);
+    taskMiniGame.openTask(ctx.taskDef, Boolean(roomState?.settings?.visualTasks));
     updateControlsEnabled();
   } else if (ctx.kind === 'sabotage') {
     taskMiniGame.openSabotageFix(ctx.type, ctx.panelDef);
@@ -1369,12 +1377,13 @@ function renderLobby() {
 
   const s = roomState.settings;
   $('setAiImpostor').checked = Boolean(s.allowAiImpostor);
+  $('setVisualTasks').checked = s.visualTasks !== false;
   $('setImpostorCount').value = String(s.impostorCount);
   $('setKillCooldown').value = String(s.killCooldown);
   $('setMoveSpeed').value = String(s.moveSpeed);
   $('setTasksPerCrew').value = String(s.tasksPerCrew);
 
-  ['setAiImpostor', 'setImpostorCount', 'setKillCooldown', 'setMoveSpeed', 'setTasksPerCrew'].forEach(id => {
+  ['setAiImpostor', 'setVisualTasks', 'setImpostorCount', 'setKillCooldown', 'setMoveSpeed', 'setTasksPerCrew'].forEach(id => {
     $(id).disabled = !isHost;
   });
 }

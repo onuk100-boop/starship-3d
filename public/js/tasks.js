@@ -33,7 +33,7 @@ export class TaskMiniGame {
     this.bodyEl.innerHTML = '';
   }
 
-  openTask(taskDef) {
+  openTask(taskDef, visualTasksEnabled = true) {
     this.close();
     this.titleEl.textContent = taskDef.title;
     this.modalEl.classList.remove('hidden');
@@ -50,7 +50,7 @@ export class TaskMiniGame {
     if (taskDef.type === 'wiring') this.renderWiring(finish);
     else if (taskDef.type === 'card') this.renderCardSwipe(finish);
     else if (taskDef.type === 'sequence') this.renderSequence(finish);
-    else if (taskDef.type === 'scan') this.renderMedScan(finish);
+    else if (taskDef.type === 'scan') this.renderMedScan(finish, visualTasksEnabled);
     else this.renderDownload(finish);
   }
 
@@ -253,13 +253,18 @@ export class TaskMiniGame {
     redraw();
   }
 
-  // 4. MedBay Scan (Visual Task — broadcasts 3D green scan hologram to nearby players!)
-  renderMedScan(finish) {
+  // 4. MedBay Scan (Visual Task — broadcasts 3D green scan hologram when visualTasks is ON!)
+  renderMedScan(finish, visualTasksEnabled = true) {
     let progress = 0;
-    this.isScanning = true;
-    this.onScanState?.(true);
+    if (visualTasksEnabled) {
+      this.isScanning = true;
+      this.onScanState?.(true);
+    }
+    const hintText = visualTasksEnabled
+      ? '생체 스캔 진행 중... 주변 플레이어에게 초록 레이저가 보입니다! (확시 ON)'
+      : '생체 스캔 진행 중... (확시 OFF: 다른 플레이어에게 이펙트가 보이지 않습니다)';
     this.bodyEl.innerHTML = `
-      <p class="task-hint">생체 스캔 진행 중... 주변 플레이어에게 초록 레이저가 보입니다! (확시)</p>
+      <p class="task-hint">${hintText}</p>
       <div class="scan-box">
         <div class="scan-beam"></div>
         <div class="scan-text" id="scanPct">스캔 중... 0%</div>
