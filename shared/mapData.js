@@ -189,8 +189,24 @@
   const ADMIN_CONSOLE = {
     room: 'A',
     pos: tileToWorld(23.0, 12.8),
-    radius: 2.4
+    radius: 2.5
   };
+
+  // Solid iconic Skeld furniture colliders (kept clear of all doors, spawns, tasks & vents!)
+  const STATIC_OBSTACLES = [
+    // Cafeteria 4 iconic dining tables
+    { id: 'cafe_tbl_nw', x: tileToWorld(14.8, 1.7).x, z: tileToWorld(14.8, 1.7).z, r: 0.92 },
+    { id: 'cafe_tbl_ne', x: tileToWorld(20.2, 1.7).x, z: tileToWorld(20.2, 1.7).z, r: 0.92 },
+    { id: 'cafe_tbl_sw', x: tileToWorld(14.8, 4.4).x, z: tileToWorld(14.8, 4.4).z, r: 0.92 },
+    { id: 'cafe_tbl_se', x: tileToWorld(20.2, 4.4).x, z: tileToWorld(20.2, 4.4).z, r: 0.92 },
+    // Upper & Lower Engine turbine cores
+    { id: 'ueng_core', x: tileToWorld(6.3, 2.5).x, z: tileToWorld(6.3, 2.5).z, r: 1.0 },
+    { id: 'leng_core', x: tileToWorld(6.3, 18.2).x, z: tileToWorld(6.3, 18.2).z, r: 1.0 },
+    // Admin central map table
+    { id: 'admin_tbl', x: tileToWorld(23.0, 12.8).x, z: tileToWorld(23.0, 12.8).z, r: 0.92 },
+    // Storage central cargo crate cluster
+    { id: 'stor_crates', x: tileToWorld(20.5, 18.4).x, z: tileToWorld(20.5, 18.4).z, r: 1.1 }
+  ];
 
   // Spawn ring around Cafeteria table (up to 6 players)
   const SPAWN_POINTS = [];
@@ -205,7 +221,7 @@
 
   // Authentic Skeld Tasks
   const TASKS = [
-    { id: 'cafe_wire', type: 'wiring', room: 'C', title: '배선 수리 (식당)', pos: tileToWorld(14.0, 1.5) },
+    { id: 'cafe_wire', type: 'wiring', room: 'C', title: '배선 수리 (식당)', pos: tileToWorld(18.6, 1.2) },
     { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: tileToWorld(5.0, 1.6) },
     { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: tileToWorld(10.5, 8.2) },
     { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: tileToWorld(30.2, 2.0) },
@@ -400,6 +416,19 @@
       nz = EMERGENCY_BUTTON.z + (tdz / tDist) * tableR;
     }
 
+    // Iconic furniture circular colliders (tables, engine cores, cargo crates)
+    for (const obs of STATIC_OBSTACLES) {
+      const odx = nx - obs.x;
+      const odz = nz - obs.z;
+      const minR = obs.r + radius;
+      const oDistSq = odx * odx + odz * odz;
+      if (oDistSq < minR * minR && oDistSq > 0.0001) {
+        const oDist = Math.sqrt(oDistSq);
+        nx = obs.x + (odx / oDist) * minR;
+        nz = obs.z + (odz / oDist) * minR;
+      }
+    }
+
     return { x: nx, z: nz };
   }
 
@@ -473,6 +502,7 @@
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
     ADMIN_CONSOLE,
+    STATIC_OBSTACLES,
     SPAWN_POINTS,
     TASKS,
     VENTS,

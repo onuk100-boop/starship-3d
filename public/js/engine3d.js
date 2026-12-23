@@ -1,4 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
+import { buildSkeldDetails } from './shipProps.js';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -26,6 +27,8 @@ export class SpaceshipEngine3D {
     });
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
     this.renderer.setSize(window.innerWidth, window.innerHeight);
+    this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    this.renderer.toneMappingExposure = 1.12;
 
     this.hemiLight = new THREE.HemisphereLight(0xdbeafe, 0x1e293b, 1.15);
     this.scene.add(this.hemiLight);
@@ -55,6 +58,7 @@ export class SpaceshipEngine3D {
 
     this.buildSpaceship();
     this.buildBlastDoors();
+    this.updateSkeldProps = buildSkeldDetails(this.scene, this.MAP);
     this.buildStarfield();
 
     window.addEventListener('resize', () => this.onResize());
@@ -72,28 +76,50 @@ export class SpaceshipEngine3D {
 
   createSciFiWallTexture() {
     const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
+    c.width = 512;
+    c.height = 512;
     const ctx = c.getContext('2d');
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(0, 0, 256, 256);
 
-    ctx.fillStyle = '#3f4f66';
-    ctx.fillRect(8, 12, 240, 108);
-    ctx.fillStyle = '#293548';
-    ctx.fillRect(8, 136, 240, 108);
+    const grad = ctx.createLinearGradient(0, 0, 0, 512);
+    grad.addColorStop(0, '#3b4b63');
+    grad.addColorStop(0.5, '#303e54');
+    grad.addColorStop(1, '#1f2a3d');
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 512, 512);
 
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(0, 122, 256, 8);
-
+    ctx.fillStyle = '#475975';
+    ctx.fillRect(16, 22, 480, 200);
     ctx.strokeStyle = '#1e293b';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, 252, 252);
-    ctx.fillStyle = '#64748b';
-    [22, 234].forEach(x => {
-      [26, 104, 152, 228].forEach(y => {
+    ctx.lineWidth = 6;
+    ctx.strokeRect(16, 22, 480, 200);
+
+    ctx.fillStyle = '#253145';
+    for (let i = 0; i < 4; i++) {
+      ctx.fillRect(46, 46 + i * 16, 130, 8);
+      ctx.fillRect(336, 46 + i * 16, 130, 8);
+    }
+
+    ctx.fillStyle = '#1e293b';
+    ctx.fillRect(0, 232, 512, 34);
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(0, 245, 512, 8);
+
+    ctx.fillStyle = '#2a374c';
+    ctx.fillRect(16, 280, 480, 178);
+    ctx.strokeStyle = '#162033';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(16, 280, 480, 178);
+
+    ctx.fillStyle = '#141d2e';
+    ctx.fillRect(0, 470, 512, 42);
+    ctx.fillStyle = '#475569';
+    ctx.fillRect(0, 468, 512, 4);
+
+    ctx.fillStyle = '#94a3b8';
+    [34, 478].forEach(x => {
+      [40, 204, 298, 440].forEach(y => {
         ctx.beginPath();
-        ctx.arc(x, y, 3, 0, Math.PI * 2);
+        ctx.arc(x, y, 5, 0, Math.PI * 2);
         ctx.fill();
       });
     });
@@ -169,20 +195,37 @@ export class SpaceshipEngine3D {
 
   createSciFiFloorTexture() {
     const c = document.createElement('canvas');
-    c.width = 128;
-    c.height = 128;
+    c.width = 256;
+    c.height = 256;
     const ctx = c.getContext('2d');
     ctx.fillStyle = '#cbd5e1';
-    ctx.fillRect(0, 0, 128, 128);
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.fillStyle = '#dbe4ef';
+    ctx.fillRect(8, 8, 240, 240);
+
+    ctx.strokeStyle = '#64748b';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 250, 250);
     ctx.strokeStyle = '#94a3b8';
-    ctx.lineWidth = 4;
-    ctx.strokeRect(2, 2, 124, 124);
-    ctx.strokeStyle = '#e2e8f0';
-    ctx.lineWidth = 1;
+    ctx.lineWidth = 2;
     ctx.beginPath();
-    ctx.moveTo(64, 0); ctx.lineTo(64, 128);
-    ctx.moveTo(0, 64); ctx.lineTo(128, 64);
+    ctx.moveTo(128, 8); ctx.lineTo(128, 248);
+    ctx.moveTo(8, 128); ctx.lineTo(248, 128);
     ctx.stroke();
+
+    ctx.fillStyle = 'rgba(100, 116, 139, 0.35)';
+    for (let y = 32; y < 240; y += 32) {
+      for (let x = 32; x < 240; x += 32) {
+        if (x === 128 || y === 128) continue;
+        ctx.fillRect(x - 3, y - 1, 6, 2);
+      }
+    }
+
+    ctx.fillStyle = '#475569';
+    [18, 238].forEach(x => [18, 238].forEach(y => {
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    }));
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -324,6 +367,11 @@ export class SpaceshipEngine3D {
           while (c < MAP.COLS && MAP.GRID[r][c] === '#') c++;
           const runLen = c - startC;
           const geo = new THREE.BoxGeometry(runLen * T, H, T);
+          // Scale +Z / -Z face UVs by runLen so wall panels, rivets & vents stay crisp and never stretch!
+          const wUv = geo.attributes.uv;
+          for (let vi = 16; vi < 24; vi++) {
+            wUv.setX(vi, wUv.getX(vi) * runLen);
+          }
           const mesh = new THREE.Mesh(geo, wallMat);
           mesh.position.set((startC + runLen / 2) * T, H / 2, (r + 0.5) * T);
           this.scene.add(mesh);
@@ -353,6 +401,11 @@ export class SpaceshipEngine3D {
             });
           }
           const fGeo = new THREE.PlaneGeometry(runLen * T, T);
+          // Scale floor UVs by runLen so every floor deck plate tile stays perfectly square!
+          const fUv = fGeo.attributes.uv;
+          for (let vi = 0; vi < fUv.count; vi++) {
+            fUv.setX(vi, fUv.getX(vi) * runLen);
+          }
           const fMesh = new THREE.Mesh(fGeo, floorMats[ch]);
           fMesh.rotation.x = -Math.PI / 2;
           fMesh.position.set((startC + runLen / 2) * T, 0, (r + 0.5) * T);
@@ -406,11 +459,26 @@ export class SpaceshipEngine3D {
     tableGroup.add(tableTop);
 
     const redBtn = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.36, 0.42, 0.22, 16),
-      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x991b1b, emissiveIntensity: 0.6 })
+      new THREE.CylinderGeometry(0.32, 0.38, 0.18, 16),
+      new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.85 })
     );
-    redBtn.position.y = 1.16;
+    redBtn.position.y = 1.15;
     tableGroup.add(redBtn);
+
+    const glassDome = new THREE.Mesh(
+      new THREE.SphereGeometry(0.46, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
+      new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.34, roughness: 0.1, metalness: 0.2 })
+    );
+    glassDome.position.y = 1.07;
+    tableGroup.add(glassDome);
+
+    const floorRing = new THREE.Mesh(
+      new THREE.RingGeometry(1.45, 1.62, 28),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
+    );
+    floorRing.rotation.x = -Math.PI / 2;
+    floorRing.position.y = 0.02;
+    tableGroup.add(floorRing);
 
     const ebLabel = this.createTextSprite('긴급 회의', 'EMERGENCY', 'rgba(127,29,29,0.88)', '#fecaca', '#ef4444');
     ebLabel.position.set(0, 2.05, 0);
@@ -959,6 +1027,11 @@ export class SpaceshipEngine3D {
       this.camera.rotation.y = me.yaw;
       this.camera.rotation.x = me.pitch;
       this.headLight.position.set(me.x, eyeY + 0.2, me.z);
+    }
+
+    // Animate 3D Skeld machinery (rotating engine turbines, pulsing reactor core, shields, LEDs)
+    if (this.updateSkeldProps) {
+      this.updateSkeldProps(dt, now, sabotage);
     }
 
     // Animate 3D Sliding Blast Doors!
