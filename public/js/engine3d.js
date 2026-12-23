@@ -62,7 +62,6 @@ export class SpaceshipEngine3D {
     this.buildSpaceship();
     this.buildBlastDoors();
     this.updateSkeldProps = buildSkeldDetails(this.scene, this.MAP);
-    this.buildStarfield();
 
     window.addEventListener('resize', () => this.onResize());
   }
@@ -427,7 +426,7 @@ export class SpaceshipEngine3D {
     ceil.position.set((MAP.COLS * T) / 2, H, (MAP.ROWS * T) / 2);
     this.scene.add(ceil);
 
-    // 3. Room Ceiling Lights + Signs for all 14 Skeld Rooms
+    // 3. Ceiling Light Panels (NO floating room name signs inside rooms — room names only on minimap!)
     for (const [code, room] of Object.entries(MAP.ROOMS)) {
       if (code === '.') continue;
       const lightPanel = new THREE.Mesh(
@@ -436,11 +435,6 @@ export class SpaceshipEngine3D {
       );
       lightPanel.position.set(room.center.x, H - 0.06, room.center.z);
       this.scene.add(lightPanel);
-
-      const sign = this.createTextSprite(room.name, room.eng, 'rgba(15,23,42,0.85)', '#ffffff', room.accent);
-      sign.position.set(room.center.x, H - 0.82, room.center.z);
-      sign.scale.set(2.5, 0.7, 1);
-      this.scene.add(sign);
     }
 
     // 4. Cafeteria Emergency Table + Red Button
@@ -546,7 +540,7 @@ export class SpaceshipEngine3D {
     monitor.position.set(0, 1.48, 0);
     cctvDesk.add(monitor);
 
-    const cctvSign = this.createTextSprite('CCTV 보안실', 'SECURITY CAM', 'rgba(30,27,75,0.88)', '#c7d2fe', '#818cf8');
+    const cctvSign = this.createTextSprite('CCTV', 'MONITOR', 'rgba(30,27,75,0.88)', '#c7d2fe', '#818cf8');
     cctvSign.position.set(0, 2.25, 0);
     cctvSign.scale.set(1.8, 0.5, 1);
     cctvDesk.add(cctvSign);
@@ -651,7 +645,7 @@ export class SpaceshipEngine3D {
       );
       top.position.y = 0.99;
       ag.add(top);
-      const sign = this.createTextSprite('관리실 지도', 'ADMIN MAP', 'rgba(8,51,68,0.88)', '#a5f3fc', '#22d3ee');
+      const sign = this.createTextSprite('인원 지도', 'LIVE MAP', 'rgba(8,51,68,0.88)', '#a5f3fc', '#22d3ee');
       sign.position.set(0, 1.95, 0);
       sign.scale.set(1.8, 0.5, 1);
       ag.add(sign);

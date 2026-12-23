@@ -42,14 +42,14 @@
     '######..#SSSS########.....AAAAAA##..######', // 16
     '######..#############..###########..######', // 17
     '####DDDDDDD#LLLLLL###TTTTTTTT####HHHHHH###', // 18
-    '####DDDDDDD#LL#LLL###TTTTTTTT####HHHHHHH##', // 19
-    '####DDDDDDD#LL#LLL###TTTTTTTT####HHHHHHH##', // 20
-    '####DDDDDDD#LLLLLL###TTTTTTTT....HHHHHHH##', // 21
-    '####DDDDDDD###..#####TTTTTTTT....HHHHHH###', // 22
+    '####DDDDDDD#LLLLLL###TTTTTTTT####HHHHHHH##', // 19
+    '####DDDDDDD###LLLL###TTTTTTTT####HHHHHHH##', // 20
+    '####DDDDDDD###LLLL###TTTTTTTT....HHHHHHH##', // 21
+    '####DDDDDDD####..####TTTTTTTT....HHHHHH###', // 22
     '####DDDDDDD..........TTTTTTTT#..##########', // 23
-    '####DDDDDDD..........TTTTTTTTKKKKK########', // 24
-    '#############################KKKKK########', // 25
-    '#############################KKKKK########', // 26
+    '####DDDDDDD..........TTTTTTTT#KKKKK#######', // 24
+    '##############################KKKKK#######', // 25
+    '##############################KKKKK#######', // 26
     '##########################################'  // 27
   ];
 
@@ -93,7 +93,7 @@
     D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#4c4135', accent: '#f59e0b', center: tileToWorld(7.0, 21.0) },
     L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#4d462b', accent: '#facc15', center: tileToWorld(15.5, 19.5) },
     T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#453b35', accent: '#fb923c', center: tileToWorld(24.5, 21.0) },
-    K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(31.0, 25.0) },
+    K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(32.0, 25.0) },
     H: { id: 'H', name: '실드', eng: 'SHIELDS', floorColor: '#473e30', accent: '#facc15', center: tileToWorld(36.0, 20.0) },
     '.': { id: '.', name: '복도', eng: 'HALLWAY', floorColor: '#2c3444', accent: '#94a3b8', center: tileToWorld(21.5, 12.0) }
   };
@@ -155,7 +155,7 @@
       name: '전기실',
       iconPos: tileToWorld(15.5, 20.5),
       gates: [
-        { orientation: 'h', tiles: [[14, 22], [15, 22]] }
+        { orientation: 'h', tiles: [[15, 22], [16, 22]] }
       ]
     },
     T: {
@@ -218,14 +218,14 @@
     { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: tileToWorld(12.2, 9.8) },
     { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: tileToWorld(38.2, 3.0) },
     { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: tileToWorld(3.6, 8.4) },
-    { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(12.5, 18.4) },
-    { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(16.8, 18.4) },
+    { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(13.2, 18.4) },
+    { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(16.6, 18.4) },
     { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: tileToWorld(5.3, 23.6) },
     { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: tileToWorld(27.8, 19.2) },
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: tileToWorld(30.8, 14.0) },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(28.5, 8.4) },
     { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: tileToWorld(39.6, 12.0) },
-    { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(31.0, 26.2) },
+    { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(32.0, 26.2) },
     { id: 'shields_prime', type: 'sequence', room: 'H', title: '방어막 가동 (실드)', pos: tileToWorld(38.2, 20.0) }
   ];
 
@@ -234,7 +234,7 @@
     // 1) MedBay <-> Security <-> Electrical (back corner behind divider!)
     { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: tileToWorld(11.6, 11.2) },
     { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(11.6, 16.2) },
-    { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(12.4, 20.6) },
+    { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(12.4, 19.3) },
 
     // 2) Upper Engine <-> Reactor Top
     { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: tileToWorld(4.6, 4.6) },
@@ -296,7 +296,7 @@
       mode: 'single',
       desc: '전기실 배전반에서 전력을 복구하세요!',
       panels: [
-        { id: 'lights_elec', room: 'L', label: '전기실 배전반', pos: tileToWorld(15.4, 21.3) }
+        { id: 'lights_elec', room: 'L', label: '전기실 배전반', pos: tileToWorld(14.5, 20.8) }
       ]
     },
     reactor: {
@@ -393,9 +393,9 @@
     boxAt('shields_gen', 38.4, 20.0, 0.85, 1.8),
 
     // Comms radio desk + dual server towers
-    boxAt('comms_desk', 31.0, 26.2, 1.6, 0.75),
-    boxAt('comms_tower_w', 29.4, 26.1, 0.95, 0.9),
-    boxAt('comms_tower_e', 32.8, 26.1, 0.95, 0.9)
+    boxAt('comms_desk', 32.0, 26.2, 1.6, 0.75),
+    boxAt('comms_tower_w', 30.4, 26.1, 0.95, 0.9),
+    boxAt('comms_tower_e', 33.8, 26.1, 0.95, 0.9)
   ];
 
   const COLORS = [

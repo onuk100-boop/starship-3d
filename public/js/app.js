@@ -1705,9 +1705,6 @@ function gameLoop(now) {
 
   // 3. Update live HUD, Larger Interactive Top-Right MiniMap & Action Buttons
   if (roomState.phase === 'playing') {
-    const roomInfo = MAP.getRoomAtWorld(myPos.x, myPos.z);
-    $('hudRoomName').textContent = `📍 ${roomInfo.name}`;
-
     const mapPayload = {
       me: { ...myPos, color: me?.color },
       myTasks,

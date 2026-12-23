@@ -191,6 +191,34 @@ export function buildSkeldDetails(scene, MAP) {
   const texSpace = createSpaceWindowTexture(false, false);
   const texSpacePlanet = createSpaceWindowTexture(true, false);
   const texSpaceWeapons = createSpaceWindowTexture(false, true);
+
+  // Seamless transparent moving star layers for realistic parallax motion through space!
+  function createMovingStarLayer(count, sizeMin, sizeMax) {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.clearRect(0, 0, 512, 256);
+    for (let i = 0; i < count; i++) {
+      const sx = Math.random() * 512;
+      const sy = Math.random() * 256;
+      const r = sizeMin + Math.random() * (sizeMax - sizeMin);
+      ctx.fillStyle = i % 6 === 0 ? '#93c5fd' : (i % 10 === 0 ? '#fde68a' : '#ffffff');
+      ctx.beginPath();
+      ctx.arc(sx, sy, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  const texStarsSlow = createMovingStarLayer(85, 0.8, 1.8);
+  const texStarsFast = createMovingStarLayer(45, 1.4, 2.7);
+  const matStarsSlow = new THREE.MeshBasicMaterial({ map: texStarsSlow, transparent: true, depthWrite: false });
+  const matStarsFast = new THREE.MeshBasicMaterial({ map: texStarsFast, transparent: true, depthWrite: false });
+
   const texMonCctv = createMonitorTexture('cctv');
   const texMonComms = createMonitorTexture('comms');
   const texMonAdmin = createMonitorTexture('admin');
@@ -205,6 +233,13 @@ export function buildSkeldDetails(scene, MAP) {
     const pane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), new THREE.MeshBasicMaterial({ map: tex }));
     pane.position.z = 0.09;
     g.add(pane);
+    // Parallax moving stars layer 1 (far) & layer 2 (near)
+    const s1 = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, h - 0.12), matStarsSlow);
+    s1.position.z = 0.105;
+    g.add(s1);
+    const s2 = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.12, h - 0.12), matStarsFast);
+    s2.position.z = 0.12;
+    g.add(s2);
     scene.add(g);
   }
 
@@ -737,6 +772,10 @@ export function buildSkeldDetails(scene, MAP) {
   });
 
   return function updateSkeldAnimations(dt, nowMs, sabotage) {
+    // Scroll multi-layer parallax stars across all spaceship windows!
+    texStarsSlow.offset.x = (texStarsSlow.offset.x + dt * 0.045) % 1;
+    texStarsFast.offset.x = (texStarsFast.offset.x + dt * 0.115) % 1;
+
     for (let i = 0; i < animated.engineRings.length; i++) {
       animated.engineRings[i].rotation.z += dt * (i % 2 === 0 ? 1.8 : -2.4);
     }
