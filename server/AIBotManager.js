@@ -347,8 +347,8 @@ class AIBotManager {
     const nz = bot.z + (dz / dist) * step;
     bot.yaw = Math.atan2(dx, dz);
 
-    // Living AI respects walls + locked doors; ghost AI respects walls only
-    const resolved = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, bot.alive ? this.room.lockedDoors : null);
+    // BOTH alive and ghost bots collide with walls, locked doors & furniture (only pass through players)
+    const resolved = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, this.room.lockedDoors, bot.x, bot.z);
     bot.x = resolved.x;
     bot.z = resolved.z;
   }
@@ -361,7 +361,7 @@ class AIBotManager {
     const speed = this.room.getMoveSpeed() * 0.96;
     const step = Math.min(dist, speed * dt);
     bot.yaw = Math.atan2(dx, dz);
-    const resolved = MAP.resolveCollision(bot.x + (dx / dist) * step, bot.z + (dz / dist) * step);
+    const resolved = MAP.resolveCollision(bot.x + (dx / dist) * step, bot.z + (dz / dist) * step, MAP.PLAYER_RADIUS, this.room.lockedDoors, bot.x, bot.z);
     bot.x = resolved.x;
     bot.z = resolved.z;
   }

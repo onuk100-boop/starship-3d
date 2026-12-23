@@ -1665,8 +1665,8 @@ function gameLoop(now) {
       const speed = 5.0 * (roomState.settings?.moveSpeed || 1.0);
       const nx = myPos.x + moveX * speed * dt;
       const nz = myPos.z + moveZ * speed * dt;
-      // Living players collide with walls + locked doors; ghosts collide with walls only!
-      const res = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, me.alive ? roomState.lockedDoors : null);
+      // BOTH living players AND ghosts collide with walls, locked doors & ALL furniture (pass through other players only!)
+      const res = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, roomState.lockedDoors, myPos.x, myPos.z);
       myPos.x = res.x;
       myPos.z = res.z;
       if (me.alive) sound.playFootstep();

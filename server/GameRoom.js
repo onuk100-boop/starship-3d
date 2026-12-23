@@ -395,8 +395,9 @@ class GameRoom {
       nz = p.z + (dz / dist) * maxStep;
     }
 
-    // Living players collide with walls + locked doors; ghosts collide with walls only (pass through players & locked doors!)
-    const resolved = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, p.alive ? this.lockedDoors : null);
+    // BOTH living players AND ghosts collide with walls, locked doors, and all furniture!
+    // Ghosts ONLY pass through other players. Substepped from (p.x, p.z) so wall clipping is impossible!
+    const resolved = MAP.resolveCollision(nx, nz, MAP.PLAYER_RADIUS, this.lockedDoors, p.x, p.z);
     p.x = resolved.x;
     p.z = resolved.z;
 
