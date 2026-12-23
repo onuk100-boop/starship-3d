@@ -539,9 +539,61 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 .vent-nav-bar {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 45;
   display: flex; align-items: center; gap: 8px;
-  background: rgba(15, 23, 42, 0.92); border: 2px solid #818cf8; padding: 10px 14px; border-radius: 16px;
+  background: rgba(15, 23, 42, 0.94); border: 2px solid #818cf8; padding: 10px 14px; border-radius: 16px;
 }
 .vent-label { font-weight: 800; font-size: 14px; padding: 0 8px; color: #c7d2fe; }
+
+/* Vent Inside Peeking Grate Overlay (limited sight range + dark metallic slats!) */
+.vent-peek-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 25;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, rgba(0, 0, 0, 0.04) 24%, rgba(2, 6, 23, 0.72) 60%, rgba(2, 6, 23, 0.96) 88%);
+  animation: ventEnterFade 0.35s ease;
+}
+.vent-grate-bars {
+  position: absolute;
+  inset: 0;
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(15, 23, 42, 0.88) 0px,
+    rgba(15, 23, 42, 0.88) 16px,
+    transparent 16px,
+    transparent 86px
+  );
+  box-shadow: inset 0 0 90px 28px rgba(0, 0, 0, 0.92);
+}
+.vent-peek-badge {
+  position: absolute;
+  bottom: 84px;
+  left: 50%;
+  transform: translateX(-50%);
+  background: rgba(15, 23, 42, 0.88);
+  border: 1px solid rgba(129, 140, 248, 0.6);
+  color: #c7d2fe;
+  font-size: 12px;
+  font-weight: 800;
+  padding: 5px 12px;
+  border-radius: 999px;
+  white-space: nowrap;
+}
+.vent-travel-flash {
+  position: fixed;
+  inset: 0;
+  z-index: 48;
+  pointer-events: none;
+  background: #020617;
+  animation: ventWhoosh 0.3s ease forwards;
+}
+@keyframes ventEnterFade {
+  from { opacity: 0; transform: scale(1.12); }
+  to { opacity: 1; transform: scale(1); }
+}
+@keyframes ventWhoosh {
+  0% { opacity: 0.95; }
+  100% { opacity: 0; }
+}
 
 /* CCTV Overlay */
 .cctv-overlay {

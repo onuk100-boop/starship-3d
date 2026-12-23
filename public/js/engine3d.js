@@ -50,7 +50,10 @@ export class SpaceshipEngine3D {
     this.cctvLeds = [];
     this.cctvActive = false;
     this.sliceEffects = [];
-    this.doorMeshes = new Map(); // roomId -> [{ mesh, openY, closedY }]
+    this.doorMeshes = new Map();
+    this.ventLids = new Map(); // ventId -> { pivot, openUntil }
+    this.ventAnims = [];       // active 3D enter/exit impostor dive animations
+    this.currentEyeY = this.MAP.EYE_HEIGHT;
 
     this.wallTex = this.createSciFiWallTexture();
     this.floorTex = this.createSciFiFloorTexture();
@@ -568,23 +571,33 @@ export class SpaceshipEngine3D {
       this.scene.add(camGroup);
     }
 
-    // 7. Vents
+    // 7. Hinged 3D Vents (flips open when an Impostor dives in or springs out!)
+    const ventFrameMat = new THREE.MeshStandardMaterial({ color: 0x0f172a, metalness: 0.7, roughness: 0.35 });
+    const ventLidMat = new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.8, roughness: 0.25 });
+    const ventSlatMat = new THREE.MeshBasicMaterial({ color: 0x020617 });
+
     for (const v of MAP.VENTS) {
-      const vent = new THREE.Mesh(
-        new THREE.BoxGeometry(1.0, 0.08, 0.74),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.8, roughness: 0.25 })
-      );
-      vent.position.set(v.pos.x, 0.04, v.pos.z);
-      this.scene.add(vent);
+      // Dark recess pit on floor
+      const pit = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.04, 0.82), ventFrameMat);
+      pit.position.set(v.pos.x, 0.02, v.pos.z);
+      this.scene.add(pit);
+
+      // Hinged pivot at back edge (-Z) of the vent
+      const pivot = new THREE.Group();
+      pivot.position.set(v.pos.x, 0.05, v.pos.z - 0.38);
+
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(1.0, 0.06, 0.76), ventLidMat);
+      lid.position.set(0, 0, 0.38);
+      pivot.add(lid);
 
       for (let i = -2; i <= 2; i++) {
-        const slat = new THREE.Mesh(
-          new THREE.BoxGeometry(0.84, 0.1, 0.06),
-          new THREE.MeshBasicMaterial({ color: 0x0f172a })
-        );
-        slat.position.set(v.pos.x, 0.05, v.pos.z + i * 0.13);
-        this.scene.add(slat);
+        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.075, 0.06), ventSlatMat);
+        slat.position.set(0, 0.005, 0.38 + i * 0.13);
+        pivot.add(slat);
       }
+
+      this.scene.add(pivot);
+      this.ventLids.set(v.id, { pivot, openUntil: 0 });
     }
 
     // 8. Authentic Skeld Sabotage Panels (Lights + 2 Reactor Pads + 2 O2 Pads)
@@ -929,6 +942,49 @@ export class SpaceshipEngine3D {
     });
   }
 
+  /**
+   * 3D Vent Enter / Exit Animation: flips hinged vent lid open + animates Impostor diving in or popping out!
+   */
+  spawnVentAnim(ventId, action, colorId, isLocalPlayer = false) {
+    const lidEntry = this.ventLids.get(ventId);
+    if (lidEntry) {
+      lidEntry.openUntil = performance.now() + 680;
+    }
+    if (isLocalPlayer) return; // Local player sees 1st-person dive/pop-up camera animation
+
+    const vDef = this.MAP.VENTS.find(v => v.id === ventId);
+    if (!vDef) return;
+    const colorDef = this.MAP.COLORS.find(c => c.id === colorId) || this.MAP.COLORS[0];
+
+    const group = new THREE.Group();
+    group.position.set(vDef.pos.x, action === 'enter' ? 0.2 : -1.2, vDef.pos.z);
+
+    const bodyMat = new THREE.MeshStandardMaterial({
+      color: new THREE.Color(colorDef.hex),
+      roughness: 0.35,
+      transparent: true,
+      opacity: 1
+    });
+    const torso = new THREE.Mesh(new THREE.CapsuleGeometry(0.36, 0.5, 8, 12), bodyMat);
+    torso.position.y = 0.95;
+    group.add(torso);
+
+    const visorMat = new THREE.MeshBasicMaterial({ color: 0xbae6fd, transparent: true, opacity: 1 });
+    const visor = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.24, 0.2), visorMat);
+    visor.position.set(0, 1.12, 0.3);
+    group.add(visor);
+
+    this.scene.add(group);
+    this.ventAnims.push({
+      group,
+      bodyMat,
+      visorMat,
+      action,
+      age: 0,
+      duration: 0.45
+    });
+  }
+
   syncPlayers(players, myId, viewerIsImpostor, viewerAlive) {
     const activeIds = new Set();
     // Both Impostors AND Ghosts see who the Impostor(s) are!
@@ -1022,11 +1078,42 @@ export class SpaceshipEngine3D {
 
     if (me) {
       const bob = me.moving && me.alive && !me.inVent ? Math.sin(now * 0.014) * 0.045 : 0;
-      const eyeY = me.inVent ? 0.55 : (this.MAP.EYE_HEIGHT + bob);
-      this.camera.position.set(me.x, eyeY, me.z);
+      const targetEyeY = me.inVent ? 0.36 : (this.MAP.EYE_HEIGHT + bob);
+      // Smooth 1st-person dive down into vent & spring up out of vent animation!
+      this.currentEyeY = THREE.MathUtils.lerp(this.currentEyeY, targetEyeY, Math.min(1, dt * 11));
+      this.camera.position.set(me.x, this.currentEyeY, me.z);
       this.camera.rotation.y = me.yaw;
       this.camera.rotation.x = me.pitch;
-      this.headLight.position.set(me.x, eyeY + 0.2, me.z);
+      this.headLight.position.set(me.x, this.currentEyeY + 0.2, me.z);
+    }
+
+    // Animate hinged 3D vent lids opening & closing
+    for (const lidEntry of this.ventLids.values()) {
+      const targetRot = now < lidEntry.openUntil ? -1.35 : 0;
+      lidEntry.pivot.rotation.x = THREE.MathUtils.lerp(lidEntry.pivot.rotation.x, targetRot, Math.min(1, dt * 16));
+    }
+
+    // Animate 3rd-person Impostor diving into / springing out of vents
+    for (let i = this.ventAnims.length - 1; i >= 0; i--) {
+      const va = this.ventAnims[i];
+      va.age += dt;
+      const t = Math.min(1, va.age / va.duration);
+      if (va.action === 'enter') {
+        va.group.position.y = THREE.MathUtils.lerp(0.15, -1.35, t * t);
+        va.group.scale.setScalar(1 - t * 0.25);
+        va.bodyMat.opacity = 1 - t * 0.85;
+        va.visorMat.opacity = 1 - t * 0.85;
+      } else {
+        const ease = 1 - Math.pow(1 - t, 3);
+        va.group.position.y = THREE.MathUtils.lerp(-1.25, 0.05, ease);
+        va.group.scale.setScalar(0.8 + ease * 0.2);
+        va.bodyMat.opacity = Math.min(1, t * 2.5);
+        va.visorMat.opacity = Math.min(1, t * 2.5);
+      }
+      if (t >= 1) {
+        this.scene.remove(va.group);
+        this.ventAnims.splice(i, 1);
+      }
     }
 
     // Animate 3D Skeld machinery (rotating engine turbines, pulsing reactor core, shields, LEDs)
@@ -1145,11 +1232,23 @@ export class SpaceshipEngine3D {
       led.material.color.setHex(blinkOn ? 0xef4444 : 0x334155);
     }
 
-    // Dynamic Lighting for Sabotages
+    // Dynamic Lighting for Vent Peek Vision / Lights Out / Reactor-O2 / Normal
+    const isPeekingVent = Boolean(me?.inVent) && this.activeCCTVIndex < 0;
     const isLightsOut = sabotage && sabotage.type === 'lights' && role !== 'impostor' && me?.alive;
     const isEmergency = sabotage && (sabotage.type === 'reactor' || sabotage.type === 'o2');
 
-    if (isLightsOut && this.activeCCTVIndex < 0) {
+    if (isPeekingVent) {
+      // Restricted peeking range from inside the vent shaft!
+      this.hemiLight.intensity = 0.55;
+      this.ambientLight.intensity = 0.3;
+      this.ambientLight.color.setHex(0xcbd5e1);
+      this.dirLight.intensity = 0.2;
+      this.headLight.intensity = 1.1;
+      this.headLight.distance = 11.0;
+      this.scene.fog.near = 2.0;
+      this.scene.fog.far = 11.8;
+      this.scene.fog.color.setHex(0x040914);
+    } else if (isLightsOut && this.activeCCTVIndex < 0) {
       this.hemiLight.intensity = 0.08;
       this.ambientLight.intensity = 0.05;
       this.ambientLight.color.setHex(0x94a3b8);

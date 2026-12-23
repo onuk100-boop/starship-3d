@@ -544,7 +544,16 @@ class GameRoom {
           p.z = curVent.pos.z;
         }
         p.inVent = null;
-        this.io.to(this.code).emit('vent_fx', { playerId: p.id, ventId: curVent?.id, action: 'exit' });
+        if (curVent) {
+          this.io.to(this.code).emit('vent_fx', {
+            playerId: p.id,
+            ventId: curVent.id,
+            action: 'exit',
+            color: p.color,
+            x: curVent.pos.x,
+            z: curVent.pos.z
+          });
+        }
       } else {
         let nearest = null;
         let minD = 2.4;
@@ -559,7 +568,14 @@ class GameRoom {
           p.inVent = nearest.id;
           p.x = nearest.pos.x;
           p.z = nearest.pos.z;
-          this.io.to(this.code).emit('vent_fx', { playerId: p.id, ventId: nearest.id, action: 'enter' });
+          this.io.to(this.code).emit('vent_fx', {
+            playerId: p.id,
+            ventId: nearest.id,
+            action: 'enter',
+            color: p.color,
+            x: nearest.pos.x,
+            z: nearest.pos.z
+          });
         }
       }
     } else if (action === 'switch' && p.inVent) {

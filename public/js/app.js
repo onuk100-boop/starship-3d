@@ -1002,6 +1002,13 @@ function handleVentAction() {
   socket.emit('vent_action', { action: 'toggle' });
 }
 
+function triggerVentTravelFlash() {
+  const el = $('ventTravelFlash');
+  el.classList.remove('hidden');
+  void el.offsetWidth;
+  setTimeout(() => el.classList.add('hidden'), 300);
+}
+
 function switchVent(dir) {
   if (!myInVent) return;
   const cur = MAP.VENTS.find(v => v.id === myInVent);
@@ -1011,6 +1018,7 @@ function switchVent(dir) {
   const next = net[(idx + dir + net.length) % net.length];
   if (next) {
     sound.playVent();
+    triggerVentTravelFlash();
     socket.emit('vent_action', { action: 'switch', targetVentId: next.id });
   }
 }
@@ -1125,17 +1133,36 @@ socket.on('you_died', ({ killerName, killerColor, victimColor }) => {
 });
 
 socket.on('vent_state', ({ inVent, x, z, killCooldownEnd }) => {
+  const wasInVent = Boolean(myInVent);
   myInVent = inVent;
   myPos.x = x;
   myPos.z = z;
   if (killCooldownEnd) myKillCooldownEnd = killCooldownEnd;
   const bar = $('ventNavBar');
+  const peek = $('ventPeekOverlay');
   if (inVent) {
     const v = MAP.VENTS.find(item => item.id === inVent);
     $('ventCurrentLabel').textContent = v ? v.label : '벤트 내부';
     bar.classList.remove('hidden');
+    peek.classList.remove('hidden');
+    if (!wasInVent) {
+      // Gently tilt camera slightly upward to peek out through the floor vent slats!
+      controls.setAngles(controls.yaw, 0.22);
+    }
   } else {
     bar.classList.add('hidden');
+    peek.classList.add('hidden');
+    if (wasInVent) {
+      controls.setAngles(controls.yaw, 0);
+    }
+  }
+});
+
+socket.on('vent_fx', ({ playerId, ventId, action, color, x, z }) => {
+  const isMe = playerId === myId;
+  engine.spawnVentAnim(ventId, action, color, isMe);
+  if (!isMe && Math.hypot(x - myPos.x, z - myPos.z) < 11) {
+    sound.playVent();
   }
 });
 
@@ -1227,6 +1254,7 @@ socket.on('room_state', (state) => {
     $('modalAdminMap').classList.add('hidden');
     $('modalSabotage').classList.add('hidden');
     $('ventNavBar').classList.add('hidden');
+    $('ventPeekOverlay').classList.add('hidden');
     myRole = null;
     myInVent = null;
     controls.setEnabled(false);
@@ -1268,6 +1296,7 @@ socket.on('room_state', (state) => {
     $('modalAdminMap').classList.add('hidden');
     $('modalSabotage').classList.add('hidden');
     $('ventNavBar').classList.add('hidden');
+    $('ventPeekOverlay').classList.add('hidden');
     controls.setEnabled(false);
 
     const enteringMeeting = prevPhase !== 'meeting_discuss' && prevPhase !== 'meeting_vote' && prevPhase !== 'voteResult';
@@ -1655,6 +1684,10 @@ function gameLoop(now) {
   } else {
     myPos.moving = false;
     myPos.yaw = controls.yaw;
+    // When peeking inside a vent, keep pitch clamped to peeking out through the floor grate!
+    if (myInVent) {
+      controls.pitch = Math.max(-0.08, Math.min(0.45, controls.pitch));
+    }
     myPos.pitch = controls.pitch;
   }
 
