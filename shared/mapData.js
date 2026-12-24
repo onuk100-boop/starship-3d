@@ -187,6 +187,61 @@
     return Boolean(lockedDoors[roomId]);
   }
 
+  /**
+   * Immediately ejects a player standing inside a newly locked doorway
+   * out to the nearest open side (inside room or hallway) so nobody ever gets stuck in a door!
+   */
+  function ejectFromDoor(x, z, roomId, radius = PLAYER_RADIUS) {
+    const def = DOOR_ROOMS[roomId];
+    if (!def) return { x, z, ejected: false };
+
+    let nx = x;
+    let nz = z;
+    let ejected = false;
+    const pad = radius + 0.16;
+
+    for (const gate of def.gates) {
+      let minC = Infinity, maxC = -Infinity, minR = Infinity, maxR = -Infinity;
+      for (const [c, r] of gate.tiles) {
+        if (c < minC) minC = c;
+        if (c > maxC) maxC = c;
+        if (r < minR) minR = r;
+        if (r > maxR) maxR = r;
+      }
+      const rxMin = minC * TILE_SIZE;
+      const rxMax = (maxC + 1) * TILE_SIZE;
+      const rzMin = minR * TILE_SIZE;
+      const rzMax = (maxR + 1) * TILE_SIZE;
+
+      if (nx > rxMin - radius && nx < rxMax + radius && nz > rzMin - radius && nz < rzMax + radius) {
+        ejected = true;
+        if (gate.orientation === 'h') {
+          // Horizontal doorway -> push cleanly North or South (whichever is closer & open)
+          const midZ = (rzMin + rzMax) / 2;
+          const goNorth = nz < midZ;
+          const cand1Z = goNorth ? (rzMin - pad) : (rzMax + pad);
+          const cand2Z = goNorth ? (rzMax + pad) : (rzMin - pad);
+          const t1 = worldToTile(nx, cand1Z);
+          nz = !isWall(t1.col, t1.row) ? cand1Z : cand2Z;
+        } else {
+          // Vertical doorway -> push cleanly West or East (whichever is closer & open)
+          const midX = (rxMin + rxMax) / 2;
+          const goWest = nx < midX;
+          const cand1X = goWest ? (rxMin - pad) : (rxMax + pad);
+          const cand2X = goWest ? (rxMax + pad) : (rxMin - pad);
+          const t1 = worldToTile(cand1X, nz);
+          nx = !isWall(t1.col, t1.row) ? cand1X : cand2X;
+        }
+      }
+    }
+
+    if (ejected) {
+      const clean = resolvePoint(nx, nz, radius, { [roomId]: Date.now() + 10000 });
+      return { x: clean.x, z: clean.z, ejected: true };
+    }
+    return { x, z, ejected: false };
+  }
+
   // Emergency button in the grand center of Cafeteria
   const EMERGENCY_BUTTON = {
     x: tileToWorld(22.5, 4.5).x,
@@ -453,6 +508,16 @@
 
   function resolveCollision(x, z, radius = PLAYER_RADIUS, lockedDoors = null, prevX = null, prevZ = null) {
     if (prevX !== null && prevZ !== null) {
+      // If player started overlapping a newly locked door (network latency), push them straight out instead of freezing!
+      const prevTile = worldToTile(prevX, prevZ);
+      const prevInDoor = isBlockedByLockedDoor(prevTile.col, prevTile.row, lockedDoors);
+      if (prevInDoor) {
+        const roomId = DOOR_TILE_LOOKUP[`${prevTile.col},${prevTile.row}`];
+        const ej = ejectFromDoor(prevX, prevZ, roomId, radius);
+        prevX = ej.x;
+        prevZ = ej.z;
+      }
+
       const totalDist = Math.hypot(x - prevX, z - prevZ);
       const steps = Math.max(1, Math.min(10, Math.ceil(totalDist / 0.22)));
       let cx = prevX;
@@ -615,6 +680,7 @@
     worldToTile,
     isWall,
     isBlockedByLockedDoor,
+    ejectFromDoor,
     getTileCode,
     getRoomAtWorld,
     resolveCollision,

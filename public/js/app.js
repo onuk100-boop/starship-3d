@@ -1172,6 +1172,15 @@ socket.on('doors_update', ({ lockedDoors, doorCooldownEnd, justLockedRoom }) => 
   if (doorCooldownEnd !== undefined) roomState.doorCooldownEnd = doorCooldownEnd;
   if (justLockedRoom) {
     sound.playDoorSlam();
+    // Immediately push local player cleanly out of the closing doorway if standing inside it!
+    if (!myInVent && MAP.ejectFromDoor) {
+      const ej = MAP.ejectFromDoor(myPos.x, myPos.z, justLockedRoom);
+      if (ej.ejected) {
+        myPos.x = ej.x;
+        myPos.z = ej.z;
+        socket.emit('player_move', { x: myPos.x, z: myPos.z, yaw: myPos.yaw + Math.PI, pitch: myPos.pitch });
+      }
+    }
     const dDef = MAP.DOOR_ROOMS[justLockedRoom];
     if (dDef && myRole === 'impostor') {
       showToast(`🚪 ${dDef.name} 문이 10초간 잠겼습니다!`, 'warn');

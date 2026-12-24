@@ -629,6 +629,17 @@ class GameRoom {
 
     this.lockedDoors[roomId] = now + 10000; // Locked for 10 seconds!
     this.doorCooldownEnd = now + 10000;     // 10s cooldown before locking another room!
+
+    // Safely push any player/AI currently standing inside the closing doorway out to the nearest open side!
+    for (const pl of this.players.values()) {
+      if (pl.inVent) continue;
+      const ej = MAP.ejectFromDoor(pl.x, pl.z, roomId);
+      if (ej.ejected) {
+        pl.x = ej.x;
+        pl.z = ej.z;
+      }
+    }
+
     this.io.to(this.code).emit('doors_update', {
       lockedDoors: this.lockedDoors,
       doorCooldownEnd: this.doorCooldownEnd,
