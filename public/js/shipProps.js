@@ -1201,36 +1201,244 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 7. ELECTRICAL (전기실 — with authentic interior divider wall + servers!) =================
+  // ================= 7. ELECTRICAL (전기실 — Photo-Accurate Center Divider Wall + Switchgear Cabinets + North Racks + Colorful Floor Cables!) =================
   {
-    ['elec_cab_1', 'elec_cab_2'].forEach((id, i) => {
-      const b = getBox(id);
-      if (!b) return;
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 2.6, b.hz * 2), matDarkSteel);
-      cab.position.set(b.cx, 1.3, b.cz);
-      scene.add(cab);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 1.8, 0.14, b.hz * 2 + 0.04), i === 0 ? matGlowAmber : matGlowCyan);
-      stripe.position.set(b.cx, 2.15, b.cz);
-      scene.add(stripe);
-      animated.blinkLeds.push(stripe);
-    });
+    const el = MAP.ELECTRICAL_SHAPE;
+    const matElWall = new THREE.MeshStandardMaterial({ color: 0x8d8974, roughness: 0.65, metalness: 0.1 });
+    const matElWallDark = new THREE.MeshStandardMaterial({ color: 0x3b3d38, roughness: 0.6, metalness: 0.25 });
+    const matCabTeal = new THREE.MeshStandardMaterial({ color: 0x8aa1a3, metalness: 0.35, roughness: 0.45 });
+    const matCabGrey = new THREE.MeshStandardMaterial({ color: 0x9ca49f, metalness: 0.32, roughness: 0.48 });
+    const matCabDark = new THREE.MeshStandardMaterial({ color: 0x252d30, metalness: 0.45, roughness: 0.45 });
 
-    const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 11.0, 10), matGold);
-    pipe.rotation.z = Math.PI / 2;
-    pipe.position.set(tw(15.0, 22.6).x, 3.25, tw(15.0, 22.6).z);
-    scene.add(pipe);
+    const addElLiner = (x, z, len, rotY, mat = matElWall) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
 
-    const dp = getBox('elec_dist');
-    if (dp) {
-      const distBox = new THREE.Mesh(new THREE.BoxGeometry(dp.hx * 2, 1.5, dp.hz * 2), matMidSteel);
-      distBox.position.set(dp.cx, 0.75, dp.cz);
-      scene.add(distBox);
-      [-0.32, 0, 0.32].forEach((dz, i) => {
-        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.1, 14), [matGlowAmber, matGlowCyan, matGlowGreen][i]);
-        dial.rotation.z = Math.PI / 2;
-        dial.position.set(dp.cx - dp.hx - 0.04, 1.05, dp.cz + dz);
-        scene.add(dial);
-      });
+    // 7a. Perimeter Olive-Tan Walls + Two 45° East Diagonal Hull Walls!
+    addElLiner(29.0, el.zMin + 0.03, 14.04, 0);                 // North wall (x = 22..36)
+    addElLiner(el.xMin + 0.03, 47.0, 10.04, Math.PI / 2, matElWallDark); // West wall (z = 42..52)
+    addElLiner(el.xMaxTop - 0.03, 43.2, 2.44, -Math.PI / 2);    // NE short East wall (z = 42..44.4)
+    addElLiner(el.xMaxMid - 0.03, 48.2, 2.86, -Math.PI / 2, matElWallDark); // Mid-East vertical wall (x = 33.6, z = 46.8..49.6)
+    addElLiner(29.6, el.zMax - 0.03, 3.24, Math.PI, matElWallDark); // South wall right of SW doorway (x = 28..31.2)
+    addElLiner(23.0, el.zMax - 0.03, 2.04, Math.PI, matElWallDark); // South wall left of SW doorway (x = 22..24)
+
+    // Solid Mid-East filler backing behind x = 33.6..34.0 so zero gap
+    const midEastBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, H, 2.9), matElWallDark);
+    midEastBox.position.set(33.82, H / 2, 48.2);
+    scene.add(midEastBox);
+
+    // Upper-East 45° Diagonal Wall: (36.0, 44.4) -> (33.6, 46.8) (midpoint 34.8, 45.6; rotY = -3*PI/4)
+    {
+      const diag = new THREE.Mesh(new THREE.BoxGeometry(3.55, H, 0.28), matElWallDark);
+      diag.position.set(34.8 + 0.1, H / 2, 45.6 + 0.1);
+      diag.rotation.y = -(3 * Math.PI) / 4;
+      scene.add(diag);
+    }
+
+    // Lower-East 45° Diagonal Wall: (33.6, 49.6) -> (31.2, 52.0) (midpoint 32.4, 50.8; rotY = -3*PI/4)
+    {
+      const diag = new THREE.Mesh(new THREE.BoxGeometry(3.55, H, 0.28), matElWallDark);
+      diag.position.set(32.4 + 0.1, H / 2, 50.8 + 0.1);
+      diag.rotation.y = -(3 * Math.PI) / 4;
+      scene.add(diag);
+    }
+
+    // Helper: Yellow High-Voltage Warning Triangle Texture ('⚡')
+    function createVoltageSignTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 128;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#9ca8a6';
+      ctx.fillRect(0, 0, 128, 128);
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 120, 120);
+      // Yellow triangle
+      ctx.fillStyle = '#facc15';
+      ctx.beginPath();
+      ctx.moveTo(64, 22); ctx.lineTo(106, 102); ctx.lineTo(22, 102);
+      ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = '#0f172a'; ctx.lineWidth = 5; ctx.stroke();
+      ctx.fillStyle = '#0f172a';
+      ctx.font = '900 44px sans-serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillText('⚡', 64, 72);
+      return new THREE.CanvasTexture(c);
+    }
+    const texVoltageSign = createVoltageSignTexture();
+
+    // Helper: Open Fuse / Relay Breaker Rack Texture (twin rows of red/green LEDs & dark wires!)
+    function createFuseRackTexture() {
+      const c = document.createElement('canvas');
+      c.width = 128; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#14181a';
+      ctx.fillRect(0, 0, 128, 256);
+      ctx.strokeStyle = '#64748b';
+      ctx.lineWidth = 8;
+      ctx.strokeRect(4, 4, 120, 248);
+      for (let r = 0; r < 10; r++) {
+        const y = 24 + r * 21;
+        ctx.fillStyle = r % 3 === 0 ? '#ef4444' : '#22c55e';
+        ctx.fillRect(16, y, 16, 10);
+        ctx.fillStyle = r % 2 === 0 ? '#ef4444' : '#facc15';
+        ctx.fillRect(96, y, 16, 10);
+        ctx.fillStyle = '#334155';
+        ctx.fillRect(42, y - 2, 44, 14);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+    const texFuseRack = createFuseRackTexture();
+
+    // 7b. ICONIC CENTER DIVIDER WALL ('방 가운데 벽' jutting from West wall x = 22.0..29.2, z = 46.2..47.9!)
+    {
+      const db = getBox('elec_divider');
+      if (db) {
+        const dg = new THREE.Group();
+        dg.position.set(db.cx, 0, db.cz);
+
+        // Tall solid central partition bulkhead wall (blocks vision completely for authentic Electrical blind spot!)
+        const partWall = new THREE.Mesh(new THREE.BoxGeometry(db.hx * 2, 2.55, 0.52), matCabTeal);
+        partWall.position.set(0, 1.275, -0.45);
+        dg.add(partWall);
+        const wallCap = new THREE.Mesh(new THREE.BoxGeometry(db.hx * 2 + 0.06, 0.14, 0.62), matCabDark);
+        wallCap.position.set(0, 2.6, -0.45);
+        dg.add(wallCap);
+
+        // Front-South 3 Heavy Switchgear Cabinets mounted flush on the South face of the divider wall!
+        // 1. Left Cabinet: Steel-grey breaker box with Yellow High-Voltage '⚡' Sign!
+        const cabLeft = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.05, 1.05), matCabGrey);
+        cabLeft.position.set(-2.4, 1.025, 0.25);
+        dg.add(cabLeft);
+        const signLeft = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.15, 1.15),
+          new THREE.MeshBasicMaterial({ map: texVoltageSign })
+        );
+        signLeft.position.set(-2.4, 1.28, 0.79);
+        dg.add(signLeft);
+
+        // 2. Center Cabinet: 'Fix Lights' Power Switchgear Panel (interactive lights_elec!)
+        const cabMid = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.05, 1.05), matCabTeal);
+        cabMid.position.set(-0.15, 1.025, 0.25);
+        dg.add(cabMid);
+        const lightsLed = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.12, 0.06), matGlowRed);
+        lightsLed.position.set(0.42, 1.75, 0.79);
+        dg.add(lightsLed);
+        animated.blinkLeds.push(lightsLed);
+        const lightsSwitches = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.42, 0.08), matDarkSteel);
+        lightsSwitches.position.set(-0.15, 1.22, 0.79);
+        dg.add(lightsSwitches);
+
+        // 3. Right Cabinet: Twin Tall Open Fuse / Relay Breaker Racks with Red/Green LEDs!
+        const cabRight = new THREE.Mesh(new THREE.BoxGeometry(2.45, 2.05, 1.05), matCabGrey);
+        cabRight.position.set(2.25, 1.025, 0.25);
+        dg.add(cabRight);
+        [-0.55, 0.55].forEach(rx => {
+          const rackFace = new THREE.Mesh(
+            new THREE.PlaneGeometry(0.92, 1.68),
+            new THREE.MeshBasicMaterial({ map: texFuseRack })
+          );
+          rackFace.position.set(2.25 + rx, 1.05, 0.79);
+          dg.add(rackFace);
+        });
+
+        scene.add(dg);
+      }
+    }
+
+    // 7c. NORTH BACK WALL PROPS (Hidden Behind Divider Wall: Wi-Fi Download, Divert Panel, 3 Center Boxes & 3 NE Distributor Cabinets!)
+    {
+      // Far-Left (NW): Wi-Fi Download Data Screen (elec_dl)
+      const wc = document.createElement('canvas');
+      wc.width = 140; wc.height = 112;
+      const wctx = wc.getContext('2d');
+      wctx.fillStyle = '#252b33'; wctx.fillRect(0, 0, 140, 112);
+      wctx.strokeStyle = '#cbd5e1'; wctx.lineWidth = 4;
+      [14, 26, 38].forEach(r => { wctx.beginPath(); wctx.arc(70, 76, r, Math.PI * 1.22, Math.PI * 1.78); wctx.stroke(); });
+      wctx.fillStyle = '#e2e8f0'; wctx.beginPath(); wctx.arc(70, 78, 5, 0, Math.PI * 2); wctx.fill();
+      wctx.fillStyle = '#ef4444'; wctx.beginPath(); wctx.arc(118, 94, 5, 0, Math.PI * 2); wctx.fill();
+      const wifiF = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.7, 0.14), matDarkSteel);
+      wifiF.position.set(23.5, 1.92, el.zMin + 0.08);
+      scene.add(wifiF);
+      const wifiS = new THREE.Mesh(new THREE.PlaneGeometry(0.74, 0.56), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wc) }));
+      wifiS.position.set(23.5, 1.92, el.zMin + 0.155);
+      scene.add(wifiS);
+
+      // Center-Left: Small White Divert-Power Box
+      const divBox = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 0.14), matDarkSteel);
+      divBox.position.set(25.2, 1.88, el.zMin + 0.08);
+      scene.add(divBox);
+      const divFace = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.16), matWhiteSheet);
+      divFace.position.set(25.2, 1.88, el.zMin + 0.09);
+      scene.add(divFace);
+
+      // Center North: 3 Teal-Grey Breaker Boxes (elec_wire in center!)
+      const nm = getBox('elec_north_mid');
+      if (nm) {
+        [-1.55, 0, 1.55].forEach((ox, idx) => {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.42, 2.25, 0.78), matCabTeal);
+          box.position.set(nm.cx + ox, 1.125, nm.cz);
+          scene.add(box);
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.45, 0.06), idx === 1 ? matDarkSteel : matLightSteel);
+          screen.position.set(nm.cx + ox, idx === 1 ? 1.35 : 1.72, nm.cz + 0.41);
+          scene.add(screen);
+        });
+      }
+
+      // Far-Right (NE): 3 Heavy Distributor Cabinets with Yellow '⚡' Sign in middle!
+      const ne = getBox('elec_north_ne');
+      if (ne) {
+        [-1.35, 0, 1.35].forEach((ox, idx) => {
+          const box = new THREE.Mesh(new THREE.BoxGeometry(1.3, 2.45, 0.82), matCabGrey);
+          box.position.set(ne.cx + ox, 1.225, ne.cz);
+          scene.add(box);
+          if (idx === 1) {
+            const sign = new THREE.Mesh(
+              new THREE.PlaneGeometry(0.96, 0.96),
+              new THREE.MeshBasicMaterial({ map: texVoltageSign })
+            );
+            sign.position.set(ne.cx, 1.65, ne.cz + 0.42);
+            scene.add(sign);
+          }
+        });
+      }
+    }
+
+    // 7d. ICONIC SNAKING MULTI-COLOR POWER CABLES ON FLOOR & OVERHEAD (Yellow, Red, Blue, Black — Exact Photo Signature!)
+    {
+      const addFloorCable = (pts, hex, rad = 0.055) => {
+        const curve = new THREE.CatmullRomCurve3(pts.map(([x, y, z]) => new THREE.Vector3(x, y, z)));
+        const mesh = new THREE.Mesh(
+          new THREE.TubeGeometry(curve, 24, rad, 6, false),
+          new THREE.MeshStandardMaterial({ color: hex, roughness: 0.65 })
+        );
+        scene.add(mesh);
+      };
+
+      // Bright Yellow snaking cable across SW entrance & up East side!
+      addFloorCable([[22.3, 0.04, 51.4], [25.6, 0.04, 51.2], [24.2, 0.04, 50.2], [27.5, 0.04, 49.6], [26.8, 0.04, 48.8], [30.4, 0.04, 49.5], [31.5, 0.04, 51.0]], 0xeab308, 0.065);
+      addFloorCable([[33.6, 0.04, 43.2], [32.4, 0.04, 44.8], [30.2, 0.04, 46.2], [32.5, 0.04, 47.4]], 0xeab308, 0.048);
+
+      // Thick Black cable bundles spilling from Middle Divider Fuse Racks & NE Cabinet!
+      addFloorCable([[27.3, 0.6, 47.8], [27.1, 0.05, 48.8], [28.2, 0.05, 49.4], [30.4, 0.05, 49.8], [31.6, 0.05, 51.1]], 0x18181b, 0.075);
+      addFloorCable([[28.3, 0.6, 47.8], [28.5, 0.05, 48.9], [27.4, 0.05, 49.4], [22.4, 0.05, 49.6]], 0x18181b, 0.065);
+      addFloorCable([[33.6, 0.7, 43.0], [33.2, 0.05, 44.4], [29.4, 0.05, 44.9], [25.0, 0.05, 45.2], [22.3, 0.05, 45.4]], 0x18181b, 0.075);
+
+      // Crimson-Red snaking cables looping from Middle Divider Wall & NE!
+      addFloorCable([[27.1, 0.5, 47.8], [25.2, 0.04, 48.4], [23.8, 0.04, 49.0], [26.6, 0.04, 49.5]], 0x991b1b, 0.05);
+      addFloorCable([[33.4, 0.5, 43.0], [32.2, 0.04, 44.8], [29.6, 0.04, 45.6], [28.8, 0.04, 46.2]], 0x991b1b, 0.05);
+
+      // Electric-Blue cables looping along the East corridor!
+      addFloorCable([[32.8, 0.04, 46.4], [31.4, 0.04, 47.6], [31.8, 0.04, 48.8], [29.4, 0.04, 49.4], [31.3, 0.04, 50.9]], 0x2563eb, 0.048);
+
+      // Overhead tangled red & black cables draped from West wall across top of Middle Divider Wall!
+      addFloorCable([[22.1, 2.75, 45.4], [24.8, 2.68, 46.5], [27.8, 2.66, 46.8]], 0xb91c1c, 0.045);
+      addFloorCable([[22.1, 2.95, 45.6], [25.2, 2.72, 46.7], [28.4, 2.68, 46.9]], 0x18181b, 0.055);
+      // Overhead North ceiling cable festoon
+      addFloorCable([[22.4, 3.3, 42.3], [26.0, 2.85, 42.5], [30.5, 3.15, 42.4], [35.4, 3.35, 42.4]], 0x18181b, 0.055);
     }
   }
 

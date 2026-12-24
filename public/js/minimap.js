@@ -77,7 +77,7 @@ export class MinimapRenderer {
         const ch = MAP.GRID[r][c];
         if (
           ch === '#' || ch === 'G' || ch === ' ' ||
-          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D'
+          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L'
         ) continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
@@ -278,6 +278,39 @@ export class MinimapRenderer {
       ctx.strokeStyle = '#c27c35';
       ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
+    }
+
+    // 1i. Draw Electrical as its exact photo-accurate polygon WITH the iconic Center Divider Wall!
+    if (MAP.ELECTRICAL_SHAPE) {
+      const el = MAP.ELECTRICAL_SHAPE;
+      const eVerts = [
+        [el.xMin, el.zMin],
+        [el.xMaxTop, el.zMin],
+        [el.xMaxTop, el.neSumLimit - el.xMaxTop],
+        [el.xMaxMid, el.zStepTop],
+        [el.xMaxMid, el.zStepBot],
+        [el.seSumLimit - el.zMax, el.zMax],
+        [el.xMin, el.zMax]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+
+      ctx.beginPath();
+      eVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.L.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#d4b84a';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+
+      // Draw the iconic Center Divider Wall jutting from West wall inside Electrical!
+      const dv = el.divider;
+      const p1 = worldToMap(dv.xMin, dv.zMin);
+      const p2 = worldToMap(dv.xMax, dv.zMax);
+      ctx.fillStyle = '#070d1a';
+      ctx.fillRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+      ctx.strokeStyle = '#94a3b8';
+      ctx.lineWidth = 1;
+      ctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
     }
 
     // 2. Highlight currently locked doors in bright red across doorways!

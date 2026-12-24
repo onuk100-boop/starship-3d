@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261225a';
+import { buildSkeldDetails } from './shipProps.js?v=20261225b';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -64,6 +64,7 @@ export class SpaceshipEngine3D {
     this.adminFloorTex = this.createAdminCarpetTexture();
     this.shieldsSubfloorTex = this.createShieldsCircuitFloorTexture();
     this.engineFloorTex = this.createEngineFloorTexture();
+    this.elecFloorTex = this.createElectricalFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -408,6 +409,25 @@ export class SpaceshipEngine3D {
       ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
     }));
 
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createElectricalFloorTexture() {
+    // Signature Skeld Electrical floor: warm olive-drab industrial concrete/metal floor slabs!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#797765';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#82806e';
+    ctx.fillRect(6, 6, 244, 244);
+    ctx.strokeStyle = '#5e5c4e';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 252);
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -1004,6 +1024,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.72,
                 metalness: 0.22
               });
+            } else if (ch === 'L') {
+              // Signature Skeld Electrical olive-drab industrial floor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.elecFloorTex,
+                roughness: 0.8,
+                metalness: 0.08
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1195,7 +1222,9 @@ export class SpaceshipEngine3D {
         t.id === 'admin_card' ||
         t.id === 'shields_prime' ||
         t.id === 'upper_fuel' ||
-        t.id === 'lower_fuel'
+        t.id === 'lower_fuel' ||
+        t.id === 'elec_wire' ||
+        t.id === 'elec_dl'
       ) {
         // Custom props built in shipProps.js!
       } else {
@@ -1303,8 +1332,8 @@ export class SpaceshipEngine3D {
         const sg = new THREE.Group();
         sg.position.set(pn.pos.x, 0, pn.pos.z);
 
-        if (pn.id !== 'o2_admin') {
-          // o2_admin uses the wall-mounted O2 keypad in Admin built in shipProps.js!
+        if (pn.id !== 'o2_admin' && pn.id !== 'lights_elec') {
+          // o2_admin & lights_elec use custom wall/divider switchgear panels built in shipProps.js!
           const panelColor = sDef.id === 'lights' ? 0x854d0e : sDef.id === 'o2' ? 0x14532d : 0x7f1d1d;
           const panel = new THREE.Mesh(
             new THREE.BoxGeometry(0.8, 1.45, 0.5),

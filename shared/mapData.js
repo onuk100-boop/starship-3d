@@ -45,12 +45,12 @@
     '#RRRR#..#SSSS########..##AAAAAA#####..##NNN#', // 18
     '######..#SSSS########..##AAAAAA#####..######', // 19
     '######..#############..##AAAAAA#####..######', // 20 (Admin lower bay with SE 45-deg bevel!)
-    '######..#############..#############..######', // 21
-    '###DDDDDDD##LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Lower Engine cols 3..9, solid '##' col 10..11!)
-    '###DDDDDDD##LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 23
-    '###DDDDDDD####LLLL#TTTTTTTTTT#####HHHHHHH###', // 24
-    '###DDDDDDD####LLLL#TTTTTTTTTT.....HHHHHHH###', // 25
-    '###DDDDDDD#####..##TTTTTTTTTT.....HHHHHHH###', // 26
+    '######..###LLLLLLL###..#############..######', // 21 (Electrical hidden back bay cols 11..17 + Center & East halls!)
+    '###DDDDDDD#LLLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Solid '#' col 10 separates Lower Engine & Electrical!)
+    '###DDDDDDD#LLLLLL##TTTTTTTTTT#####HHHHHHH###', // 23 (Electrical East mid-step wall at x=33.6!)
+    '###DDDDDDD#LLLLLL##TTTTTTTTTT#####HHHHHHH###', // 24 (Solid '#####' above Storage-Shields hall!)
+    '###DDDDDDD#LLLLLL##TTTTTTTTTT.....HHHHHHH###', // 25 (Electrical lower bay with SE 45-deg wall!)
+    '###DDDDDDD##..#####TTTTTTTTTT.....HHHHHHH###', // 26 (Electrical SW entrance cols 12..13!)
     '###DDDDDDD.........TTTTTTTTTT##..#HHHHHHH###', // 27 (Lower Engine East -> Electrical & Storage!)
     '###DDDDDDD.........TTTTTTTTTT##..#HHHHHHH###', // 28
     '###DDDDDDD#########TTTTTTTTTT##..###########', // 29 (Lower Engine lower bay with SW 45-deg hull wall!)
@@ -248,6 +248,37 @@
     return false;
   }
 
+  // Exact Photo-Accurate Electrical Polygon (SW doorway + 2 East 45° cuts + iconic Center Divider Wall!)
+  // Bounding box: x in [22, 36], z in [42, 52] (cols 11..17, rows 21..25)
+  // Upper-East 45°: (36.0, 44.4) -> (33.6, 46.8) => x + z <= 80.4 (for z < 46.8)
+  // Mid-East wall:  x <= 33.6 (for z >= 46.8)
+  // Lower-East 45°: (33.6, 49.6) -> (31.2, 52.0) => x + z <= 83.2 (for z >= 49.6)
+  // Center Divider Wall jutting from West wall: x in [22.0, 29.2], z in [46.2, 47.9]
+  const ELECTRICAL_SHAPE = {
+    xMin: 11.0 * TILE_SIZE,      // 22.0
+    xMaxTop: 18.0 * TILE_SIZE,   // 36.0
+    xMaxMid: 33.6,
+    zMin: 21.0 * TILE_SIZE,      // 42.0
+    zMax: 26.0 * TILE_SIZE,      // 52.0
+    neSumLimit: 80.4,
+    seSumLimit: 83.2,
+    zStepTop: 46.8,
+    zStepBot: 49.6,
+    divider: { xMin: 22.0, xMax: 29.2, zMin: 46.2, zMax: 47.9 }
+  };
+
+  function isOutsideElectricalShape(x, z) {
+    const e = ELECTRICAL_SHAPE;
+    if (x >= e.xMin && x <= e.xMaxTop && z >= e.zMin && z <= e.zMax) {
+      if (z < e.zStepTop && x + z > e.neSumLimit) return true;
+      if (z >= e.zStepTop && x > e.xMaxMid) return true;
+      if (z >= e.zStepBot && x + z > e.seSumLimit) return true;
+      const d = e.divider;
+      if (x >= d.xMin && x <= d.xMax && z >= d.zMin && z <= d.zMax) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
@@ -259,7 +290,7 @@
     O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(32.5, 13.5) },
     N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#2a3954', accent: '#60a5fa', center: tileToWorld(41.0, 16.0) },
     D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 52.0 } },
-    L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#4d462b', accent: '#facc15', center: tileToWorld(15.0, 23.5) },
+    L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#777564', accent: '#facc15', center: { x: 28.4, z: 47.2 } },
     T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#525866', accent: '#eab308', center: tileToWorld(23.5, 27.0) },
     K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(33.0, 31.0) },
     H: { id: 'H', name: '실드', eng: 'SHIELDS', floorColor: '#cfc9b8', accent: '#facc15', center: { x: 74.8, z: 51.4 } },
@@ -321,9 +352,9 @@
     L: {
       id: 'L',
       name: '전기실',
-      iconPos: tileToWorld(15.0, 24.0),
+      iconPos: { x: 28.4, z: 47.2 },
       gates: [
-        { orientation: 'h', tiles: [[15, 26], [16, 26]] }
+        { orientation: 'h', tiles: [[12, 26], [13, 26]] }
       ]
     },
     T: {
@@ -435,8 +466,8 @@
     { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: { x: 28.6, z: 28.3 } },
     { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: { x: 73.5, z: 12.2 } },
     { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: tileToWorld(3.6, 11.4) },
-    { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(13.2, 22.4) },
-    { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(16.6, 22.4) },
+    { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: { x: 28.6, z: 43.1 } },
+    { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: { x: 23.6, z: 43.1 } },
     { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: { x: 8.6, z: 56.3 } },
     { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: { x: 45.2, z: 58.4 } },
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: { x: 57.6, z: 37.8 } },
@@ -450,7 +481,7 @@
   const VENTS = [
     { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: { x: 19.8, z: 27.6 } },
     { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(11.6, 19.2) },
-    { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(12.4, 23.3) },
+    { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: { x: 23.5, z: 44.5 } },
 
     { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: { x: 18.4, z: 3.6 } },
     { id: 'v_react_u', network: 'B', room: 'R', label: '원자로 상단 벤트', pos: tileToWorld(3.8, 12.2) },
@@ -505,11 +536,11 @@
       id: 'lights',
       name: '정전 (전력 복구)',
       icon: '💡',
-      mapPos: tileToWorld(15.0, 23.2),
+      mapPos: { x: 28.4, z: 47.2 },
       mode: 'single',
       desc: '전기실 배전반에서 전력을 복구하세요!',
       panels: [
-        { id: 'lights_elec', room: 'L', label: '전기실 배전반', pos: tileToWorld(14.5, 24.8) }
+        { id: 'lights_elec', room: 'L', label: '전기실 배전반', pos: { x: 25.8, z: 48.6 } }
       ]
     },
     reactor: {
@@ -577,10 +608,10 @@
     boxAt('sec_cctv', 10.5, 16.3, 1.4, 0.78),
     boxAt('sec_rack', 12.1, 18.8, 0.85, 0.85),
 
-    // Electrical North high-voltage server cabinets + East distributor
-    boxAt('elec_cab_1', 13.2, 22.1, 1.5, 0.65),
-    boxAt('elec_cab_2', 15.5, 22.1, 1.5, 0.65),
-    boxAt('elec_dist', 17.2, 24.0, 0.55, 1.3),
+    // Electrical Iconic Center Divider Wall + North Breaker/Distributor Banks (exact photo match!)
+    { id: 'elec_divider', cx: 25.6, cz: 47.05, hx: 3.6, hz: 0.85 },
+    { id: 'elec_north_mid', cx: 28.6, cz: 42.45, hx: 2.35, hz: 0.45 },
+    { id: 'elec_north_ne', cx: 33.6, cz: 42.45, hx: 2.1, hz: 0.45 },
 
     // STORAGE GIANT CENTRAL CONTAINER & CRATE MONUMENT + NW 45° BARREL LINEUP
     boxAt('stor_cont_blue', 22.7, 26.6, 2.1, 2.7),
@@ -725,6 +756,9 @@
     const uengNwMin = ueng.nwSumLimit + radius * Math.SQRT2;
     const leng = LOWER_ENGINE_SHAPE;
     const lengSwMax = leng.swDiffLimit - radius * Math.SQRT2;
+    const elec = ELECTRICAL_SHAPE;
+    const elecNeMax = elec.neSumLimit - radius * Math.SQRT2;
+    const elecSeMax = elec.seSumLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -858,6 +892,23 @@
         }
       }
 
+      // 4h. Electrical Stepped East Wall + NE & SE 45° Diagonal Cuts
+      if (nx >= elec.xMin && nx <= elec.xMaxTop && nz >= elec.zMin && nz <= elec.zMax) {
+        if (nz < elec.zStepTop && nx + nz > elecNeMax) {
+          const excess = ((nx + nz) - elecNeMax) * 0.5;
+          nx -= excess;
+          nz -= excess;
+        }
+        if (nz >= elec.zStepTop && nx > elec.xMaxMid - radius) {
+          nx = elec.xMaxMid - radius;
+        }
+        if (nz >= elec.zStepBot && nx + nz > elecSeMax) {
+          const excess = ((nx + nz) - elecSeMax) * 0.5;
+          nx -= excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -896,7 +947,8 @@
         isOutsideStorageShape(px, pz) ||
         isOutsideAdminShape(px, pz) ||
         isOutsideShieldsShape(px, pz) ||
-        isOutsideEngineShapes(px, pz)
+        isOutsideEngineShapes(px, pz) ||
+        isOutsideElectricalShape(px, pz)
       ) {
         return false;
       }
@@ -935,7 +987,8 @@
           isOutsideStorageShape(wp.x, wp.z) ||
           isOutsideAdminShape(wp.x, wp.z) ||
           isOutsideShieldsShape(wp.x, wp.z) ||
-          isOutsideEngineShapes(wp.x, wp.z)
+          isOutsideEngineShapes(wp.x, wp.z) ||
+          isOutsideElectricalShape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -975,6 +1028,7 @@
     SHIELDS_SHAPE,
     UPPER_ENGINE_SHAPE,
     LOWER_ENGINE_SHAPE,
+    ELECTRICAL_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -1000,6 +1054,7 @@
     isOutsideAdminShape,
     isOutsideShieldsShape,
     isOutsideEngineShapes,
+    isOutsideElectricalShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,
