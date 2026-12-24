@@ -35,16 +35,29 @@ class UserStore {
    * - Otherwise falls back to local data/users.json.
    */
   async init() {
-    const dbUrl = (process.env.DATABASE_URL || '').trim();
+    // Sanitize pasted DATABASE_URL (strips accidental quotes or leading "psql ")
+    let dbUrl = (process.env.DATABASE_URL || '').trim();
+    if (dbUrl.startsWith('psql ')) dbUrl = dbUrl.slice(5).trim();
+    dbUrl = dbUrl.replace(/^['"]|['"]$/g, '').trim();
+
     if (dbUrl) {
       try {
         const { Pool } = require('pg');
         this.pool = new Pool({
           connectionString: dbUrl,
+          max: 3,
+          idleTimeoutMillis: 20000,
+          connectionTimeoutMillis: 6000,
+          keepAlive: true,
           ssl: dbUrl.includes('localhost') || dbUrl.includes('127.0.0.1')
             ? false
             : { rejectUnauthorized: false }
         });
+        // CRITICAL: Prevent idle DB disconnects on Neon/Render Free Tier from crashing Node.js!
+        this.pool.on('error', (err) => {
+          console.error('[UserStore] Idle PostgreSQL client error (recovered):', err.message);
+        });
+
         await this.pool.query(`
           CREATE TABLE IF NOT EXISTS starship_store (
             key TEXT PRIMARY KEY,
@@ -61,6 +74,9 @@ class UserStore {
         console.log('[UserStore] Connected to PostgreSQL (permanent cloud storage active!)');
       } catch (err) {
         console.error('[UserStore] PostgreSQL connection failed, falling back to local JSON:', err.message);
+        if (this.pool) {
+          this.pool.end().catch(() => {});
+        }
         this.pool = null;
         this.storageMode = 'file';
         this.loadFromFile();

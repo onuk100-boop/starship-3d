@@ -20,6 +20,18 @@ const userStore = new UserStore();
 
 app.use(express.json({ limit: '1mb' }));
 
+// Global crash protection so transient errors never cause Render 502 Bad Gateway
+process.on('uncaughtException', (err) => {
+  console.error('[Server] Uncaught exception:', err);
+});
+process.on('unhandledRejection', (reason) => {
+  console.error('[Server] Unhandled rejection:', reason);
+});
+
+app.get('/healthz', (req, res) => {
+  res.status(200).json({ ok: true, storage: userStore.storageMode });
+});
+
 function getBearerToken(req) {
   const h = req.headers.authorization || '';
   if (h.startsWith('Bearer ')) return h.slice(7).trim();
@@ -47,6 +59,20 @@ function getLocalIPs() {
 app.use(express.static(path.join(__dirname, '..', 'public')));
 app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
 app.use('/vendor/three', express.static(path.join(__dirname, '..', 'node_modules', 'three', 'build')));
+
+// Initialize UserStore safely in background (never blocks Render port binding!)
+const storeReadyPromise = userStore.init().catch((err) => {
+  console.error('[Server] UserStore init fallback:', err);
+  userStore.ensureAdmin();
+});
+
+// Ensure auth/admin API requests wait briefly for initial DB load on cold boot
+app.use('/api', async (req, res, next) => {
+  try {
+    await storeReadyPromise;
+  } catch {}
+  next();
+});
 
 // ================= AUTH & ACCOUNT APIs =================
 app.get('/api/auth/status', (req, res) => {
@@ -362,22 +388,15 @@ io.on('connection', (socket) => {
   });
 });
 
-async function startServer() {
-  await userStore.init();
-  server.listen(PORT, '0.0.0.0', () => {
-    const ips = getLocalIPs();
-    console.log('\n======================================================');
-    console.log('   🚀 STARSHIP 3D (1인칭 어몽어스) 서버 실행 완료!');
-    console.log(`   💾 회원 저장 방식:  ${userStore.storageMode === 'postgres' ? 'PostgreSQL 영구 DB' : '로컬 파일 (users.json)'}`);
-    console.log('======================================================');
-    console.log(`   💻 내 PC 접속:      http://localhost:${PORT}`);
-    if (ips.length > 0) {
-      ips.forEach((ip, i) => {
-        console.log(`   📱 같은 Wi-Fi 접속${i === 0 ? ' (추천)' : ''}: http://${ip.address}:${PORT}`);
-      });
-    }
-    console.log('======================================================\n');
-  });
-}
-
-startServer();
+server.listen(PORT, '0.0.0.0', () => {
+  const ips = getLocalIPs();
+  console.log('\n======================================================');
+  console.log('   🚀 STARSHIP 3D (1인칭 어몽어스) 서버 실행 완료!');
+  console.log(`   💻 내 PC 접속:      http://localhost:${PORT}`);
+  if (ips.length > 0) {
+    ips.forEach((ip, i) => {
+      console.log(`   📱 같은 Wi-Fi 접속${i === 0 ? ' (추천)' : ''}: http://${ip.address}:${PORT}`);
+    });
+  }
+  console.log('======================================================\n');
+});
