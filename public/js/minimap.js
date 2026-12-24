@@ -77,7 +77,7 @@ export class MinimapRenderer {
         const ch = MAP.GRID[r][c];
         if (
           ch === '#' || ch === 'G' || ch === ' ' ||
-          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S' || ch === 'N' || ch === 'K'
+          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S' || ch === 'N' || ch === 'K' || ch === 'R'
         ) continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
@@ -382,6 +382,27 @@ export class MinimapRenderer {
       ctx.fillStyle = MAP.ROOMS.K.floorColor;
       ctx.fill();
       ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+    }
+
+    // 1m. Draw Reactor as its exact photo-accurate 6-vertex NW + SW hull-slope polygon!
+    if (MAP.REACTOR_SHAPE) {
+      const rc = MAP.REACTOR_SHAPE;
+      const rVerts = [
+        [rc.nwSumLimit - rc.zMin, rc.zMin],
+        [rc.xMax, rc.zMin],
+        [rc.xMax, rc.zMax],
+        [rc.zMax - rc.swDiffLimit, rc.zMax],
+        [rc.xMin, rc.xMin + rc.swDiffLimit],
+        [rc.xMin, rc.nwSumLimit - rc.xMin]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+      ctx.beginPath();
+      rVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.R.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#38bdf8';
       ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
     }

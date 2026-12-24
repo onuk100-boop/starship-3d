@@ -346,12 +346,34 @@
     return false;
   }
 
+  // Exact Photo-Accurate Reactor Chamber Polygon (tall symmetrical chamber with NW & SW 45° hull slopes!)
+  // Bounding box: x in [2, 10], z in [22, 38] (cols 1..4, rows 11..18)
+  // NW 45° slope: (2.0, 24.4) -> (4.4, 22.0) => x + z >= 26.4
+  // SW 45° slope: (2.0, 35.6) -> (4.4, 38.0) => z - x <= 33.6
+  const REACTOR_SHAPE = {
+    xMin: 1.0 * TILE_SIZE,       // 2.0
+    xMax: 5.0 * TILE_SIZE,       // 10.0
+    zMin: 11.0 * TILE_SIZE,      // 22.0
+    zMax: 19.0 * TILE_SIZE,      // 38.0
+    nwSumLimit: 26.4,            // x + z >= 26.4
+    swDiffLimit: 33.6            // z - x <= 33.6
+  };
+
+  function isOutsideReactorShape(x, z) {
+    const r = REACTOR_SHAPE;
+    if (x >= r.xMin && x <= r.xMax && z >= r.zMin && z <= r.zMax) {
+      if (x + z < r.nwSumLimit) return true;
+      if (z - x > r.swDiffLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
     M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#8ba0ac', accent: '#34d399', center: { x: 24.0, z: 24.8 } },
     W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#cfc9b8', accent: '#4ade80', center: { x: 73.8, z: 11.2 } },
-    R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#353e59', accent: '#38bdf8', center: tileToWorld(2.5, 14.5) },
+    R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#5e5a7c', accent: '#38bdf8', center: { x: 6.4, z: 30.0 } },
     S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#326b5e', accent: '#6ee7b7', center: { x: 20.0, z: 37.0 } },
     A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#7c5460', accent: '#34d399', center: { x: 56.0, z: 37.2 } },
     O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(32.5, 13.5) },
@@ -361,7 +383,7 @@
     T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#525866', accent: '#eab308', center: tileToWorld(23.5, 27.0) },
     K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#4a5c68', accent: '#4ade80', center: { x: 66.0, z: 63.0 } },
     H: { id: 'H', name: '실드', eng: 'SHIELDS', floorColor: '#cfc9b8', accent: '#facc15', center: { x: 74.8, z: 51.4 } },
-    '.': { id: '.', name: '복도', eng: 'HALLWAY', floorColor: '#2c3444', accent: '#94a3b8', center: tileToWorld(21.5, 16.0) }
+    '.': { id: '.', name: '복도', eng: 'HALLWAY', floorColor: '#5a6473', accent: '#94a3b8', center: tileToWorld(21.5, 16.0) }
   };
 
   function getRoomAtWorld(x, z) {
@@ -532,7 +554,7 @@
     { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: { x: 8.6, z: 14.3 } },
     { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: { x: 28.6, z: 28.3 } },
     { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: { x: 73.5, z: 12.2 } },
-    { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: tileToWorld(3.6, 11.4) },
+    { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: { x: 5.5, z: 31.3 } },
     { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: { x: 28.6, z: 43.1 } },
     { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: { x: 23.6, z: 43.1 } },
     { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: { x: 8.6, z: 56.3 } },
@@ -551,10 +573,10 @@
     { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: { x: 23.5, z: 44.5 } },
 
     { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: { x: 18.4, z: 3.6 } },
-    { id: 'v_react_u', network: 'B', room: 'R', label: '원자로 상단 벤트', pos: tileToWorld(3.8, 12.2) },
+    { id: 'v_react_u', network: 'B', room: 'R', label: '원자로 상단 벤트', pos: { x: 7.4, z: 25.4 } },
 
     { id: 'v_leng', network: 'C', room: 'D', label: '하부 엔진 벤트', pos: { x: 18.4, z: 58.4 } },
-    { id: 'v_react_d', network: 'C', room: 'R', label: '원자로 하단 벤트', pos: tileToWorld(3.8, 17.6) },
+    { id: 'v_react_d', network: 'C', room: 'R', label: '원자로 하단 벤트', pos: { x: 7.4, z: 34.6 } },
 
     { id: 'v_cafe', network: 'D', room: 'C', label: '식당 벤트', pos: { x: CAFETERIA_OCTAGON.cx + 9.2, z: CAFETERIA_OCTAGON.cz + 3.2 } },
     { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: { x: 51.4, z: 40.6 } },
@@ -615,13 +637,13 @@
       id: 'reactor',
       name: '원자로 융해 경보',
       icon: '☢️',
-      mapPos: tileToWorld(2.5, 14.5),
+      mapPos: { x: 6.4, z: 30.0 },
       mode: 'simultaneous',
       duration: 45,
       desc: '원자로 상·하단 2곳에서 동시에 손바닥 스캔을 누르세요!',
       panels: [
-        { id: 'reactor_top', room: 'R', label: '원자로 상단 스캐너', pos: tileToWorld(2.2, 11.6) },
-        { id: 'reactor_bot', room: 'R', label: '원자로 하단 스캐너', pos: tileToWorld(2.2, 17.6) }
+        { id: 'reactor_top', room: 'R', label: '원자로 상단 스캐너', pos: { x: 7.5, z: 23.0 } },
+        { id: 'reactor_bot', room: 'R', label: '원자로 하단 스캐너', pos: { x: 7.5, z: 37.0 } }
       ]
     },
     o2: {
@@ -648,8 +670,8 @@
     { id: 'cafe_tbl_se', x: CAFETERIA_OCTAGON.cx + 5.4, z: CAFETERIA_OCTAGON.cz + 4.9, r: 1.85 },
     // Weapons Central Circular Gunner Turret Platform (matching photo!)
     { id: 'weap_turret', x: 73.8, z: 11.2, r: 1.72 },
-    // Reactor giant containment cylinder
-    { id: 'reactor_core', x: tileToWorld(1.3, 14.5).x, z: tileToWorld(1.3, 14.5).z, r: 1.05 },
+    // Reactor giant containment cylinder (photo-accurate vertical glowing cyan-tube tower!)
+    { id: 'reactor_core', x: 3.55, z: 30.0, r: 1.55 },
     // O2 Botanical Tree chamber
     { id: 'o2_tree', x: tileToWorld(31.5, 15.0).x, z: tileToWorld(31.5, 15.0).z, r: 0.78 }
   ];
@@ -840,6 +862,9 @@
     const com = COMMS_SHAPE;
     const comSwMax = com.swDiffLimit - radius * Math.SQRT2;
     const comSeMax = com.seSumLimit - radius * Math.SQRT2;
+    const rct = REACTOR_SHAPE;
+    const rctNwMin = rct.nwSumLimit + radius * Math.SQRT2;
+    const rctSwMax = rct.swDiffLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -1032,6 +1057,20 @@
         }
       }
 
+      // 4l. Reactor Symmetrical NW & SW 45° Hull Slope Walls
+      if (nx >= rct.xMin && nx <= rct.xMax && nz >= rct.zMin && nz <= rct.zMax) {
+        if (nx + nz < rctNwMin) {
+          const excess = (rctNwMin - (nx + nz)) * 0.5;
+          nx += excess;
+          nz += excess;
+        }
+        if (nz - nx > rctSwMax) {
+          const excess = ((nz - nx) - rctSwMax) * 0.5;
+          nx += excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -1074,7 +1113,8 @@
         isOutsideElectricalShape(px, pz) ||
         isOutsideSecurityShape(px, pz) ||
         isOutsideNavigationShape(px, pz) ||
-        isOutsideCommsShape(px, pz)
+        isOutsideCommsShape(px, pz) ||
+        isOutsideReactorShape(px, pz)
       ) {
         return false;
       }
@@ -1117,7 +1157,8 @@
           isOutsideElectricalShape(wp.x, wp.z) ||
           isOutsideSecurityShape(wp.x, wp.z) ||
           isOutsideNavigationShape(wp.x, wp.z) ||
-          isOutsideCommsShape(wp.x, wp.z)
+          isOutsideCommsShape(wp.x, wp.z) ||
+          isOutsideReactorShape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -1161,6 +1202,7 @@
     SECURITY_SHAPE,
     NAVIGATION_SHAPE,
     COMMS_SHAPE,
+    REACTOR_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -1190,6 +1232,7 @@
     isOutsideSecurityShape,
     isOutsideNavigationShape,
     isOutsideCommsShape,
+    isOutsideReactorShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

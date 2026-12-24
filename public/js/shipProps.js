@@ -1123,57 +1123,257 @@ export function buildSkeldDetails(scene, MAP) {
     buildEngineRoom(MAP.LOWER_ENGINE_SHAPE, false);
   }
 
-  // ================= 5. REACTOR (원자로) =================
+  // ================= 5. REACTOR (원자로 — Photo-Accurate 6-Tube Glowing Cyan Core + Violet Floor + Neon Floor Bars + Dual Hand Scanners + 6-Dot Manifold!) =================
   {
-    const c = getCircle('reactor_core');
-    if (c) {
-      const g = new THREE.Group();
-      g.position.set(c.x, 0, c.z);
+    const rct = MAP.REACTOR_SHAPE;
+    const matRctWall = new THREE.MeshStandardMaterial({ color: 0x5c587c, roughness: 0.55, metalness: 0.22 });
+    const matRctDark = new THREE.MeshStandardMaterial({ color: 0x2e2d45, roughness: 0.55, metalness: 0.35 });
+    const matRctPipe = new THREE.MeshStandardMaterial({ color: 0x525775, metalness: 0.48, roughness: 0.38 });
+    const matRctCap = new THREE.MeshStandardMaterial({ color: 0x6b3256, metalness: 0.4, roughness: 0.42 });
+    const matRctDeck = new THREE.MeshStandardMaterial({ color: 0x8e8aa8, roughness: 0.52, metalness: 0.18 });
+    const matRctGlow = new THREE.MeshStandardMaterial({
+      color: 0xbef6ff,
+      emissive: 0x38bdf8,
+      emissiveIntensity: 1.35,
+      roughness: 0.12
+    });
+    animated.reactorCore = matRctGlow;
 
-      const plinth = new THREE.Mesh(new THREE.CylinderGeometry(c.r - 0.05, c.r + 0.05, 0.75, 16), matDarkSteel);
-      plinth.position.y = 0.375;
-      g.add(plinth);
+    const addRctLiner = (x, z, len, rotY, mat = matRctWall) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
 
-      const reactorMat = new THREE.MeshStandardMaterial({
-        color: 0x38bdf8,
-        emissive: 0x0284c7,
-        emissiveIntensity: 1.2,
-        roughness: 0.15
-      });
-      const core = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 2.6, 16), reactorMat);
-      core.position.y = 2.0;
-      g.add(core);
-      animated.reactorCore = reactorMat;
+    // 5a. Perimeter Violet-Indigo Walls + Symmetrical NW & SW 45° Hull Slope Walls!
+    addRctLiner(7.2, rct.zMin + 0.03, 5.64, 0);                        // North wall (x = 4.4..10.0)
+    addRctLiner(7.2, rct.zMax - 0.03, 5.64, Math.PI, matRctDark);      // South wall (x = 4.4..10.0)
+    addRctLiner(rct.xMin + 0.03, 30.0, 11.24, Math.PI / 2, matRctDark);// West wall between NW & SW slopes
+    addRctLiner(rct.xMax - 0.03, 25.0, 6.04, -Math.PI / 2);            // East upper wall above doorway (z = 22..28)
+    addRctLiner(rct.xMax - 0.03, 35.0, 6.04, -Math.PI / 2);            // East lower wall below doorway (z = 32..38)
 
-      const glassCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.96, 2.5, 16), matGlass);
-      glassCyl.position.y = 2.0;
-      g.add(glassCyl);
+    // NW 45° Slope Wall: (2.0, 24.4) -> (4.4, 22.0) (midpoint 3.2, 23.2; rotY = +PI/4)
+    {
+      const nwGroup = new THREE.Group();
+      nwGroup.position.set(3.2, 0, 23.2);
+      nwGroup.rotation.y = Math.PI / 4;
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(3.55, H, 0.28),
+        [matRctDark, matRctDark, matRctDark, matRctDark, matRctWall, matRctDark]
+      );
+      wall.position.set(0, H / 2, -0.14);
+      nwGroup.add(wall);
 
-      [1.2, 2.0, 2.8].forEach((ry) => {
-        const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.08, 8, 20), matGlowCyan);
-        ring.rotation.x = Math.PI / 2;
-        ring.position.y = ry;
-        g.add(ring);
-        animated.reactorRings.push(ring);
-      });
-
-      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.0, 0.55, 16), matDarkSteel);
-      topCap.position.y = 3.5;
-      g.add(topCap);
-      scene.add(g);
+      // Unlock Manifolds Console Box with 6 Glowing Bright-Cyan Buttons mounted high on NW 45° wall!
+      const manBox = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.95, 0.45), matRctPipe);
+      manBox.position.set(0.15, 1.85, 0.24);
+      nwGroup.add(manBox);
+      for (let r = 0; r < 2; r++) {
+        for (let c = 0; c < 3; c++) {
+          const btn = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 12), matRctGlow);
+          btn.rotation.x = Math.PI / 2;
+          btn.position.set(-0.2 + c * 0.35, 1.68 + r * 0.32, 0.48);
+          nwGroup.add(btn);
+        }
+      }
+      scene.add(nwGroup);
     }
 
-    // Simon Says 3x3 LED grid on North wall of Reactor (row 11 wall)
-    const sp = tw(3.2, 11.0);
-    const simon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.16), matDarkSteel);
-    simon.position.set(sp.x, 1.7, 11.04 * T);
-    scene.add(simon);
-    for (let gy = 0; gy < 3; gy++) {
-      for (let gx = 0; gx < 3; gx++) {
-        const led = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), (gx + gy) % 2 === 0 ? matGlowCyan : matMidSteel);
-        led.position.set(sp.x - 0.3 + gx * 0.3, 1.4 + gy * 0.3, 11.1 * T);
-        scene.add(led);
+    // SW 45° Slope Wall: (2.0, 35.6) -> (4.4, 38.0) (midpoint 3.2, 36.8; rotY = +3*PI/4)
+    {
+      const sw = new THREE.Mesh(
+        new THREE.BoxGeometry(3.55, H, 0.28),
+        [matRctDark, matRctDark, matRctDark, matRctDark, matRctDark, matRctDark]
+      );
+      sw.position.set(3.2 - 0.1, H / 2, 36.8 + 0.1);
+      sw.rotation.y = (3 * Math.PI) / 4;
+      scene.add(sw);
+    }
+
+    // 5b. Bright Lavender-Grey Chamfered Center Floor Platform + 4 Glowing Ice-Blue Neon Floor Bars + Aura!
+    {
+      const plat = new THREE.Shape();
+      plat.moveTo(2.0, 26.2);
+      plat.lineTo(5.2, 26.2);
+      plat.lineTo(7.4, 28.4);
+      plat.lineTo(10.0, 28.4);
+      plat.lineTo(10.0, 31.6);
+      plat.lineTo(7.4, 31.6);
+      plat.lineTo(5.2, 33.8);
+      plat.lineTo(2.0, 33.8);
+      plat.closePath();
+      const platGeo = new THREE.ShapeGeometry(plat);
+      platGeo.rotateX(Math.PI / 2);
+      const platMesh = new THREE.Mesh(platGeo, matRctDeck);
+      platMesh.position.y = 0.018;
+      scene.add(platMesh);
+
+      // 4 Iconic Glowing Ice-Blue Neon Floor Conduit Tubes radiating from Reactor platform!
+      const addFloorLightBar = (x1, z1, x2, z2) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, len, 10), matRctGlow);
+        bar.rotation.z = Math.PI / 2;
+        bar.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+        bar.position.set((x1 + x2) / 2, 0.06, (z1 + z2) / 2);
+        scene.add(bar);
+      };
+      addFloorLightBar(7.4, 28.25, 11.8, 28.25); // North-East horizontal bar into entrance
+      addFloorLightBar(7.4, 31.75, 11.8, 31.75); // South-East horizontal bar into entrance
+      addFloorLightBar(6.0, 27.1, 9.7, 25.8);    // NE diagonal bar
+      addFloorLightBar(6.0, 32.9, 9.7, 34.4);    // SE diagonal bar
+
+      // Soft bright radial spotlight glow around Reactor Core!
+      const sc = document.createElement('canvas');
+      sc.width = 256; sc.height = 256;
+      const sctx = sc.getContext('2d');
+      const g = sctx.createRadialGradient(90, 128, 12, 116, 128, 122);
+      g.addColorStop(0, 'rgba(186, 230, 253, 0.34)');
+      g.addColorStop(0.65, 'rgba(147, 197, 253, 0.14)');
+      g.addColorStop(1, 'rgba(147, 197, 253, 0.0)');
+      sctx.fillStyle = g;
+      sctx.fillRect(0, 0, 256, 256);
+      const aura = new THREE.Mesh(
+        new THREE.PlaneGeometry(8.5, 9.5),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
+      );
+      aura.rotation.x = -Math.PI / 2;
+      aura.position.set(5.4, 0.024, 30.0);
+      scene.add(aura);
+    }
+
+    // 5c. MONUMENTAL 6-TUBE GLOWING CYAN REACTOR CORE TOWER + VERTICAL COOLANT PIPES + SIMON SAYS TERMINAL!
+    {
+      const c = getCircle('reactor_core');
+      if (c) {
+        const rg = new THREE.Group();
+        rg.position.set(c.x, 0, c.z);
+
+        // Heavy lower cylindrical containment base
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.42, 1.5, 1.35, 22), matRctPipe);
+        base.position.y = 0.675;
+        rg.add(base);
+
+        // Upper metallic core drum + magenta-rimmed top cap
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.22, 1.26, 2.05, 20), matRctDark);
+        drum.position.y = 2.32;
+        rg.add(drum);
+        const capRing = new THREE.Mesh(new THREE.CylinderGeometry(1.32, 1.34, 0.22, 20), matRctCap);
+        capRing.position.y = 3.42;
+        rg.add(capRing);
+        const capDome = new THREE.Mesh(new THREE.SphereGeometry(0.95, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2), matRctPipe);
+        capDome.scale.set(1, 0.45, 1);
+        capDome.position.y = 3.5;
+        rg.add(capDome);
+
+        // 6 Iconic Tall Vertical Glowing Ice-Cyan Plasma Tubes wrapping the Reactor Core!
+        for (let i = 0; i < 6; i++) {
+          const a = (i / 6) * Math.PI * 2 + 0.25;
+          const tube = new THREE.Mesh(new THREE.CapsuleGeometry(0.24, 1.48, 8, 12), matRctGlow);
+          tube.position.set(Math.cos(a) * 1.24, 2.34, Math.sin(a) * 1.24);
+          rg.add(tube);
+        }
+
+        // Glowing white-cyan curved coolant elbow nozzle sticking out of front-South-East base (exact photo detail!)
+        const elbow = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.22, 10, 14, Math.PI * 0.65), matRctGlow);
+        elbow.position.set(0.85, 0.85, 0.92);
+        elbow.rotation.y = -0.6;
+        rg.add(elbow);
+
+        // Start Reactor (Simon Says 3x3 LED Pad) mounted on lower-East side of Reactor Core!
+        const simonG = new THREE.Group();
+        simonG.position.set(1.38, 0.95, 0.82);
+        simonG.rotation.y = 0.6;
+        const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.9, 0.52), matRctPipe);
+        simonG.add(sBox);
+        for (let gy = 0; gy < 3; gy++) {
+          for (let gx = 0; gx < 3; gx++) {
+            const led = new THREE.Mesh(
+              new THREE.BoxGeometry(0.14, 0.14, 0.05),
+              (gx + gy) % 2 === 0 ? matRctGlow : matDarkSteel
+            );
+            led.position.set(-0.2 + gx * 0.2, 0.05 + gy * 0.18, 0.27);
+            simonG.add(led);
+          }
+        }
+        rg.add(simonG);
+
+        // Floating animated containment energy rings
+        [1.55, 2.35, 3.15].forEach((ry) => {
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(1.52, 0.05, 8, 28), matGlowCyan);
+          ring.rotation.x = Math.PI / 2;
+          ring.position.y = ry;
+          rg.add(ring);
+          animated.reactorRings.push(ring);
+        });
+
+        scene.add(rg);
+
+        // Thick North & South Vertical Coolant Pipes running along West wall with Glowing Window Segments!
+        [
+          { zStart: 24.8, zEnd: 28.4 },
+          { zStart: 31.6, zEnd: 36.2 }
+        ].forEach(({ zStart, zEnd }) => {
+          const len = zEnd - zStart;
+          const midZ = (zStart + zEnd) / 2;
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, len, 14), matRctPipe);
+          pipe.rotation.x = Math.PI / 2;
+          pipe.position.set(2.62, 0.65, midZ);
+          scene.add(pipe);
+          for (let wz = zStart + 0.8; wz <= zEnd - 0.6; wz += 1.65) {
+            const win = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.55, 0.82), matRctGlow);
+            win.position.set(3.08, 0.78, wz);
+            scene.add(win);
+          }
+        });
       }
+    }
+
+    // 5d. TOP & BOTTOM REACTOR MELTDOWN HAND-SCANNER CONSOLES (North & South Walls!) + Floor Trace Cables!
+    {
+      function createHandScanTex() {
+        const c = document.createElement('canvas');
+        c.width = 128; c.height = 160;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#1e293b'; ctx.fillRect(0, 0, 128, 160);
+        ctx.fillStyle = '#0f3d4c'; ctx.fillRect(12, 16, 104, 128);
+        // Glowing cyan palm silhouette
+        ctx.fillStyle = '#5eead4';
+        ctx.beginPath(); ctx.arc(64, 96, 24, 0, Math.PI * 2); ctx.fill();
+        [-22, -10, 2, 14, 24].forEach((fx, i) => {
+          ctx.fillRect(60 + fx, 44 + (i === 4 ? 22 : (i === 0 ? 14 : 0)), 8, i === 4 ? 28 : 42);
+        });
+        ctx.strokeStyle = '#99f6e4'; ctx.lineWidth = 4;
+        ctx.strokeRect(12, 16, 104, 128);
+        return new THREE.CanvasTexture(c);
+      }
+      const texHand = createHandScanTex();
+
+      [
+        { z: rct.zMin + 0.1, rotY: 0, cablePts: [[3.9, 0.04, 28.4], [5.8, 0.04, 26.2], [7.5, 0.04, 24.4], [7.5, 0.04, 22.15]] },
+        { z: rct.zMax - 0.1, rotY: Math.PI, cablePts: [[3.9, 0.04, 31.6], [4.3, 0.04, 34.4], [6.4, 0.04, 36.2], [7.5, 0.04, 37.85]] }
+      ].forEach(({ z, rotY, cablePts }) => {
+        const hg = new THREE.Group();
+        hg.position.set(7.5, 0, z);
+        hg.rotation.y = rotY;
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.32, 0.18), matRctDark);
+        frame.position.y = 1.62; hg.add(frame);
+        const screen = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 1.1), new THREE.MeshBasicMaterial({ map: texHand }));
+        screen.position.set(0, 1.62, 0.1); hg.add(screen);
+        scene.add(hg);
+
+        const curve = new THREE.CatmullRomCurve3(cablePts.map(([x, y, cz]) => new THREE.Vector3(x, y, cz)));
+        const trace = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.045, 6, false), matRctPipe);
+        scene.add(trace);
+      });
+
+      // White Divert-Power Panel + Copper Pipe on Reactor's East Entrance Upper Wall!
+      const dpF = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.56, 0.84), matDarkSteel);
+      dpF.position.set(rct.xMax - 0.08, 1.85, 26.5);
+      scene.add(dpF);
+      const dpS = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.42, 0.68), matWhiteSheet);
+      dpS.position.set(rct.xMax - 0.09, 1.85, 26.5);
+      scene.add(dpS);
     }
   }
 
@@ -3561,25 +3761,53 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 15. CORRIDOR ARCHITECTURAL RIBS & CEILING ARCHES =================
+  // ================= 15. HARMONIZED CORRIDOR ARCHITECTURAL RIBS & ROOM-COLOR-MATCHED ARCHES =================
   const archPositions = [
-    { pos: tw(6.5, 9.0), rotY: 0 }, { pos: tw(6.5, 14.0), rotY: 0 }, { pos: tw(6.5, 19.0), rotY: 0 },
-    { pos: tw(21.5, 14.5), rotY: 0 }, { pos: tw(21.5, 17.5), rotY: 0 }, { pos: tw(21.5, 20.5), rotY: 0 },
-    { pos: tw(36.5, 11.2), rotY: 0 }, { pos: tw(36.5, 14.5), rotY: 0 }, { pos: tw(36.5, 19.0), rotY: 0 },
-    { pos: tw(11.0, 6.5), rotY: Math.PI / 2 }, { pos: tw(30.5, 6.5), rotY: Math.PI / 2 },
-    { pos: tw(14.5, 27.5), rotY: Math.PI / 2 }, { pos: tw(31.5, 25.5), rotY: Math.PI / 2 }
+    // West Hall (Upper Engine bronze -> Reactor violet-cyan -> Security emerald -> Lower Engine bronze)
+    { pos: tw(6.5, 9.5), rotY: 0, accent: 0xc27c35 },
+    { pos: tw(6.5, 14.5), rotY: 0, accent: 0x7c74b8 },
+    { pos: tw(6.5, 18.0), rotY: 0, accent: 0x6ee7b7 },
+    { pos: tw(6.5, 20.5), rotY: 0, accent: 0xc27c35 },
+    // Center Hall (Cafeteria sky-blue -> Admin rose-mauve -> Storage mustard-gold)
+    { pos: tw(21.5, 14.0), rotY: 0, accent: 0x60a5fa },
+    { pos: tw(21.5, 17.0), rotY: 0, accent: 0xa66d7e },
+    { pos: tw(21.5, 20.5), rotY: 0, accent: 0x9c8f4c },
+    // East Hall (Weapons green -> O2/Nav cyan -> Shields warm-amber)
+    { pos: tw(36.5, 11.2), rotY: 0, accent: 0x4ade80 },
+    { pos: tw(36.5, 15.5), rotY: 0, accent: 0x60a5fa },
+    { pos: tw(36.5, 20.2), rotY: 0, accent: 0xd9a036 },
+    // Upper West/East Wings (Upper Engine <-> MedBay <-> Cafeteria <-> Weapons)
+    { pos: tw(12.2, 6.5), rotY: Math.PI / 2, accent: 0x5ea5c7 },
+    { pos: tw(14.6, 6.5), rotY: Math.PI / 2, accent: 0x60a5fa },
+    { pos: tw(30.5, 6.5), rotY: Math.PI / 2, accent: 0x4ade80 },
+    // Lower West/East Wings (Lower Engine <-> Electrical <-> Storage <-> Comms/Shields)
+    { pos: tw(12.5, 27.5), rotY: Math.PI / 2, accent: 0xd4b84a },
+    { pos: tw(16.5, 27.5), rotY: Math.PI / 2, accent: 0x9c8f4c },
+    { pos: tw(31.5, 25.5), rotY: Math.PI / 2, accent: 0xd9a036 }
   ];
 
-  archPositions.forEach(({ pos, rotY }) => {
+  archPositions.forEach(({ pos, rotY, accent }) => {
     const g = new THREE.Group();
     g.position.set(pos.x, 0, pos.z);
     g.rotation.y = rotY;
-    const beam = new THREE.Mesh(new THREE.BoxGeometry(T * 2.02, 0.28, 0.34), matDarkSteel);
+    // Sleek overhead ceiling arch beam + side pilasters matching Skeld corridors
+    const beam = new THREE.Mesh(new THREE.BoxGeometry(T * 2.02, 0.28, 0.34), matMidSteel);
     beam.position.y = H - 0.16;
     g.add(beam);
-    const strip = new THREE.Mesh(new THREE.BoxGeometry(T * 1.4, 0.06, 0.14), matGlowCyan);
+    const strip = new THREE.Mesh(
+      new THREE.BoxGeometry(T * 1.45, 0.06, 0.14),
+      new THREE.MeshBasicMaterial({ color: accent })
+    );
     strip.position.y = H - 0.32;
     g.add(strip);
+    // Clean floor threshold strip subtly echoing the nearby room accent
+    const sill = new THREE.Mesh(
+      new THREE.PlaneGeometry(T * 1.9, 0.18),
+      new THREE.MeshBasicMaterial({ color: accent, transparent: true, opacity: 0.35 })
+    );
+    sill.rotation.x = -Math.PI / 2;
+    sill.position.y = 0.014;
+    g.add(sill);
     scene.add(g);
   });
 
