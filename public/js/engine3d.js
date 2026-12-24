@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261225e';
+import { buildSkeldDetails } from './shipProps.js?v=20261225f';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -66,6 +66,7 @@ export class SpaceshipEngine3D {
     this.engineFloorTex = this.createEngineFloorTexture();
     this.elecFloorTex = this.createElectricalFloorTexture();
     this.secFloorTex = this.createSecurityFloorTexture();
+    this.navFloorTex = this.createNavigationFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -460,6 +461,31 @@ export class SpaceshipEngine3D {
     return tex;
   }
 
+  createNavigationFloorTexture() {
+    // Signature Skeld Navigation floor: cool slate-blue metal bridge tiles!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#566978';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#607484';
+    ctx.fillRect(6, 6, 244, 244);
+    ctx.strokeStyle = '#3f4f5c';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 252);
+    ctx.strokeStyle = 'rgba(42, 55, 66, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+    ctx.moveTo(0, 128); ctx.lineTo(256, 128);
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
   createSciFiFloorTexture() {
     const c = document.createElement('canvas');
     c.width = 256;
@@ -662,7 +688,7 @@ export class SpaceshipEngine3D {
       for (let i = 0; i < count; i++) {
         positions[i * 3] = 92 + Math.random() * 52;
         positions[i * 3 + 1] = -18 + Math.random() * 48;
-        positions[i * 3 + 2] = -46 + Math.random() * 88;
+        positions[i * 3 + 2] = -46 + Math.random() * 116;
         const col = palette[i % palette.length];
         colors[i * 3] = col.r;
         colors[i * 3 + 1] = col.g;
@@ -685,7 +711,22 @@ export class SpaceshipEngine3D {
       group.add(points);
       return { points, positions, count, speed, axis: 'z' };
     };
-    const eastStars = makeEastStarLayer(320, 0.85, 2.2);
+    const eastStars = makeEastStarLayer(380, 0.88, 2.2);
+
+    // 3b. Distant Golden-Amber Planet floating outside Navigation's East Cockpit Windows!
+    const navPlanet = new THREE.Mesh(
+      new THREE.SphereGeometry(6.8, 26, 18),
+      new THREE.MeshBasicMaterial({ color: 0x3b82f6, fog: false })
+    );
+    navPlanet.position.set(134, 4.0, 29);
+    const navRing = new THREE.Mesh(
+      new THREE.RingGeometry(8.8, 12.2, 42),
+      new THREE.MeshBasicMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.35, side: THREE.DoubleSide, fog: false })
+    );
+    navRing.rotation.x = Math.PI * 0.42;
+    navRing.rotation.y = -0.3;
+    navPlanet.add(navRing);
+    group.add(navPlanet);
 
     // 3. Real 3D Blue Ringed Planet floating in outer space outside Cafeteria's window!
     const planetGroup = new THREE.Group();
@@ -759,7 +800,7 @@ export class SpaceshipEngine3D {
       if (layer.axis === 'z') {
         for (let i = 0; i < layer.count; i++) {
           let z = pos[i * 3 + 2] - layer.speed * dt;
-          if (z < -46) z += 88;
+          if (z < -46) z += 116;
           pos[i * 3 + 2] = z;
         }
       } else {
@@ -1064,6 +1105,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.72,
                 metalness: 0.1
               });
+            } else if (ch === 'N') {
+              // Signature Skeld Navigation cool slate-blue bridge floor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.navFloorTex,
+                roughness: 0.68,
+                metalness: 0.15
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1257,7 +1305,8 @@ export class SpaceshipEngine3D {
         t.id === 'upper_fuel' ||
         t.id === 'lower_fuel' ||
         t.id === 'elec_wire' ||
-        t.id === 'elec_dl'
+        t.id === 'elec_dl' ||
+        t.id === 'nav_chart'
       ) {
         // Custom props built in shipProps.js!
       } else {

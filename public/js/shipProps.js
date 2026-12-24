@@ -2811,21 +2811,232 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 12. NAVIGATION (항해실 — Panoramic Cockpit Window + Helm + Pilot Chairs) =================
+  // ================= 12. NAVIGATION (항해실 — Photo-Accurate 3-Faceted Real Glass Space Cockpit + C-Helm + 3 Pilot Chairs + Magenta Floor Trim + 2 Benches!) =================
   {
-    addSpaceWindow(42.96 * T, 2.0, tw(42.5, 16.0).z, 7.6, 2.1, -Math.PI / 2, texSpacePlanet);
+    const nav = MAP.NAVIGATION_SHAPE;
+    const matNavDark = new THREE.MeshStandardMaterial({ color: 0x26323c, metalness: 0.55, roughness: 0.42 });
+    const matNavWall = new THREE.MeshStandardMaterial({ color: 0x3b4a57, metalness: 0.4, roughness: 0.48 });
+    const matNavConsole = new THREE.MeshStandardMaterial({ color: 0x9aa9b5, metalness: 0.35, roughness: 0.38 });
+    const matNavChair = new THREE.MeshStandardMaterial({ color: 0x374754, roughness: 0.58, metalness: 0.15 });
+    const matNavBench = new THREE.MeshStandardMaterial({ color: 0x526e82, roughness: 0.48, metalness: 0.2 });
+    const matNavStripe = new THREE.MeshBasicMaterial({ color: 0x8e4760, side: THREE.DoubleSide });
+    const matNavWalkway = new THREE.MeshStandardMaterial({ color: 0x7c90a0, roughness: 0.55, metalness: 0.15 });
+    const matNavGlass = new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.15,
+      roughness: 0.06,
+      metalness: 0.18,
+      depthWrite: false
+    });
 
-    const nh = getBox('nav_helm');
-    if (nh) {
-      const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(nh.hx * 2, 1.05, nh.hz * 2), matDarkSteel);
-      consoleBox.position.set(nh.cx, 0.525, nh.cz);
-      scene.add(consoleBox);
-      const radar = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 0.68), new THREE.MeshBasicMaterial({ map: texMonNav }));
-      radar.position.set(nh.cx - nh.hx - 0.02, 1.36, nh.cz);
-      radar.rotation.y = -Math.PI / 2;
-      scene.add(radar);
-      addChair(nh.cx - 1.35, nh.cz - 0.72, Math.PI / 2);
-      addChair(nh.cx - 1.35, nh.cz + 0.72, Math.PI / 2);
+    // Helper: Build a real see-through panoramic cockpit glass window panel!
+    const addCockpitWindow = (mx, mz, len, rotY) => {
+      const wg = new THREE.Group();
+      wg.position.set(mx, 0, mz);
+      wg.rotation.y = rotY; // Local +Z faces INTO Navigation!
+      const sillH = 0.98;
+      const topY = 3.16;
+      const paneH = topY - sillH;
+
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(len + 0.18, sillH, 0.34), matNavDark);
+      sill.position.set(0, sillH / 2, -0.17);
+      wg.add(sill);
+      const header = new THREE.Mesh(new THREE.BoxGeometry(len + 0.18, H - topY, 0.38), matNavDark);
+      header.position.set(0, topY + (H - topY) / 2, -0.17);
+      wg.add(header);
+      [-len / 2 + 0.08, 0, len / 2 - 0.08].forEach(px => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.16, paneH + 0.06, 0.3), matNavDark);
+        post.position.set(px, sillH + paneH / 2, -0.17);
+        wg.add(post);
+      });
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(len, paneH), matNavGlass);
+      glass.position.set(0, sillH + paneH / 2, -0.15);
+      wg.add(glass);
+      scene.add(wg);
+    };
+
+    // 12a. THREE REAL SEE-THROUGH PANORAMIC COCKPIT WINDOWS looking straight into 3D Outer Space!
+    // 1. NE 45° Window: (82.0, 26.0) -> (86.0, 30.0) (midpoint 84.0, 28.0; inward normal -0.707, +0.707 -> rotY = -PI/4)
+    addCockpitWindow(84.0, 28.0, 5.75, -Math.PI / 4);
+    // 2. East Front Window: x = 86.0, z = 30.0..34.0 (inward normal -1, 0 -> rotY = -PI/2)
+    addCockpitWindow(86.0, 32.0, 4.08, -Math.PI / 2);
+    // 3. SE 45° Window: (86.0, 34.0) -> (82.0, 38.0) (midpoint 84.0, 36.0; inward normal -0.707, -0.707 -> rotY = -3*PI/4)
+    addCockpitWindow(84.0, 36.0, 5.75, -(3 * Math.PI) / 4);
+
+    // 12b. North Wall (x = 78..82, z = 26.03) with Divert Power + Wi-Fi Download Screen!
+    {
+      const nLiner = new THREE.Mesh(new THREE.PlaneGeometry(4.04, H), matNavWall);
+      nLiner.position.set(80.0, H / 2, nav.zMin + 0.03);
+      scene.add(nLiner);
+      const sLiner = new THREE.Mesh(new THREE.PlaneGeometry(4.04, H), matNavDark);
+      sLiner.position.set(80.0, H / 2, nav.zMax - 0.03);
+      sLiner.rotation.y = Math.PI;
+      scene.add(sLiner);
+
+      // Left: White Divert-Power Panel + Horizontal Copper Pipe
+      const dpF = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.56, 0.12), matDarkSteel);
+      dpF.position.set(79.05, 1.85, nav.zMin + 0.08);
+      scene.add(dpF);
+      const dpS = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.42, 0.14), matWhiteSheet);
+      dpS.position.set(79.05, 1.85, nav.zMin + 0.09);
+      scene.add(dpS);
+      const copper = new THREE.MeshStandardMaterial({ color: 0xb4693a, metalness: 0.65, roughness: 0.35 });
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.85, 8), copper);
+      pipe.rotation.z = Math.PI / 2;
+      pipe.position.set(78.42, 1.85, nav.zMin + 0.1);
+      scene.add(pipe);
+
+      // Right: Dark Wi-Fi Download Data Monitor
+      const wc = document.createElement('canvas');
+      wc.width = 140; wc.height = 112;
+      const wctx = wc.getContext('2d');
+      wctx.fillStyle = '#252b33'; wctx.fillRect(0, 0, 140, 112);
+      wctx.strokeStyle = '#cbd5e1'; wctx.lineWidth = 4;
+      [14, 26, 38].forEach(r => { wctx.beginPath(); wctx.arc(70, 76, r, Math.PI * 1.22, Math.PI * 1.78); wctx.stroke(); });
+      wctx.fillStyle = '#e2e8f0'; wctx.beginPath(); wctx.arc(70, 78, 5, 0, Math.PI * 2); wctx.fill();
+      wctx.fillStyle = '#ef4444'; wctx.beginPath(); wctx.arc(118, 94, 5, 0, Math.PI * 2); wctx.fill();
+      const wifiF = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.66, 0.12), matDarkSteel);
+      wifiF.position.set(81.05, 1.85, nav.zMin + 0.08);
+      scene.add(wifiF);
+      const wifiS = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.52), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wc) }));
+      wifiS.position.set(81.05, 1.85, nav.zMin + 0.145);
+      scene.add(wifiS);
+    }
+
+    // 12c. Signature Floor Details: Dusty Magenta-Rose Border Trim + Rounded Center Steel-Blue Walkway Strip!
+    {
+      // Magenta border strips framing the NW & SW back deck zones (exact photo detail!)
+      const addStripe = (x, z, w, d) => {
+        const s = new THREE.Mesh(new THREE.PlaneGeometry(w, d), matNavStripe);
+        s.rotation.x = -Math.PI / 2;
+        s.position.set(x, 0.016, z);
+        scene.add(s);
+      };
+      addStripe(79.95, 26.45, 3.8, 0.18); // North horizontal magenta stripe
+      addStripe(81.8, 28.4, 0.18, 4.0);   // North-East vertical magenta divider
+      addStripe(79.95, 37.55, 3.8, 0.18); // South horizontal magenta stripe
+      addStripe(81.8, 35.6, 0.18, 4.0);   // South-East vertical magenta divider
+
+      // Smooth pale steel-blue center walkway strip with rounded semicircular nose!
+      const stripRect = new THREE.Mesh(new THREE.PlaneGeometry(4.4, 2.65), matNavWalkway);
+      stripRect.rotation.x = -Math.PI / 2;
+      stripRect.position.set(80.2, 0.02, 32.0);
+      scene.add(stripRect);
+      const stripNose = new THREE.Mesh(new THREE.CircleGeometry(1.325, 22, -Math.PI / 2, Math.PI), matNavWalkway);
+      stripNose.rotation.x = -Math.PI / 2;
+      stripNose.position.set(82.4, 0.02, 32.0);
+      scene.add(stripNose);
+    }
+
+    // 12d. Two Symmetrical Steel-Blue Crew Benches flanking the Center Walkway!
+    ['nav_bench_n', 'nav_bench_s'].forEach(id => {
+      const b = getBox(id);
+      if (!b) return;
+      const bg = new THREE.Group();
+      bg.position.set(b.cx, 0, b.cz);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 0.42, b.hz * 2), matNavDark);
+      base.position.y = 0.21;
+      bg.add(base);
+      [-0.46, 0.46].forEach(ox => {
+        const cushion = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.14, b.hz * 2 - 0.06), matNavBench);
+        cushion.position.set(ox, 0.48, 0);
+        bg.add(cushion);
+      });
+      scene.add(bg);
+    });
+
+    // Helper: Dark-Slate High-Back Starfighter Pilot Chair!
+    const addPilotChair = (cx, cz, rotY) => {
+      const ch = new THREE.Group();
+      ch.position.set(cx, 0, cz);
+      ch.rotation.y = rotY; // Local +Z faces direction pilot looks!
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.34, 0.1, 12), matDarkSteel);
+      base.position.y = 0.05; ch.add(base);
+      const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.36, 8), matMidSteel);
+      stem.position.y = 0.26; ch.add(stem);
+      const seat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, 0.72), matNavChair);
+      seat.position.y = 0.5; ch.add(seat);
+      const back = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.92, 0.22), matNavChair);
+      back.position.set(0, 0.96, -0.32); back.rotation.x = -0.14; ch.add(back);
+      [-0.4, 0.4].forEach(ax => {
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.26, 0.62), matNavChair);
+        arm.position.set(ax, 0.68, -0.06); ch.add(arm);
+      });
+      scene.add(ch);
+    };
+
+    // 12e. Center Main Helm Console (C-Shaped Bridge Helm + Flight Yoke + Glowing Cyan Radar + Captain Chair!)
+    {
+      const nh = getBox('nav_helm');
+      if (nh) {
+        const hg = new THREE.Group();
+        hg.position.set(nh.cx, 0, nh.cz);
+
+        // Main center helm pedestal & tilted instrument cowl
+        const centerDesk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.05, 1.55), matNavConsole);
+        centerDesk.position.set(0.12, 0.525, 0);
+        hg.add(centerDesk);
+        // C-shaped side wings wrapping around the Captain's Chair!
+        [-1.08, 1.08].forEach(wz => {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.98, 0.68), matNavConsole);
+          wing.position.set(-0.18, 0.49, wz);
+          hg.add(wing);
+          const wingGlow = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.38), matGlowCyan);
+          wingGlow.position.set(-0.22, 1.0, wz);
+          hg.add(wingGlow);
+        });
+
+        // Glowing Cyan Star-Navigation Radar Screen facing Captain (-X)
+        const radar = new THREE.Mesh(new THREE.PlaneGeometry(1.15, 0.62), new THREE.MeshBasicMaterial({ map: texMonNav }));
+        radar.position.set(-0.44, 1.08, 0);
+        radar.rotation.y = -Math.PI / 2;
+        radar.rotation.z = 0;
+        hg.add(radar);
+
+        // Iconic Dark-Steel Starfighter Flight Steering Yoke!
+        const yokeStem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.07, 0.5, 8), matDarkSteel);
+        yokeStem.rotation.z = Math.PI / 2;
+        yokeStem.position.set(-0.62, 0.92, 0);
+        hg.add(yokeStem);
+        const yokeBar = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.1, 0.68), matDarkSteel);
+        yokeBar.position.set(-0.85, 0.92, 0);
+        hg.add(yokeBar);
+        [-0.32, 0.32].forEach(gz => {
+          const grip = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.36, 8), matTrimDark);
+          grip.position.set(-0.85, 1.04, gz);
+          hg.add(grip);
+        });
+
+        scene.add(hg);
+      }
+      // Captain's Center Pilot Chair facing straight East (+X => rotY = +PI/2)!
+      addPilotChair(83.35, 32.0, Math.PI / 2);
+    }
+
+    // 12f. NE 45° Angled Co-Pilot Console (Chart Course) + NE & SE Angled Pilot Chairs!
+    {
+      const neCon = new THREE.Group();
+      neCon.position.set(83.75, 0, 28.45);
+      neCon.rotation.y = -Math.PI / 4; // Local +Z faces SW into room!
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.3, 0.96, 0.72), matNavConsole);
+      body.position.y = 0.48;
+      neCon.add(body);
+      const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.85, 0.48), new THREE.MeshBasicMaterial({ map: texMonNav }));
+      scr.rotation.x = -Math.PI / 2 + 0.35;
+      scr.position.set(0, 1.0, 0.06);
+      neCon.add(scr);
+      [-0.78, 0.78].forEach(ox => {
+        const sub = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.05, 0.32), matGlowCyan);
+        sub.position.set(ox, 0.99, 0.06);
+        neCon.add(sub);
+      });
+      scene.add(neCon);
+
+      // NE Co-Pilot Chair facing NE (+X, -Z => rotY = +3*PI/4)!
+      addPilotChair(82.85, 29.4, (3 * Math.PI) / 4);
+      // SE Co-Pilot Chair facing SE (+X, +Z => rotY = +PI/4)!
+      addPilotChair(82.95, 35.1, Math.PI / 4);
     }
   }
 

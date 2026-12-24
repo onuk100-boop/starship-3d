@@ -77,7 +77,7 @@ export class MinimapRenderer {
         const ch = MAP.GRID[r][c];
         if (
           ch === '#' || ch === 'G' || ch === ' ' ||
-          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S'
+          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S' || ch === 'N'
         ) continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
@@ -331,6 +331,37 @@ export class MinimapRenderer {
       ctx.fill();
       ctx.strokeStyle = '#6ee7b7';
       ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+    }
+
+    // 1k. Draw Navigation as its exact photo-accurate 6-vertex 3-window nose bridge polygon!
+    if (MAP.NAVIGATION_SHAPE) {
+      const nv = MAP.NAVIGATION_SHAPE;
+      const nVerts = [
+        [nv.xMin, nv.zMin],
+        [nv.zMin + nv.neDiffLimit, nv.zMin],
+        [nv.xMax, nv.xMax - nv.neDiffLimit],
+        [nv.xMax, nv.seSumLimit - nv.xMax],
+        [nv.seSumLimit - nv.zMax, nv.zMax],
+        [nv.xMin, nv.zMax]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+      ctx.beginPath();
+      nVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.N.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#8e4760';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+
+      // Highlight the 3-faceted panoramic glass nose cockpit!
+      ctx.beginPath();
+      ctx.moveTo(nVerts[1].x, nVerts[1].y);
+      ctx.lineTo(nVerts[2].x, nVerts[2].y);
+      ctx.lineTo(nVerts[3].x, nVerts[3].y);
+      ctx.lineTo(nVerts[4].x, nVerts[4].y);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = this.compact ? 2.2 : 3.2;
       ctx.stroke();
     }
 

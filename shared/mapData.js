@@ -36,14 +36,14 @@
     '######..###..###CCCCCCCCCCCC#####WWWWWWWW###', // 9  (Upper Engine South exit cols 6..7 + MedBay door!)
     '######..#MMMMMM#CCCCCCCCCCCC########..######', // 10 (MedBay 4-bed ward + Weapons South exit -> East Hall!)
     '#RRRR#..#MMMMMM#CCCCCCCCCCCC########..######', // 11
-    '#RRRR#..#MMMMMM###CCCCCCCCCC###OOOO#..######', // 12 (Solid '###' seals Cafeteria SW from MedBay!)
-    '#RRRR#..#MMMMMMMM####..########OOOO#..######', // 13 (MedBay SE 45-deg scanner alcove cols 9..16!)
-    '#RRRR...#MMMMMMMM####..########OOOO.....NNN#', // 14
-    '#RRRR...#############..########OOOO.....NNN#', // 15 (Solid '#' separates MedBay & Security!)
-    '#RRRR#..#SS##########....AAAAAA#####..##NNN#', // 16 (Tall portrait Security cols 9..10, rows 16..20!)
-    '#RRRR#...SS##########....AAAAAA#####..##NNN#', // 17 (Security West doorway col 8 rows 17..18!)
-    '#RRRR#...SS##########..##AAAAAA#####..##NNN#', // 18
-    '######..#SS##########..##AAAAAA#####..######', // 19
+    '#RRRR#..#MMMMMM###CCCCCCCCCC###OOOO#..###   ', // 12 (Solid '##' above Nav North wall + Open Space NE!)
+    '#RRRR#..#MMMMMMMM####..########OOOO#..#NNN  ', // 13 (Navigation NE 45-deg glass cockpit starts!)
+    '#RRRR...#MMMMMMMM####..########OOOO...#NNNN ', // 14 (O2 East exit + Navigation upper cockpit!)
+    '#RRRR...#############..########OOOO....NNNN ', // 15 (Navigation West entrance col 38 rows 15..16!)
+    '#RRRR#..#SS##########....AAAAAA#####...NNNN ', // 16 (Navigation East front panoramic glass window!)
+    '#RRRR#...SS##########....AAAAAA#####..#NNNN ', // 17 (Navigation lower cockpit!)
+    '#RRRR#...SS##########..##AAAAAA#####..#NNN  ', // 18 (Navigation SE 45-deg glass cockpit!)
+    '######..#SS##########..##AAAAAA#####..###   ', // 19 (Solid '##' below Nav South wall + Open Space SE!)
     '######..#SS##########..##AAAAAA#####..######', // 20 (Security tall lower bay, solid '#' col 11!)
     '######..###LLLLLLL###..#############..######', // 21 (Electrical hidden back bay cols 11..17 + Center & East halls!)
     '###DDDDDDD#LLLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Solid '#' col 10 separates Lower Engine & Electrical!)
@@ -301,6 +301,29 @@
     return false;
   }
 
+  // Exact Photo-Accurate Navigation Nose Bridge Polygon (3-faceted real glass space cockpit!)
+  // Bounding box: x in [78, 86], z in [26, 38] (cols 39..42, rows 13..18)
+  // NE 45° glass window: (82.0, 26.0) -> (86.0, 30.0) => x - z <= 56.0
+  // East front window:   x = 86.0, z in [30.0, 34.0]
+  // SE 45° glass window: (86.0, 34.0) -> (82.0, 38.0) => x + z <= 120.0
+  const NAVIGATION_SHAPE = {
+    xMin: 39.0 * TILE_SIZE,      // 78.0
+    xMax: 43.0 * TILE_SIZE,      // 86.0
+    zMin: 13.0 * TILE_SIZE,      // 26.0
+    zMax: 19.0 * TILE_SIZE,      // 38.0
+    neDiffLimit: 56.0,           // x - z <= 56.0
+    seSumLimit: 120.0            // x + z <= 120.0
+  };
+
+  function isOutsideNavigationShape(x, z) {
+    const n = NAVIGATION_SHAPE;
+    if (x >= n.xMin && x <= n.xMax && z >= n.zMin && z <= n.zMax) {
+      if (x - z > n.neDiffLimit) return true;
+      if (x + z > n.seSumLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
@@ -310,7 +333,7 @@
     S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#326b5e', accent: '#6ee7b7', center: { x: 20.0, z: 37.0 } },
     A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#7c5460', accent: '#34d399', center: { x: 56.0, z: 37.2 } },
     O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(32.5, 13.5) },
-    N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#2a3954', accent: '#60a5fa', center: tileToWorld(41.0, 16.0) },
+    N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#5b6f7e', accent: '#60a5fa', center: { x: 81.8, z: 32.0 } },
     D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 52.0 } },
     L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#777564', accent: '#facc15', center: { x: 28.4, z: 47.2 } },
     T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#525866', accent: '#eab308', center: tileToWorld(23.5, 27.0) },
@@ -494,7 +517,7 @@
     { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: { x: 45.2, z: 58.4 } },
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: { x: 57.6, z: 37.8 } },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(31.5, 12.4) },
-    { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: tileToWorld(41.4, 16.0) },
+    { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: { x: 83.6, z: 32.0 } },
     { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(33.0, 32.0) },
     { id: 'shields_prime', type: 'sequence', room: 'H', title: '방어막 가동 (실드)', pos: { x: 70.5, z: 56.9 } }
   ];
@@ -514,7 +537,8 @@
     { id: 'v_cafe', network: 'D', room: 'C', label: '식당 벤트', pos: { x: CAFETERIA_OCTAGON.cx + 9.2, z: CAFETERIA_OCTAGON.cz + 3.2 } },
     { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: { x: 51.4, z: 40.6 } },
     { id: 'v_weap', network: 'D', room: 'W', label: '무기고 벤트', pos: { x: 72.1, z: 5.0 } },
-    { id: 'v_nav', network: 'D', room: 'N', label: '항해실 벤트', pos: tileToWorld(40.4, 17.8) },
+    { id: 'v_nav_top', network: 'D', room: 'N', label: '항해실 상단 벤트', pos: { x: 79.3, z: 27.6 } },
+    { id: 'v_nav', network: 'D', room: 'N', label: '항해실 하단 벤트', pos: { x: 79.3, z: 36.4 } },
     { id: 'v_shield', network: 'D', room: 'H', label: '실드 벤트', pos: { x: 74.8, z: 56.6 } }
   ];
 
@@ -656,8 +680,10 @@
     // O2 twin oxygen tanks
     boxAt('o2_tanks', 34.2, 12.2, 1.0, 0.65),
 
-    // Navigation steering console & cockpit instrument bank
-    boxAt('nav_helm', 41.8, 16.0, 0.9, 2.2),
+    // Navigation Main Helm Console + 2 Symmetrical Crew Benches (exact photo layout!)
+    { id: 'nav_helm', cx: 85.1, cz: 32.0, hx: 0.72, hz: 1.45 },
+    { id: 'nav_bench_n', cx: 79.8, cz: 29.5, hx: 0.95, hz: 0.38 },
+    { id: 'nav_bench_s', cx: 79.8, cz: 34.5, hx: 0.95, hz: 0.38 },
 
     // Shields 3 Sunken Golden-Circuit Pits bordered by Crimson Handrails (walkway only!)
     { id: 'shields_pit_nw', cx: 70.0, cz: 46.9, hx: 2.0, hz: 2.9 },
@@ -784,6 +810,9 @@
     const sec = SECURITY_SHAPE;
     const secNwMin = sec.nwSumLimit + radius * Math.SQRT2;
     const secNeMax = sec.neDiffLimit - radius * Math.SQRT2;
+    const nav = NAVIGATION_SHAPE;
+    const navNeMax = nav.neDiffLimit - radius * Math.SQRT2;
+    const navSeMax = nav.seSumLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -948,6 +977,20 @@
         }
       }
 
+      // 4j. Navigation NE & SE 45° Panoramic Cockpit Glass Walls
+      if (nx >= nav.xMin && nx <= nav.xMax && nz >= nav.zMin && nz <= nav.zMax) {
+        if (nx - nz > navNeMax) {
+          const excess = ((nx - nz) - navNeMax) * 0.5;
+          nx -= excess;
+          nz += excess;
+        }
+        if (nx + nz > navSeMax) {
+          const excess = ((nx + nz) - navSeMax) * 0.5;
+          nx -= excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -988,7 +1031,8 @@
         isOutsideShieldsShape(px, pz) ||
         isOutsideEngineShapes(px, pz) ||
         isOutsideElectricalShape(px, pz) ||
-        isOutsideSecurityShape(px, pz)
+        isOutsideSecurityShape(px, pz) ||
+        isOutsideNavigationShape(px, pz)
       ) {
         return false;
       }
@@ -1029,7 +1073,8 @@
           isOutsideShieldsShape(wp.x, wp.z) ||
           isOutsideEngineShapes(wp.x, wp.z) ||
           isOutsideElectricalShape(wp.x, wp.z) ||
-          isOutsideSecurityShape(wp.x, wp.z)
+          isOutsideSecurityShape(wp.x, wp.z) ||
+          isOutsideNavigationShape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -1071,6 +1116,7 @@
     LOWER_ENGINE_SHAPE,
     ELECTRICAL_SHAPE,
     SECURITY_SHAPE,
+    NAVIGATION_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -1098,6 +1144,7 @@
     isOutsideEngineShapes,
     isOutsideElectricalShape,
     isOutsideSecurityShape,
+    isOutsideNavigationShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,
