@@ -253,21 +253,22 @@ export class TaskMiniGame {
     redraw();
   }
 
-  // 4. MedBay Scan (Visual Task — broadcasts 3D green scan hologram when visualTasks is ON!)
+  // 4. MedBay Scan (Exact 10-second Visual Task — broadcasts 3D green scan hologram when visualTasks is ON!)
   renderMedScan(finish, visualTasksEnabled = true) {
-    let progress = 0;
+    const DURATION_MS = 10000; // 정확히 10초
+    const startMs = performance.now();
     if (visualTasksEnabled) {
       this.isScanning = true;
       this.onScanState?.(true);
     }
     const hintText = visualTasksEnabled
-      ? '생체 스캔 진행 중... 주변 플레이어에게 초록 레이저가 보입니다! (확시 ON)'
-      : '생체 스캔 진행 중... (확시 OFF: 다른 플레이어에게 이펙트가 보이지 않습니다)';
+      ? '생체 스캔 진행 중 (10초)... 주변 플레이어에게 초록 레이저가 보입니다! (확시 ON)'
+      : '생체 스캔 진행 중 (10초)... (확시 OFF: 다른 플레이어에게 이펙트가 보이지 않습니다)';
     this.bodyEl.innerHTML = `
       <p class="task-hint">${hintText}</p>
       <div class="scan-box">
         <div class="scan-beam"></div>
-        <div class="scan-text" id="scanPct">스캔 중... 0%</div>
+        <div class="scan-text" id="scanPct">스캔 준비 중... 0% (남은 시간 10.0초)</div>
       </div>
       <div class="progress-bar"><div class="progress-fill" id="scanFill" style="width:0%"></div></div>
     `;
@@ -275,29 +276,33 @@ export class TaskMiniGame {
     const fillEl = this.bodyEl.querySelector('#scanFill');
 
     this.activeTimer = setInterval(() => {
-      progress += 4;
-      if (progress >= 100) {
-        progress = 100;
+      const elapsed = performance.now() - startMs;
+      const ratio = Math.min(1, elapsed / DURATION_MS);
+      const pct = Math.floor(ratio * 100);
+      const remainSec = Math.max(0, (DURATION_MS - elapsed) / 1000).toFixed(1);
+
+      if (ratio >= 1) {
         clearInterval(this.activeTimer);
         this.activeTimer = null;
         pctEl.textContent = '생체 확인 완료! (크루원 인증)';
         fillEl.style.width = '100%';
         finish();
       } else {
-        pctEl.textContent = `스캔 중... ${progress}%`;
-        fillEl.style.width = `${progress}%`;
+        const phase = pct < 33 ? '신체 측정 중' : (pct < 66 ? '혈액형 분석 중' : '생체 신호 확인 중');
+        pctEl.textContent = `${phase}... ${pct}% (남은 시간 ${remainSec}초)`;
+        fillEl.style.width = `${(ratio * 100).toFixed(1)}%`;
       }
-    }, 105);
+    }, 50);
   }
 
-  // 5. Fuel / Download Transfer
+  // 5. Fuel / Download Transfer (Exact 15-second transfer!)
   renderDownload(finish) {
-    let progress = 0;
+    const DURATION_MS = 15000; // 정확히 15초
     let started = false;
     this.bodyEl.innerHTML = `
-      <p class="task-hint">버튼을 눌러 데이터/연료 전송을 시작하세요!</p>
+      <p class="task-hint">버튼을 눌러 데이터/연료 전송을 시작하세요! (총 15초 소요)</p>
       <div class="progress-bar"><div class="progress-fill" id="dlFill" style="width:0%"></div></div>
-      <div class="scan-text" id="dlText">대기 중 (0%)</div>
+      <div class="scan-text" id="dlText">대기 중 (0% · 15.0초)</div>
       <button class="btn primary full" id="dlBtn">전송 시작</button>
     `;
     const fill = this.bodyEl.querySelector('#dlFill');
@@ -307,23 +312,28 @@ export class TaskMiniGame {
     btn.onclick = () => {
       if (started) return;
       started = true;
+      const startMs = performance.now();
       this.sound?.playClick();
       btn.disabled = true;
-      btn.textContent = '전송 중...';
+      btn.textContent = '전송 중... (창을 닫으면 취소됩니다)';
+
       this.activeTimer = setInterval(() => {
-        progress += 5;
-        if (progress >= 100) {
-          progress = 100;
+        const elapsed = performance.now() - startMs;
+        const ratio = Math.min(1, elapsed / DURATION_MS);
+        const pct = Math.floor(ratio * 100);
+        const remainSec = Math.max(0, (DURATION_MS - elapsed) / 1000).toFixed(1);
+
+        if (ratio >= 1) {
           clearInterval(this.activeTimer);
           this.activeTimer = null;
           fill.style.width = '100%';
-          text.textContent = '전송 완료 (100%)';
+          text.textContent = '전송 완료! (100%)';
           finish();
         } else {
-          fill.style.width = `${progress}%`;
-          text.textContent = `전송 중... ${progress}%`;
+          fill.style.width = `${(ratio * 100).toFixed(1)}%`;
+          text.textContent = `전송 중... ${pct}% (남은 시간 ${remainSec}초)`;
         }
-      }, 115);
+      }, 50);
     };
   }
 

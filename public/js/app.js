@@ -1,7 +1,7 @@
 import { SpaceshipEngine3D } from './engine3d.js?v=20261225j';
 import { PlayerControls } from './controls.js';
 import { MinimapRenderer } from './minimap.js?v=20261225j';
-import { TaskMiniGame } from './tasks.js';
+import { TaskMiniGame } from './tasks.js?v=20261225k';
 import { SoundFX } from './audio.js';
 
 const MAP = window.MAP_DATA;
