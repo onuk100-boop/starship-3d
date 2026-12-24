@@ -1,9 +1,10 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261224b';
+import { buildSkeldDetails } from './shipProps.js?v=20261224c';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
- * Includes bloody dead bodies, 3D slicing kill animation, ghosts & 3-type Skeld sabotage panels.
+ * Includes real see-through glass windows looking into live 3D moving outer space,
+ * bloody dead bodies, 3D slicing kill animation, ghosts & 3-type Skeld sabotage panels.
  */
 export class SpaceshipEngine3D {
   constructor(canvas) {
@@ -11,10 +12,10 @@ export class SpaceshipEngine3D {
     this.MAP = window.MAP_DATA;
 
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x070b14);
+    this.scene.background = new THREE.Color(0x030712);
     this.scene.fog = new THREE.Fog(0x0c1426, 18, 48);
 
-    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 85);
+    this.camera = new THREE.PerspectiveCamera(72, window.innerWidth / window.innerHeight, 0.1, 165);
     this.camera.rotation.order = 'YXZ';
 
     this.cctvCamera = new THREE.PerspectiveCamera(68, window.innerWidth / window.innerHeight, 0.1, 65);
@@ -57,8 +58,11 @@ export class SpaceshipEngine3D {
 
     this.wallTex = this.createSciFiWallTexture();
     this.floorTex = this.createSciFiFloorTexture();
+    this.cafeFloorTex = this.createCafeteriaDiamondFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
+    this.exteriorSpace = null;
+    this.buildExteriorSpace();
     this.buildSpaceship();
     this.buildBlastDoors();
     this.updateSkeldProps = buildSkeldDetails(this.scene, this.MAP);
@@ -195,6 +199,56 @@ export class SpaceshipEngine3D {
     }
   }
 
+  createCafeteriaDiamondFloorTexture() {
+    // 45-degree rotated beige/warm-grey diamond checkerboard floor matching the Cafeteria photo!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#c8c5bc';
+    ctx.fillRect(0, 0, 256, 256);
+
+    const drawDiamond = (cx, cy, r, fill) => {
+      ctx.fillStyle = fill;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy - r);
+      ctx.lineTo(cx + r, cy);
+      ctx.lineTo(cx, cy + r);
+      ctx.lineTo(cx - r, cy);
+      ctx.closePath();
+      ctx.fill();
+    };
+
+    // Seamless periodic 45-deg checkerboard (tile size = 2m -> 4 diamonds across each 2m tile!)
+    const step = 64;
+    for (let y = -step; y <= 256 + step; y += step) {
+      for (let x = -step; x <= 256 + step; x += step) {
+        drawDiamond(x + step / 2, y + step / 2, step / 2, '#b4b1a6');
+      }
+    }
+
+    // Subtle matte tile grout seams
+    ctx.strokeStyle = 'rgba(92, 89, 80, 0.22)';
+    ctx.lineWidth = 2;
+    for (let i = -256; i <= 512; i += step) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i + 256, 256);
+      ctx.stroke();
+
+      ctx.beginPath();
+      ctx.moveTo(i, 256);
+      ctx.lineTo(i + 256, 0);
+      ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
   createSciFiFloorTexture() {
     const c = document.createElement('canvas');
     c.width = 256;
@@ -235,69 +289,6 @@ export class SpaceshipEngine3D {
     return tex;
   }
 
-  createBlastDoorTexture() {
-    const c = document.createElement('canvas');
-    c.width = 256;
-    c.height = 256;
-    const ctx = c.getContext('2d');
-    ctx.fillStyle = '#1e293b';
-    ctx.fillRect(0, 0, 256, 256);
-    ctx.fillStyle = '#334155';
-    ctx.fillRect(10, 10, 236, 236);
-    // Hazard stripes across middle
-    ctx.fillStyle = '#facc15';
-    ctx.fillRect(0, 106, 256, 44);
-    ctx.fillStyle = '#0f172a';
-    for (let x = -256; x < 512; x += 36) {
-      ctx.beginPath();
-      ctx.moveTo(x, 106);
-      ctx.lineTo(x + 18, 106);
-      ctx.lineTo(x + 36, 150);
-      ctx.lineTo(x + 18, 150);
-      ctx.closePath();
-      ctx.fill();
-    }
-    ctx.strokeStyle = '#ef4444';
-    ctx.lineWidth = 8;
-    ctx.strokeRect(4, 4, 248, 248);
-    return new THREE.CanvasTexture(c);
-  }
-
-  buildBlastDoors() {
-    const MAP = this.MAP;
-    const T = MAP.TILE_SIZE;
-    const H = MAP.WALL_HEIGHT;
-    const doorMat = new THREE.MeshStandardMaterial({
-      map: this.doorTex,
-      roughness: 0.4,
-      metalness: 0.65
-    });
-
-    for (const [roomId, def] of Object.entries(MAP.DOOR_ROOMS)) {
-      const list = [];
-      for (const gate of def.gates) {
-        const xs = gate.tiles.map(([c]) => (c + 0.5) * T);
-        const zs = gate.tiles.map(([, r]) => (r + 0.5) * T);
-        const avgX = xs.reduce((a, b) => a + b, 0) / xs.length;
-        const avgZ = zs.reduce((a, b) => a + b, 0) / zs.length;
-        const span = gate.tiles.length * T;
-
-        const geo = gate.orientation === 'h'
-          ? new THREE.BoxGeometry(span, H, 0.36)
-          : new THREE.BoxGeometry(0.36, H, span);
-
-        const mesh = new THREE.Mesh(geo, doorMat);
-        const openY = H * 1.55;
-        const closedY = H / 2;
-        mesh.position.set(avgX, openY, avgZ);
-        mesh.visible = false;
-        this.scene.add(mesh);
-        list.push({ mesh, openY, closedY });
-      }
-      this.doorMeshes.set(roomId, list);
-    }
-  }
-
   createTextSprite(text, subText = '', bgColor = 'rgba(15,23,42,0.84)', textColor = '#f8fafc', borderColor = '#38bdf8') {
     const c = document.createElement('canvas');
     c.width = 512;
@@ -335,18 +326,342 @@ export class SpaceshipEngine3D {
     return sp;
   }
 
-  buildStarfield() {
-    const count = 420;
-    const positions = new Float32Array(count * 3);
-    for (let i = 0; i < count; i++) {
-      positions[i * 3] = (Math.random() - 0.5) * 160 + 40;
-      positions[i * 3 + 1] = Math.random() * 25 - 6;
-      positions[i * 3 + 2] = (Math.random() - 0.5) * 140 + 30;
+  /**
+   * Real Exterior 3D Outer Space (strictly OUTSIDE the ship at z < -6, never inside rooms!)
+   * Visible directly through Cafeteria's 6-pane North Glass Window & Weapons' North Glass Window
+   * with genuine 3D parallax, smoothly drifting stars, cosmic nebula, and a rotating ringed planet!
+   */
+  buildExteriorSpace() {
+    const group = new THREE.Group();
+
+    // 1. Deep cosmos backdrop wall far outside North hull (fog: false so stars shine against true space black!)
+    const bgCanvas = document.createElement('canvas');
+    bgCanvas.width = 512;
+    bgCanvas.height = 256;
+    const bctx = bgCanvas.getContext('2d');
+    const grad = bctx.createLinearGradient(0, 0, 512, 256);
+    grad.addColorStop(0, '#01030b');
+    grad.addColorStop(0.45, '#040a1e');
+    grad.addColorStop(0.8, '#0b102d');
+    grad.addColorStop(1, '#02040d');
+    bctx.fillStyle = grad;
+    bctx.fillRect(0, 0, 512, 256);
+
+    // Subtle cosmic nebula wisps
+    const neb1 = bctx.createRadialGradient(220, 125, 10, 220, 125, 130);
+    neb1.addColorStop(0, 'rgba(56, 189, 248, 0.22)');
+    neb1.addColorStop(0.5, 'rgba(99, 102, 241, 0.11)');
+    neb1.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    bctx.fillStyle = neb1;
+    bctx.fillRect(0, 0, 512, 256);
+
+    const neb2 = bctx.createRadialGradient(390, 110, 8, 390, 110, 95);
+    neb2.addColorStop(0, 'rgba(192, 132, 252, 0.18)');
+    neb2.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    bctx.fillStyle = neb2;
+    bctx.fillRect(0, 0, 512, 256);
+
+    const backdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(240, 110),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bgCanvas), fog: false })
+    );
+    backdrop.position.set(50, 8, -76);
+    group.add(backdrop);
+
+    // 2. Round soft-glow star sprite texture (so stars look like crisp glowing stars, NEVER square pixels!)
+    const starCanvas = document.createElement('canvas');
+    starCanvas.width = 64;
+    starCanvas.height = 64;
+    const sctx = starCanvas.getContext('2d');
+    const sg = sctx.createRadialGradient(32, 32, 0, 32, 32, 30);
+    sg.addColorStop(0, 'rgba(255, 255, 255, 1)');
+    sg.addColorStop(0.28, 'rgba(224, 242, 254, 0.92)');
+    sg.addColorStop(0.6, 'rgba(147, 197, 253, 0.28)');
+    sg.addColorStop(1, 'rgba(0, 0, 0, 0)');
+    sctx.fillStyle = sg;
+    sctx.fillRect(0, 0, 64, 64);
+    const starSpriteTex = new THREE.CanvasTexture(starCanvas);
+
+    const makeStarLayer = (count, zMin, zMax, size, speed) => {
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const palette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0xbae6fd),
+        new THREE.Color(0xfef08a),
+        new THREE.Color(0xc4b5fd)
+      ];
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = -25 + Math.random() * 165;           // x: -25..140
+        positions[i * 3 + 1] = -20 + Math.random() * 54;        // y: -20..34
+        positions[i * 3 + 2] = zMin + Math.random() * (zMax - zMin); // strictly z < -8!
+        const col = palette[i % palette.length];
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const mat = new THREE.PointsMaterial({
+        size,
+        map: starSpriteTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false
+      });
+      const points = new THREE.Points(geo, mat);
+      group.add(points);
+      return { points, positions, count, speed };
+    };
+
+    const farStars = makeStarLayer(460, -70, -34, 0.72, 1.45);
+    const nearStars = makeStarLayer(240, -32, -10, 0.95, 3.6);
+
+    // 3. Real 3D Blue Ringed Planet floating in outer space outside Cafeteria's window!
+    const planetGroup = new THREE.Group();
+    planetGroup.position.set(53, 5.2, -46);
+
+    const pCanvas = document.createElement('canvas');
+    pCanvas.width = 256;
+    pCanvas.height = 128;
+    const pctx = pCanvas.getContext('2d');
+    const pGrad = pctx.createLinearGradient(0, 0, 0, 128);
+    pGrad.addColorStop(0, '#1e3a8a');
+    pGrad.addColorStop(0.28, '#2563eb');
+    pGrad.addColorStop(0.48, '#60a5fa');
+    pGrad.addColorStop(0.68, '#1d4ed8');
+    pGrad.addColorStop(1, '#0f172a');
+    pctx.fillStyle = pGrad;
+    pctx.fillRect(0, 0, 256, 128);
+    pctx.fillStyle = 'rgba(224, 242, 254, 0.25)';
+    pctx.fillRect(0, 38, 256, 12);
+    pctx.fillRect(0, 74, 256, 8);
+
+    const planet = new THREE.Mesh(
+      new THREE.SphereGeometry(5.6, 28, 20),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pCanvas), fog: false })
+    );
+    planetGroup.add(planet);
+
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(7.2, 10.6, 48),
+      new THREE.MeshBasicMaterial({
+        color: 0xbae6fd,
+        transparent: true,
+        opacity: 0.45,
+        side: THREE.DoubleSide,
+        fog: false
+      })
+    );
+    ring.rotation.x = Math.PI * 0.38;
+    ring.rotation.y = 0.28;
+    planetGroup.add(ring);
+    group.add(planetGroup);
+
+    // 4. Drifting 3D Asteroids outside Weapons' North window!
+    const asteroids = [];
+    const astMat = new THREE.MeshBasicMaterial({ color: 0x64748b, fog: false });
+    for (let i = 0; i < 6; i++) {
+      const ast = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75 + (i % 3) * 0.45, 0), astMat);
+      ast.position.set(62 + i * 7, 1.0 + (i % 3) * 2.4, -18 - (i % 4) * 7);
+      group.add(ast);
+      asteroids.push({ mesh: ast, vx: -2.2 - (i % 3) * 0.9, rx: 0.5 + i * 0.15, ry: 0.4 + i * 0.12 });
     }
-    const geo = new THREE.BufferGeometry();
-    geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
-    const mat = new THREE.PointsMaterial({ color: 0xe0f2fe, size: 0.25 });
-    this.scene.add(new THREE.Points(geo, mat));
+
+    this.scene.add(group);
+    this.exteriorSpace = { layers: [farStars, nearStars], planet, planetGroup, asteroids };
+  }
+
+  updateExteriorSpace(dt) {
+    if (!this.exteriorSpace) return;
+    for (const layer of this.exteriorSpace.layers) {
+      const pos = layer.positions;
+      for (let i = 0; i < layer.count; i++) {
+        let x = pos[i * 3] - layer.speed * dt;
+        if (x < -25) x += 165;
+        pos[i * 3] = x;
+      }
+      layer.points.geometry.attributes.position.needsUpdate = true;
+    }
+    this.exteriorSpace.planet.rotation.y += dt * 0.08;
+    for (const a of this.exteriorSpace.asteroids) {
+      a.mesh.position.x += a.vx * dt;
+      if (a.mesh.position.x < -15) a.mesh.position.x = 125;
+      a.mesh.rotation.x += a.rx * dt;
+      a.mesh.rotation.y += a.ry * dt;
+    }
+  }
+
+  createEmergencyTableTopTexture() {
+    const c = document.createElement('canvas');
+    c.width = 512;
+    c.height = 512;
+    const ctx = c.getContext('2d');
+
+    // Steel-blue tabletop matching the Cafeteria photo
+    ctx.fillStyle = '#477da3';
+    ctx.fillRect(0, 0, 512, 512);
+
+    // Subtle radial sheen & outer dark ring border
+    ctx.strokeStyle = '#1e3a4f';
+    ctx.lineWidth = 22;
+    ctx.beginPath();
+    ctx.arc(256, 256, 245, 0, Math.PI * 2);
+    ctx.stroke();
+
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(256, 256, 224, 0, Math.PI * 2);
+    ctx.stroke();
+
+    // Yellow-and-black diagonal hazard square around the Emergency Button
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(182, 182, 148, 148);
+    ctx.clip();
+    ctx.fillStyle = '#facc15';
+    ctx.fillRect(182, 182, 148, 148);
+    ctx.fillStyle = '#111827';
+    for (let i = -160; i < 360; i += 28) {
+      ctx.beginPath();
+      ctx.moveTo(182 + i, 182);
+      ctx.lineTo(182 + i + 14, 182);
+      ctx.lineTo(182 + i - 134, 330);
+      ctx.lineTo(182 + i - 148, 330);
+      ctx.closePath();
+      ctx.fill();
+    }
+    ctx.restore();
+
+    ctx.fillStyle = '#334155';
+    ctx.fillRect(202, 202, 108, 108);
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(182, 182, 148, 148);
+
+    // Crisp white EMERGENCY text on South & North sides of the button (just like the photo!)
+    ctx.fillStyle = '#f8fafc';
+    ctx.font = '900 32px sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.fillText('EMERGENCY', 256, 366);
+
+    ctx.save();
+    ctx.translate(256, 146);
+    ctx.rotate(Math.PI);
+    ctx.fillText('EMERGENCY', 0, 0);
+    ctx.restore();
+
+    return new THREE.CanvasTexture(c);
+  }
+
+  buildGlassWindowRun(startC, runLen, row) {
+    const T = this.MAP.TILE_SIZE;
+    const H = this.MAP.WALL_HEIGHT;
+    const isCafeNorth = (row === 0 && startC === 19 && runLen === 6);
+
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.65, roughness: 0.35 });
+    const glassMat = new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.06,
+      metalness: 0.15,
+      depthWrite: false
+    });
+
+    const zInner = (row + 1) * T; // z = 2.0m (inner wall plane)
+    const zMid = zInner - 0.18;
+
+    if (isCafeNorth) {
+      // Exact 10.0m Cafeteria North octagon face: x = 39.0 .. 49.0 (with solid side cheeks at 38..39 & 49..50!)
+      const xStart = 39.0;
+      const xEnd = 49.0;
+      const winW = xEnd - xStart; // 10.0m
+      const cx = (xStart + xEnd) / 2;
+
+      const sillH = 0.96;
+      const topY = 3.16;
+      const headerH = H - topY;
+      const paneH = topY - sillH;
+
+      // Side solid hull cheeks sealing diagonal seams
+      const cheekGeo = new THREE.BoxGeometry(1.0, H, T);
+      const leftCheek = new THREE.Mesh(cheekGeo, frameMat);
+      leftCheek.position.set(38.5, H / 2, (row + 0.5) * T);
+      this.scene.add(leftCheek);
+      const rightCheek = new THREE.Mesh(cheekGeo, frameMat);
+      rightCheek.position.set(49.5, H / 2, (row + 0.5) * T);
+      this.scene.add(rightCheek);
+
+      // Lower sill (dusty pink wainscot + dark baseboard matching the photo!)
+      const sillBase = new THREE.Mesh(new THREE.BoxGeometry(winW, sillH, 0.42), frameMat);
+      sillBase.position.set(cx, sillH / 2, zMid);
+      this.scene.add(sillBase);
+
+      const pinkStripe = new THREE.Mesh(
+        new THREE.BoxGeometry(winW, 0.52, 0.04),
+        new THREE.MeshStandardMaterial({ color: 0xae637c, roughness: 0.55 })
+      );
+      pinkStripe.position.set(cx, 0.54, zInner + 0.02);
+      this.scene.add(pinkStripe);
+
+      const sillLedge = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.12, 0.12, 0.54), frameMat);
+      sillLedge.position.set(cx, sillH, zMid);
+      this.scene.add(sillLedge);
+
+      // Upper header beam
+      const header = new THREE.Mesh(new THREE.BoxGeometry(winW + 0.12, headerH, 0.46), frameMat);
+      header.position.set(cx, topY + headerH / 2, zMid);
+      this.scene.add(header);
+
+      // 7 vertical dark-steel mullions dividing the window into EXACTLY 6 PANES (matching the photo!)
+      const panes = 6;
+      for (let i = 0; i <= panes; i++) {
+        const mx = xStart + (winW * i) / panes;
+        const mullion = new THREE.Mesh(new THREE.BoxGeometry(0.16, paneH + 0.06, 0.34), frameMat);
+        mullion.position.set(mx, sillH + paneH / 2, zMid);
+        this.scene.add(mullion);
+      }
+
+      // Thin real see-through glass pane
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, paneH), glassMat);
+      glass.position.set(cx, sillH + paneH / 2, zMid);
+      this.scene.add(glass);
+    } else {
+      // General panoramic glass window (e.g. Weapons North)
+      const xStart = startC * T;
+      const winW = runLen * T;
+      const cx = xStart + winW / 2;
+      const sillH = 1.0;
+      const topY = 3.1;
+      const paneH = topY - sillH;
+
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(winW, sillH, 0.42), frameMat);
+      sill.position.set(cx, sillH / 2, zMid);
+      this.scene.add(sill);
+
+      const header = new THREE.Mesh(new THREE.BoxGeometry(winW, H - topY, 0.42), frameMat);
+      header.position.set(cx, topY + (H - topY) / 2, zMid);
+      this.scene.add(header);
+
+      const panes = Math.max(2, runLen);
+      for (let i = 0; i <= panes; i++) {
+        const mx = xStart + (winW * i) / panes;
+        const m = new THREE.Mesh(new THREE.BoxGeometry(0.16, paneH, 0.32), frameMat);
+        m.position.set(mx, sillH + paneH / 2, zMid);
+        this.scene.add(m);
+      }
+
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(winW, paneH), glassMat);
+      glass.position.set(cx, sillH + paneH / 2, zMid);
+      this.scene.add(glass);
+    }
   }
 
   buildSpaceship() {
@@ -360,16 +675,16 @@ export class SpaceshipEngine3D {
       metalness: 0.25
     });
 
-    // 1. Merged row walls
+    // 1. Merged row walls ('#') & real see-through glass window runs ('G')
     for (let r = 0; r < MAP.ROWS; r++) {
       let c = 0;
       while (c < MAP.COLS) {
-        if (MAP.GRID[r][c] === '#') {
+        const ch = MAP.GRID[r][c];
+        if (ch === '#') {
           const startC = c;
           while (c < MAP.COLS && MAP.GRID[r][c] === '#') c++;
           const runLen = c - startC;
           const geo = new THREE.BoxGeometry(runLen * T, H, T);
-          // Scale +Z / -Z face UVs by runLen so wall panels, rivets & vents stay crisp and never stretch!
           const wUv = geo.attributes.uv;
           for (let vi = 16; vi < 24; vi++) {
             wUv.setX(vi, wUv.getX(vi) * runLen);
@@ -377,33 +692,44 @@ export class SpaceshipEngine3D {
           const mesh = new THREE.Mesh(geo, wallMat);
           mesh.position.set((startC + runLen / 2) * T, H / 2, (r + 0.5) * T);
           this.scene.add(mesh);
+        } else if (ch === 'G') {
+          const startC = c;
+          while (c < MAP.COLS && MAP.GRID[r][c] === 'G') c++;
+          this.buildGlassWindowRun(startC, c - startC, r);
         } else {
           c++;
         }
       }
     }
 
-    // 2. Merged floors per room
+    // 2. Merged floors per room (Cafeteria uses custom 45° diamond beige checkerboard!)
     const floorMats = {};
     for (let r = 0; r < MAP.ROWS; r++) {
       let c = 0;
       while (c < MAP.COLS) {
         const ch = MAP.GRID[r][c];
-        if (ch !== '#') {
+        if (ch !== '#' && ch !== 'G') {
           const startC = c;
           while (c < MAP.COLS && MAP.GRID[r][c] === ch) c++;
           const runLen = c - startC;
           const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
           if (!floorMats[ch]) {
-            floorMats[ch] = new THREE.MeshStandardMaterial({
-              color: new THREE.Color(room.floorColor),
-              map: this.floorTex,
-              roughness: 0.72,
-              metalness: 0.12
-            });
+            if (ch === 'C') {
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.cafeFloorTex,
+                roughness: 0.78,
+                metalness: 0.05
+              });
+            } else {
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                color: new THREE.Color(room.floorColor),
+                map: this.floorTex,
+                roughness: 0.72,
+                metalness: 0.12
+              });
+            }
           }
           const fGeo = new THREE.PlaneGeometry(runLen * T, T);
-          // Scale floor UVs by runLen so every floor deck plate tile stays perfectly square!
           const fUv = fGeo.attributes.uv;
           for (let vi = 0; vi < fUv.count; vi++) {
             fUv.setX(vi, fUv.getX(vi) * runLen);
@@ -437,45 +763,71 @@ export class SpaceshipEngine3D {
       this.scene.add(lightPanel);
     }
 
-    // 4. Cafeteria Emergency Table + Red Button
+    // 4. Cafeteria Central Blue Emergency Booth Table (Photo-Accurate!)
     const eb = MAP.EMERGENCY_BUTTON;
     const tableGroup = new THREE.Group();
     tableGroup.position.set(eb.x, 0, eb.z);
-    const tableBase = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.15, 1.35, 0.95, 16),
-      new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4, metalness: 0.4 })
-    );
-    tableBase.position.y = 0.475;
+
+    const matTablePed = new THREE.MeshStandardMaterial({ color: 0x26384a, roughness: 0.48, metalness: 0.42 });
+    const matTableSide = new THREE.MeshStandardMaterial({ color: 0x356284, roughness: 0.4, metalness: 0.25 });
+    const matBenchBlue = new THREE.MeshStandardMaterial({ color: 0x457ba1, roughness: 0.45, metalness: 0.18 });
+    const matBenchDark = new THREE.MeshStandardMaterial({ color: 0x1e3447, roughness: 0.55, metalness: 0.3 });
+
+    const tableBase = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.78, 0.86, 18), matTablePed);
+    tableBase.position.y = 0.43;
     tableGroup.add(tableBase);
 
+    const topTex = this.createEmergencyTableTopTexture();
     const tableTop = new THREE.Mesh(
-      new THREE.CylinderGeometry(1.3, 1.25, 0.14, 16),
-      new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.3, metalness: 0.5 })
+      new THREE.CylinderGeometry(1.18, 1.15, 0.13, 28),
+      [
+        matTableSide,
+        new THREE.MeshStandardMaterial({ map: topTex, roughness: 0.35, metalness: 0.12 }),
+        matTablePed
+      ]
     );
-    tableTop.position.y = 1.0;
+    tableTop.position.y = 0.92;
     tableGroup.add(tableTop);
 
+    // 4 Curved Segmented Blue Booth Benches around the Emergency Table (exact match to photo!)
+    for (let s = 0; s < 4; s++) {
+      const startAng = s * (Math.PI / 2) + 0.12;
+      const arcLen = Math.PI / 2 - 0.24;
+      const shape = new THREE.Shape();
+      const rIn = 1.42;
+      const rOut = 1.84;
+      shape.absarc(0, 0, rOut, startAng, startAng + arcLen, false);
+      shape.absarc(0, 0, rIn, startAng + arcLen, startAng, true);
+      shape.closePath();
+
+      const benchGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.42, bevelEnabled: false, curveSegments: 14 });
+      benchGeo.rotateX(Math.PI / 2);
+      const bench = new THREE.Mesh(benchGeo, [matBenchBlue, matBenchDark]);
+      bench.position.y = 0.46;
+      tableGroup.add(bench);
+    }
+
+    // Raised Red Emergency Button + Clear Glass Dome
+    const btnPedestal = new THREE.Mesh(
+      new THREE.BoxGeometry(0.54, 0.1, 0.54),
+      new THREE.MeshStandardMaterial({ color: 0x334155, metalness: 0.5, roughness: 0.35 })
+    );
+    btnPedestal.position.y = 1.035;
+    tableGroup.add(btnPedestal);
+
     const redBtn = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.32, 0.38, 0.18, 16),
+      new THREE.CylinderGeometry(0.22, 0.26, 0.16, 18),
       new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xdc2626, emissiveIntensity: 0.85 })
     );
-    redBtn.position.y = 1.15;
+    redBtn.position.y = 1.14;
     tableGroup.add(redBtn);
 
     const glassDome = new THREE.Mesh(
-      new THREE.SphereGeometry(0.46, 16, 10, 0, Math.PI * 2, 0, Math.PI / 2),
-      new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.34, roughness: 0.1, metalness: 0.2 })
+      new THREE.BoxGeometry(0.48, 0.28, 0.48),
+      new THREE.MeshStandardMaterial({ color: 0xe0f2fe, transparent: true, opacity: 0.28, roughness: 0.08, metalness: 0.2 })
     );
-    glassDome.position.y = 1.07;
+    glassDome.position.y = 1.18;
     tableGroup.add(glassDome);
-
-    const floorRing = new THREE.Mesh(
-      new THREE.RingGeometry(1.45, 1.62, 28),
-      new THREE.MeshBasicMaterial({ color: 0x38bdf8, side: THREE.DoubleSide })
-    );
-    floorRing.rotation.x = -Math.PI / 2;
-    floorRing.position.y = 0.02;
-    tableGroup.add(floorRing);
 
     const ebLabel = this.createTextSprite('긴급 회의', 'EMERGENCY', 'rgba(127,29,29,0.88)', '#fecaca', '#ef4444');
     ebLabel.position.set(0, 2.05, 0);
@@ -1109,6 +1461,9 @@ export class SpaceshipEngine3D {
         this.ventAnims.splice(i, 1);
       }
     }
+
+    // Animate live 3D exterior outer space (moving stars, rotating planet & asteroids!)
+    this.updateExteriorSpace(dt);
 
     // Animate 3D Skeld machinery (rotating engine turbines, pulsing reactor core, shields, LEDs)
     if (this.updateSkeldProps) {

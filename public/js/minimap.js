@@ -71,11 +71,11 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // 1. Draw Skeld ship tiles
+    // 1. Draw Skeld ship tiles (Cafeteria rendered separately as a crisp true Regular Octagon!)
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
-        if (ch === '#') continue;
+        if (ch === '#' || ch === 'G' || ch === 'C') continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
         const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
@@ -87,6 +87,39 @@ export class MinimapRenderer {
           ctx.strokeRect(x, y, cell, cell);
         }
       }
+    }
+
+    // 1b. Draw Cafeteria as a crisp mathematical 45-degree Regular Octagon + North Glass Window accent!
+    if (MAP.CAFETERIA_OCTAGON) {
+      const o = MAP.CAFETERIA_OCTAGON;
+      const d = o.diagLimit - o.apothem; // 5.0m half-edge on each cardinal side
+      const verts = [
+        [o.cx - d, o.cz - o.apothem],
+        [o.cx + d, o.cz - o.apothem],
+        [o.cx + o.apothem, o.cz - d],
+        [o.cx + o.apothem, o.cz + d],
+        [o.cx + d, o.cz + o.apothem],
+        [o.cx - d, o.cz + o.apothem],
+        [o.cx - o.apothem, o.cz + d],
+        [o.cx - o.apothem, o.cz - d]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+
+      ctx.beginPath();
+      verts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.C.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#5c8ea5';
+      ctx.lineWidth = this.compact ? 1.5 : 2.2;
+      ctx.stroke();
+
+      // Highlight the 6-pane North Glass Window along the top edge
+      ctx.beginPath();
+      ctx.moveTo(verts[0].x, verts[0].y);
+      ctx.lineTo(verts[1].x, verts[1].y);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = this.compact ? 2.5 : 3.5;
+      ctx.stroke();
     }
 
     // 2. Highlight currently locked doors in bright red across doorways!

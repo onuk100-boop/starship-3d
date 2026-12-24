@@ -1,8 +1,10 @@
 import * as THREE from '/vendor/three/three.module.min.js';
 
 /**
- * STARSHIP 3D - Authentic 42x28 "The Skeld" 14-Room Furniture, Machinery, Space Windows & Animations
- * Every single solid prop's exact (x, z) matches MAP.STATIC_CIRCLES & MAP.STATIC_BOXES so visuals & collision are 1:1!
+ * STARSHIP 3D - Authentic 44x34 "The Skeld" 14-Room Furniture, Machinery, Space Windows & Animations
+ * - True 45-degree Regular Octagon Cafeteria with Teal/Pink two-tone walls, 5 Blue Curved-Bench Booth Tables,
+ *   pizza slice, lunch box, trays, cups, NE menu board, wiring box & wall trash chute!
+ * - Every solid prop's exact (x, z) matches MAP.STATIC_CIRCLES & MAP.STATIC_BOXES so visuals & collision are 1:1!
  */
 export function buildSkeldDetails(scene, MAP) {
   const T = MAP.TILE_SIZE;
@@ -275,65 +277,312 @@ export function buildSkeldDetails(scene, MAP) {
     scene.add(g);
   }
 
-  // ================= 1. CAFETERIA (식당 — 4 Iconic Round Tables + Windows + Trash Chute) =================
-  const cupColors = [0xef4444, 0x38bdf8, 0x4ade80, 0xfacc15];
-  ['cafe_tbl_nw', 'cafe_tbl_ne', 'cafe_tbl_sw', 'cafe_tbl_se'].forEach((id, idx) => {
-    const c = getCircle(id);
-    if (!c) return;
-    const g = new THREE.Group();
-    g.position.set(c.x, 0, c.z);
-    const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.48, 0.82, 12), matDarkSteel);
-    ped.position.y = 0.41;
-    g.add(ped);
-    const top = new THREE.Mesh(new THREE.CylinderGeometry(c.r, c.r, 0.1, 18), matLightSteel);
-    top.position.y = 0.85;
-    g.add(top);
-    const rim = new THREE.Mesh(new THREE.TorusGeometry(c.r, 0.04, 8, 22), matMidSteel);
-    rim.rotation.x = Math.PI / 2;
-    rim.position.y = 0.85;
-    g.add(rim);
-
-    const tray = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.34), matMidSteel);
-    tray.position.set(-0.2, 0.92, 0.1);
-    tray.rotation.y = idx * 0.9;
-    g.add(tray);
-    const cup = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.07, 0.055, 0.18, 10),
-      new THREE.MeshStandardMaterial({ color: cupColors[idx % cupColors.length], roughness: 0.4 })
-    );
-    cup.position.set(0.28, 0.99, -0.15);
-    g.add(cup);
-
-    for (let s = 0; s < 4; s++) {
-      const ang = (s / 4) * Math.PI * 2 + 0.4;
-      const stool = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.46, 10), matMidSteel);
-      stool.position.set(Math.cos(ang) * (c.r - 0.06), 0.23, Math.sin(ang) * (c.r - 0.06));
-      g.add(stool);
-    }
-    scene.add(g);
-  });
-
-  // Cafeteria North panoramic space windows (aligned to expanded 16x8 Cafeteria!)
-  addSpaceWindow(tw(19.5, 0.5).x, 2.05, 1.02 * T, 5.8, 1.7, 0, texSpace);
-  addSpaceWindow(tw(25.5, 0.5).x, 2.05, 1.02 * T, 5.8, 1.7, 0, texSpacePlanet);
-
-  // Cafeteria Trash Chute (aligned with cafe_trash collider)
+  // ================= 1. CAFETERIA (식당 — Regular Octagon Walls + 4 Blue Curved-Bench Booth Tables + Props!) =================
   {
-    const b = getBox('cafe_trash');
-    if (b) {
-      const g = new THREE.Group();
-      g.position.set(b.cx, 0, b.cz);
-      const box = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 1.85, b.hz * 2), matMidSteel);
-      box.position.y = 0.92;
-      g.add(box);
-      const chute = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2 + 0.06, 0.72, b.hz * 1.4), matTrimDark);
-      chute.position.y = 1.05;
-      g.add(chute);
-      const led = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2 + 0.08, 0.12, b.hz * 1.1), matGlowGreen);
-      led.position.y = 1.62;
-      g.add(led);
-      scene.add(g);
+    const oct = MAP.CAFETERIA_OCTAGON;
+
+    // Two-tone Teal-Blue upper + Dusty Rose-Pink lower Cafeteria Wall Texture (photo match!)
+    function createCafeWallTexture(repeatX = 1) {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Dark ceiling cornice
+      ctx.fillStyle = '#1f2937';
+      ctx.fillRect(0, 0, 512, 34);
+      ctx.fillStyle = '#334155';
+      ctx.fillRect(0, 34, 512, 10);
+
+      // Upper calm teal-blue bulkhead band
+      const upperGrad = ctx.createLinearGradient(0, 44, 0, 326);
+      upperGrad.addColorStop(0, '#6294ab');
+      upperGrad.addColorStop(1, '#55849a');
+      ctx.fillStyle = upperGrad;
+      ctx.fillRect(0, 44, 512, 282);
+
+      // Subtle architectural panel lines
+      ctx.strokeStyle = 'rgba(26, 48, 62, 0.25)';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(256, 44); ctx.lineTo(256, 326);
+      ctx.stroke();
+
+      // Mid trim divider
+      ctx.fillStyle = '#243442';
+      ctx.fillRect(0, 326, 512, 14);
+
+      // Lower dusty coral-pink wainscot stripe (signature Cafeteria look!)
+      ctx.fillStyle = '#ae637c';
+      ctx.fillRect(0, 340, 512, 126);
+      ctx.fillStyle = 'rgba(0, 0, 0, 0.08)';
+      ctx.fillRect(0, 434, 512, 32);
+
+      // Dark floor baseboard
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 466, 512, 46);
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(repeatX, 1);
+      return tex;
     }
+
+    const matCafeWallDiag = new THREE.MeshStandardMaterial({ map: createCafeWallTexture(3), roughness: 0.55, metalness: 0.12 });
+    const matCafeWallSide = new THREE.MeshStandardMaterial({ map: createCafeWallTexture(1), roughness: 0.55, metalness: 0.12 });
+    const matCafeBack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+
+    // 1a. Four TRUE 45-degree Diagonal Octagon Walls (NW, NE, SW, SE — each ~10.0m long!)
+    // Inner faces sit at exact mathematical |x - cx| + |z - cz| = 17.0m!
+    const diagWallLen = 10.18;
+    const diagThick = 0.28;
+    const diagDefs = [
+      { id: 'NW', mx: oct.cx - 8.5, mz: oct.cz - 8.5, nx: 0.7071, nz: 0.7071, rotY: Math.PI / 4 },
+      { id: 'NE', mx: oct.cx + 8.5, mz: oct.cz - 8.5, nx: -0.7071, nz: 0.7071, rotY: -Math.PI / 4 },
+      { id: 'SW', mx: oct.cx - 8.5, mz: oct.cz + 8.5, nx: 0.7071, nz: -0.7071, rotY: 3 * Math.PI / 4 },
+      { id: 'SE', mx: oct.cx + 8.5, mz: oct.cz + 8.5, nx: -0.7071, nz: -0.7071, rotY: -3 * Math.PI / 4 }
+    ];
+    for (const d of diagDefs) {
+      // Shift center outward by diagThick/2 along (-nx, -nz) so inner +Z face is at exact diagLimit!
+      const wallMesh = new THREE.Mesh(
+        new THREE.BoxGeometry(diagWallLen, H, diagThick),
+        [matCafeBack, matCafeBack, matCafeBack, matCafeBack, matCafeWallDiag, matCafeBack]
+      );
+      wallMesh.position.set(d.mx - d.nx * (diagThick / 2), H / 2, d.mz - d.nz * (diagThick / 2));
+      wallMesh.rotation.y = d.rotY;
+      scene.add(wallMesh);
+    }
+
+    // 1b. Cardinal Inner Wall Liners (Teal-Blue + Dusty-Pink matching diagonal walls, leaving West/East/South exits open!)
+    const addLiner = (x, z, len, rotY) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), matCafeWallSide);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
+    // West wall (x = 32.03, z = 9..12 & 16..19)
+    addLiner(oct.cx - oct.apothem + 0.03, oct.cz - 3.5, 3.06, Math.PI / 2);
+    addLiner(oct.cx - oct.apothem + 0.03, oct.cz + 3.5, 3.06, Math.PI / 2);
+    // East wall (x = 55.97, z = 9..12 & 16..19)
+    addLiner(oct.cx + oct.apothem - 0.03, oct.cz - 3.5, 3.06, -Math.PI / 2);
+    addLiner(oct.cx + oct.apothem - 0.03, oct.cz + 3.5, 3.06, -Math.PI / 2);
+    // South wall (z = 25.97, x = 39..42 & 46..49)
+    addLiner(oct.cx - 3.5, oct.cz + oct.apothem - 0.03, 3.06, Math.PI);
+    addLiner(oct.cx + 3.5, oct.cz + oct.apothem - 0.03, 3.06, Math.PI);
+
+    // 1c. NW 45° Diagonal Wall Detail: Small Framed Wall Panel (visible on left angled wall in photo!)
+    {
+      const nwGroup = new THREE.Group();
+      nwGroup.position.set(oct.cx - 8.5, 0, oct.cz - 8.5);
+      nwGroup.rotation.y = Math.PI / 4;
+      const boxFrame = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.72, 0.1), matDarkSteel);
+      boxFrame.position.set(0, 1.9, 0.05);
+      nwGroup.add(boxFrame);
+      const innerPanel = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.56, 0.12), matMidSteel);
+      innerPanel.position.set(0, 1.9, 0.055);
+      nwGroup.add(innerPanel);
+      scene.add(nwGroup);
+    }
+
+    // 1d. NE 45° Diagonal Wall Details: Menu/Schedule Board + Wiring Panel + Wall Trash Chute & Lever (exact photo match!)
+    {
+      const neGroup = new THREE.Group();
+      neGroup.position.set(oct.cx + 8.5, 0, oct.cz - 8.5);
+      neGroup.rotation.y = -Math.PI / 4;
+
+      // White Cafeteria Menu / Notice Board
+      const mc = document.createElement('canvas');
+      mc.width = 256; mc.height = 128;
+      const mctx = mc.getContext('2d');
+      mctx.fillStyle = '#dbe4ec';
+      mctx.fillRect(0, 0, 256, 128);
+      mctx.strokeStyle = '#334155';
+      mctx.lineWidth = 10;
+      mctx.strokeRect(5, 5, 246, 118);
+      mctx.fillStyle = '#475569';
+      mctx.fillRect(16, 16, 224, 20);
+      mctx.fillStyle = '#64748b';
+      for (let i = 0; i < 4; i++) {
+        mctx.fillRect(20, 48 + i * 16, 94, 8);
+        mctx.fillRect(136, 48 + i * 16, 94, 8);
+      }
+      const boardFrame = new THREE.Mesh(new THREE.BoxGeometry(2.35, 1.18, 0.09), matDarkSteel);
+      boardFrame.position.set(-2.0, 2.02, 0.05);
+      neGroup.add(boardFrame);
+      const boardFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.2, 1.04),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc) })
+      );
+      boardFace.position.set(-2.0, 2.02, 0.105);
+      neGroup.add(boardFace);
+
+      // Small Dark Wiring Panel right next to Menu Board
+      const wireBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.84, 0.12), matDarkSteel);
+      wireBox.position.set(0.15, 1.88, 0.06);
+      neGroup.add(wireBox);
+      [0xef4444, 0x3b82f6, 0xfacc15, 0xec4899].forEach((col, i) => {
+        const w = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.03), new THREE.MeshBasicMaterial({ color: col }));
+        w.position.set(0.15, 1.66 + i * 0.14, 0.125);
+        neGroup.add(w);
+      });
+
+      // Wall-mounted Trash Chute & Lever further down the NE diagonal wall
+      const chuteFrame = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.25, 0.14), matMidSteel);
+      chuteFrame.position.set(2.25, 1.48, 0.07);
+      neGroup.add(chuteFrame);
+      const chuteHole = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 0.16), matTrimDark);
+      chuteHole.position.set(2.25, 1.4, 0.08);
+      neGroup.add(chuteHole);
+
+      const leverBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.48, 0.14), matDarkSteel);
+      leverBox.position.set(3.25, 1.58, 0.07);
+      neGroup.add(leverBox);
+      const leverHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.035, 0.34, 8), matLightSteel);
+      leverHandle.position.set(3.25, 1.65, 0.22);
+      leverHandle.rotation.x = 0.65;
+      neGroup.add(leverHandle);
+      const leverKnob = new THREE.Mesh(new THREE.SphereGeometry(0.065, 10, 10), matFuelRed);
+      leverKnob.position.set(3.25, 1.78, 0.32);
+      neGroup.add(leverKnob);
+
+      scene.add(neGroup);
+    }
+
+    // 1e. 4 Outer Iconic Blue Round Cafeteria Booth Tables (curved 4-segment benches + exact photo food/cups!)
+    const matBlueTop = new THREE.MeshStandardMaterial({ color: 0x477da3, roughness: 0.38, metalness: 0.18 });
+    const matBlueSide = new THREE.MeshStandardMaterial({ color: 0x2f5a79, roughness: 0.45, metalness: 0.28 });
+    const matBlueBench = new THREE.MeshStandardMaterial({ color: 0x457ba1, roughness: 0.46, metalness: 0.18 });
+    const matBlueDark = new THREE.MeshStandardMaterial({ color: 0x1e3447, roughness: 0.52, metalness: 0.32 });
+    const matTrayCream = new THREE.MeshStandardMaterial({ color: 0xe6dec8, roughness: 0.65 });
+    const matCupBody = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35 });
+    const matCupLid = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.4 });
+    const matPizzaCheese = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.6 });
+    const matPizzaCrust = new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.75 });
+    const matLunchBox = new THREE.MeshStandardMaterial({ color: 0xd6c7a9, roughness: 0.7 });
+
+    const addTray = (parent, x, z, rotY = 0) => {
+      const tg = new THREE.Group();
+      tg.position.set(x, 0.99, z);
+      tg.rotation.y = rotY;
+      const base = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.03, 0.34), matDarkSteel);
+      tg.add(base);
+      const inner = new THREE.Mesh(new THREE.BoxGeometry(0.4, 0.036, 0.28), matTrayCream);
+      inner.position.y = 0.005;
+      tg.add(inner);
+      parent.add(tg);
+    };
+
+    const addSodaCup = (parent, x, z) => {
+      const cg = new THREE.Group();
+      cg.position.set(x, 0.99, z);
+      const body = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.052, 0.19, 10), matCupBody);
+      body.position.y = 0.095;
+      cg.add(body);
+      const lid = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 0.025, 10), matCupLid);
+      lid.position.y = 0.195;
+      cg.add(lid);
+      parent.add(cg);
+    };
+
+    const addPizzaSlice = (parent, x, z, rotY = 0.5) => {
+      const pg = new THREE.Group();
+      pg.position.set(x, 0.995, z);
+      pg.rotation.y = rotY;
+      const tri = new THREE.Shape();
+      tri.moveTo(0, 0.22);
+      tri.lineTo(-0.14, -0.16);
+      tri.lineTo(0.14, -0.16);
+      tri.closePath();
+      const sliceGeo = new THREE.ExtrudeGeometry(tri, { depth: 0.035, bevelEnabled: false });
+      sliceGeo.rotateX(Math.PI / 2);
+      const slice = new THREE.Mesh(sliceGeo, matPizzaCheese);
+      slice.position.y = 0.035;
+      pg.add(slice);
+      const crust = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.05, 0.06), matPizzaCrust);
+      crust.position.set(0, 0.025, -0.17);
+      pg.add(crust);
+      [[0, 0.03], [-0.05, -0.06], [0.05, -0.08]].forEach(([px, pz]) => {
+        const pep = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.012, 8), matFuelRed);
+        pep.position.set(px, 0.042, pz);
+        pg.add(pep);
+      });
+      parent.add(pg);
+    };
+
+    const addLunchBox = (parent, x, z, rotY = -0.35) => {
+      const lg = new THREE.Group();
+      lg.position.set(x, 0.99, z);
+      lg.rotation.y = rotY;
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.34), matLunchBox);
+      box.position.y = 0.11;
+      lg.add(box);
+      const flap = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.05, 0.36), matTrayCream);
+      flap.position.y = 0.23;
+      lg.add(flap);
+      parent.add(lg);
+    };
+
+    ['cafe_tbl_nw', 'cafe_tbl_ne', 'cafe_tbl_sw', 'cafe_tbl_se'].forEach((id) => {
+      const c = getCircle(id);
+      if (!c) return;
+      const g = new THREE.Group();
+      g.position.set(c.x, 0, c.z);
+
+      const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.64, 0.86, 16), matBlueDark);
+      ped.position.y = 0.43;
+      g.add(ped);
+
+      const top = new THREE.Mesh(
+        new THREE.CylinderGeometry(1.16, 1.14, 0.12, 26),
+        [matBlueSide, matBlueTop, matBlueDark]
+      );
+      top.position.y = 0.92;
+      g.add(top);
+
+      const rim = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.035, 8, 28), matBlueDark);
+      rim.rotation.x = Math.PI / 2;
+      rim.position.y = 0.95;
+      g.add(rim);
+
+      // 4 Curved Segmented Blue Booth Benches around every table (exact match to photo!)
+      for (let s = 0; s < 4; s++) {
+        const startAng = s * (Math.PI / 2) + 0.12;
+        const arcLen = Math.PI / 2 - 0.24;
+        const shape = new THREE.Shape();
+        shape.absarc(0, 0, 1.82, startAng, startAng + arcLen, false);
+        shape.absarc(0, 0, 1.40, startAng + arcLen, startAng, true);
+        shape.closePath();
+
+        const benchGeo = new THREE.ExtrudeGeometry(shape, { depth: 0.44, bevelEnabled: false, curveSegments: 14 });
+        benchGeo.rotateX(Math.PI / 2);
+        const bench = new THREE.Mesh(benchGeo, [matBlueBench, matBlueDark]);
+        bench.position.y = 0.44;
+        g.add(bench);
+      }
+
+      // Exact Photo Tabletop Props per Quadrant!
+      if (id === 'cafe_tbl_nw') {
+        addPizzaSlice(g, -0.34, 0.22, 0.55);
+        addSodaCup(g, -0.58, -0.32);
+        addSodaCup(g, 0.56, 0.18);
+      } else if (id === 'cafe_tbl_ne') {
+        addTray(g, -0.42, -0.38, -0.45);
+        addLunchBox(g, 0.34, 0.22, -0.35);
+        addSodaCup(g, 0.66, 0.02);
+        addSodaCup(g, 0.78, -0.06);
+        addSodaCup(g, 0.68, -0.14);
+      } else if (id === 'cafe_tbl_sw') {
+        addTray(g, 0.18, -0.34, -0.42);
+        addTray(g, 0.36, 0.24, 0.48);
+        addSodaCup(g, 0.66, -0.16);
+      } else if (id === 'cafe_tbl_se') {
+        addTray(g, -0.42, -0.22, 0.38);
+        addSodaCup(g, -0.58, -0.02);
+      }
+
+      scene.add(g);
+    });
   }
 
   // ================= 2. MEDBAY (의무실 — 3 Hospital Beds + Sample Tubes + Scan Arch) =================
@@ -476,15 +725,15 @@ export function buildSkeldDetails(scene, MAP) {
       scene.add(g);
     }
 
-    // Simon Says 3x3 LED grid on North wall of Reactor
-    const sp = tw(3.2, 9.0);
+    // Simon Says 3x3 LED grid on North wall of Reactor (row 11 wall)
+    const sp = tw(3.2, 11.0);
     const simon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.16), matDarkSteel);
-    simon.position.set(sp.x, 1.7, 9.04 * T);
+    simon.position.set(sp.x, 1.7, 11.04 * T);
     scene.add(simon);
     for (let gy = 0; gy < 3; gy++) {
       for (let gx = 0; gx < 3; gx++) {
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), (gx + gy) % 2 === 0 ? matGlowCyan : matMidSteel);
-        led.position.set(sp.x - 0.3 + gx * 0.3, 1.4 + gy * 0.3, 9.1 * T);
+        led.position.set(sp.x - 0.3 + gx * 0.3, 1.4 + gy * 0.3, 11.1 * T);
         scene.add(led);
       }
     }
@@ -531,7 +780,7 @@ export function buildSkeldDetails(scene, MAP) {
 
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 11.0, 10), matGold);
     pipe.rotation.z = Math.PI / 2;
-    pipe.position.set(tw(15.0, 20.6).x, 3.25, tw(15.0, 20.6).z);
+    pipe.position.set(tw(15.0, 22.6).x, 3.25, tw(15.0, 22.6).z);
     scene.add(pipe);
 
     const dp = getBox('elec_dist');
@@ -792,7 +1041,7 @@ export function buildSkeldDetails(scene, MAP) {
       hctx.strokeStyle = '#1e293b';
       hctx.lineWidth = 8;
       hctx.strokeRect(32, 32, 192, 192);
-      const chutePos = tw(27.6, 28.8);
+      const chutePos = tw(27.6, 31.4);
       const chuteFloor = new THREE.Mesh(
         new THREE.PlaneGeometry(2.4, 2.0),
         new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc) })
@@ -809,7 +1058,7 @@ export function buildSkeldDetails(scene, MAP) {
 
     // 7. Top-Right Mop Bucket in NE corner (just like the screenshot!)
     {
-      const mp = tw(28.2, 20.5);
+      const mp = tw(28.2, 22.5);
       const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 12), matLightSteel);
       bucket.position.set(mp.x, 0.21, mp.z);
       scene.add(bucket);
@@ -851,10 +1100,9 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 10. WEAPONS (무기고 — Turret Console + Space Windows + Ammo) =================
+  // ================= 10. WEAPONS (무기고 — Real North Glass Window + East Space Window + Turret + Ammo) =================
   {
-    addSpaceWindow(tw(38.0, 0.5).x, 2.0, 1.02 * T, 5.4, 1.65, 0, texSpaceWeapons);
-    addSpaceWindow(41.98 * T, 2.0, tw(41.5, 3.0).z, 4.8, 1.65, -Math.PI / 2, texSpace);
+    addSpaceWindow(39.96 * T, 2.0, tw(39.5, 2.5).z, 4.4, 1.65, -Math.PI / 2, texSpaceWeapons);
 
     const wt = getBox('weap_turret');
     if (wt) {
@@ -918,7 +1166,7 @@ export function buildSkeldDetails(scene, MAP) {
 
   // ================= 12. NAVIGATION (항해실 — Panoramic Cockpit Window + Helm + Pilot Chairs) =================
   {
-    addSpaceWindow(42.96 * T, 2.0, tw(42.5, 13.0).z, 7.6, 2.1, -Math.PI / 2, texSpacePlanet);
+    addSpaceWindow(42.96 * T, 2.0, tw(42.5, 16.0).z, 7.6, 2.1, -Math.PI / 2, texSpacePlanet);
 
     const nh = getBox('nav_helm');
     if (nh) {
@@ -957,7 +1205,7 @@ export function buildSkeldDetails(scene, MAP) {
         animated.shieldHexes.push(hex);
       });
     }
-    addSpaceWindow(tw(38.0, 24.5).x, 2.0, 24.98 * T, 5.2, 1.55, Math.PI, texSpace);
+    addSpaceWindow(tw(37.0, 26.5).x, 2.0, 26.96 * T, 5.2, 1.55, Math.PI, texSpace);
   }
 
   // ================= 14. COMMUNICATIONS (통신실 — Oscilloscope Desk + Dual Server Towers) =================
@@ -989,11 +1237,11 @@ export function buildSkeldDetails(scene, MAP) {
 
   // ================= 15. CORRIDOR ARCHITECTURAL RIBS & CEILING ARCHES =================
   const archPositions = [
-    { pos: tw(6.5, 8.0), rotY: 0 }, { pos: tw(6.5, 13.0), rotY: 0 }, { pos: tw(6.5, 17.5), rotY: 0 },
-    { pos: tw(22.5, 10.5), rotY: 0 }, { pos: tw(22.5, 14.5), rotY: 0 }, { pos: tw(22.5, 18.0), rotY: 0 },
-    { pos: tw(37.5, 8.5), rotY: 0 }, { pos: tw(37.5, 13.5), rotY: 0 }, { pos: tw(37.5, 17.5), rotY: 0 },
-    { pos: tw(12.5, 3.5), rotY: Math.PI / 2 }, { pos: tw(32.5, 3.5), rotY: Math.PI / 2 },
-    { pos: tw(15.0, 25.5), rotY: Math.PI / 2 }, { pos: tw(31.5, 23.5), rotY: Math.PI / 2 }
+    { pos: tw(6.5, 9.0), rotY: 0 }, { pos: tw(6.5, 14.0), rotY: 0 }, { pos: tw(6.5, 19.0), rotY: 0 },
+    { pos: tw(21.5, 14.5), rotY: 0 }, { pos: tw(21.5, 17.5), rotY: 0 }, { pos: tw(21.5, 20.5), rotY: 0 },
+    { pos: tw(36.5, 9.5), rotY: 0 }, { pos: tw(36.5, 14.0), rotY: 0 }, { pos: tw(36.5, 19.0), rotY: 0 },
+    { pos: tw(11.0, 6.5), rotY: Math.PI / 2 }, { pos: tw(31.5, 6.5), rotY: Math.PI / 2 },
+    { pos: tw(14.5, 27.5), rotY: Math.PI / 2 }, { pos: tw(31.5, 25.5), rotY: Math.PI / 2 }
   ];
 
   archPositions.forEach(({ pos, rotY }) => {
