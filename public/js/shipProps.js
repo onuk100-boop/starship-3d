@@ -1221,18 +1221,21 @@ export function buildSkeldDetails(scene, MAP) {
     addElLiner(29.0, el.zMin + 0.03, 14.04, 0);                 // North wall (x = 22..36)
     addElLiner(el.xMin + 0.03, 47.0, 10.04, Math.PI / 2, matElWallDark); // West wall (z = 42..52)
     addElLiner(el.xMaxTop - 0.03, 43.2, 2.44, -Math.PI / 2);    // NE short East wall (z = 42..44.4)
-    addElLiner(el.xMaxMid - 0.03, 48.2, 2.86, -Math.PI / 2, matElWallDark); // Mid-East vertical wall (x = 33.6, z = 46.8..49.6)
+    addElLiner(el.xMaxMid - 0.03, 48.2, 2.86, -Math.PI / 2, matElWall); // Mid-East vertical wall (x = 33.6, z = 46.8..49.6)
     addElLiner(29.6, el.zMax - 0.03, 3.24, Math.PI, matElWallDark); // South wall right of SW doorway (x = 28..31.2)
     addElLiner(23.0, el.zMax - 0.03, 2.04, Math.PI, matElWallDark); // South wall left of SW doorway (x = 22..24)
 
-    // Solid Mid-East filler backing behind x = 33.6..34.0 so zero gap
-    const midEastBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, H, 2.9), matElWallDark);
-    midEastBox.position.set(33.82, H / 2, 48.2);
+    // Solid Mid-East filler backing behind x = 33.6..34.1 so zero gap
+    const midEastBox = new THREE.Mesh(new THREE.BoxGeometry(0.5, H, 2.95), matElWallDark);
+    midEastBox.position.set(33.85, H / 2, 48.2);
     scene.add(midEastBox);
 
     // Upper-East 45° Diagonal Wall: (36.0, 44.4) -> (33.6, 46.8) (midpoint 34.8, 45.6; rotY = -3*PI/4)
     {
-      const diag = new THREE.Mesh(new THREE.BoxGeometry(3.55, H, 0.28), matElWallDark);
+      const diag = new THREE.Mesh(
+        new THREE.BoxGeometry(3.58, H, 0.28),
+        [matElWallDark, matElWallDark, matElWallDark, matElWallDark, matElWall, matElWallDark]
+      );
       diag.position.set(34.8 + 0.1, H / 2, 45.6 + 0.1);
       diag.rotation.y = -(3 * Math.PI) / 4;
       scene.add(diag);
@@ -1240,7 +1243,10 @@ export function buildSkeldDetails(scene, MAP) {
 
     // Lower-East 45° Diagonal Wall: (33.6, 49.6) -> (31.2, 52.0) (midpoint 32.4, 50.8; rotY = -3*PI/4)
     {
-      const diag = new THREE.Mesh(new THREE.BoxGeometry(3.55, H, 0.28), matElWallDark);
+      const diag = new THREE.Mesh(
+        new THREE.BoxGeometry(3.58, H, 0.28),
+        [matElWallDark, matElWallDark, matElWallDark, matElWallDark, matElWall, matElWallDark]
+      );
       diag.position.set(32.4 + 0.1, H / 2, 50.8 + 0.1);
       diag.rotation.y = -(3 * Math.PI) / 4;
       scene.add(diag);

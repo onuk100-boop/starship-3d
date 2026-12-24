@@ -47,7 +47,7 @@
     '######..#############..##AAAAAA#####..######', // 20 (Admin lower bay with SE 45-deg bevel!)
     '######..###LLLLLLL###..#############..######', // 21 (Electrical hidden back bay cols 11..17 + Center & East halls!)
     '###DDDDDDD#LLLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Solid '#' col 10 separates Lower Engine & Electrical!)
-    '###DDDDDDD#LLLLLL##TTTTTTTTTT#####HHHHHHH###', // 23 (Electrical East mid-step wall at x=33.6!)
+    '###DDDDDDD#LLLLLLL#TTTTTTTTTT#####HHHHHHH###', // 23 (col 17='L' so no '#' corner pokes through NE 45-deg wall!)
     '###DDDDDDD#LLLLLL##TTTTTTTTTT#####HHHHHHH###', // 24 (Solid '#####' above Storage-Shields hall!)
     '###DDDDDDD#LLLLLL##TTTTTTTTTT.....HHHHHHH###', // 25 (Electrical lower bay with SE 45-deg wall!)
     '###DDDDDDD##..#####TTTTTTTTTT.....HHHHHHH###', // 26 (Electrical SW entrance cols 12..13!)
