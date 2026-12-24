@@ -1105,13 +1105,13 @@ export function buildSkeldDetails(scene, MAP) {
       const scBar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.16), matGlowGreen);
       scBar.position.set(-0.35, 1.02, 1.06);
       cg.add(scBar);
-      // Dark fuel intake hopper + red nozzle on right side of console (exact photo detail!)
-      const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 0.56, 12), matDarkSteel);
-      hopper.position.set(1.45, 0.85, 0.72);
-      cg.add(hopper);
-      const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.45), matFuelRed);
-      nozzle.position.set(1.62, 1.25, 0.48);
-      nozzle.rotation.y = 0.4;
+      // Clean fuel cap & red fuel nozzle mounted neatly ON TOP of console (zero side protrusion!)
+      const fuelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.14, 14), matMidSteel);
+      fuelCap.position.set(1.15, 1.55, 0.45);
+      cg.add(fuelCap);
+      const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.18, 0.36), matFuelRed);
+      nozzle.position.set(1.15, 1.7, 0.45);
+      nozzle.rotation.y = 0.35;
       cg.add(nozzle);
       eg.add(cg);
 
