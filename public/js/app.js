@@ -1507,8 +1507,8 @@ function renderMeetingPanel() {
 
   $('meetingTitle').textContent = info.reason === 'report' ? '💀 시체 발견 신고!' : '🚨 긴급 회의 소집!';
   $('meetingSub').textContent = info.reason === 'report'
-    ? `${info.callerName}님이 ${info.roomName}에서 ${info.victimName}님의 시체를 발견했습니다!`
-    : `${info.callerName}님이 식당에서 긴급 회의를 소집했습니다!`;
+    ? `${info.callerName}님이 ${info.victimName}님의 시체를 신고했습니다!`
+    : `${info.callerName}님이 긴급 회의를 소집했습니다!`;
 
   const aliveCount = roomState.players.filter(p => p.alive).length;
   const votedCount = (roomState.votedIds || []).length;

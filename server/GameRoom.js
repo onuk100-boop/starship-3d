@@ -481,10 +481,10 @@ class GameRoom {
     this.clearReactorHoldFor(victim.id);
     killer.killCooldownEnd = now + this.settings.killCooldown * 1000;
 
-    // Step killer slightly toward victim
+    // Step killer slightly toward victim (strict collision against walls, diagonal walls, doors & furniture)
     const midX = killer.x + (victim.x - killer.x) * 0.45;
     const midZ = killer.z + (victim.z - killer.z) * 0.45;
-    const resolved = MAP.resolveCollision(midX, midZ);
+    const resolved = MAP.resolveCollision(midX, midZ, MAP.PLAYER_RADIUS, this.lockedDoors, killer.x, killer.z);
     killer.x = resolved.x;
     killer.z = resolved.z;
 
@@ -498,6 +498,18 @@ class GameRoom {
       roomName: MAP.getRoomAtWorld(victim.x, victim.z).name
     };
     this.deadBodies.push(body);
+
+    // Notify AI manager of the kill so Detective AIs on CCTV or nearby eyewitnesses react immediately!
+    this.aiManager.onKillEvent?.({
+      killerId: killer.id,
+      killerName: killer.name,
+      victimId: victim.id,
+      victimName: victim.name,
+      x: victim.x,
+      z: victim.z,
+      roomName: body.roomName,
+      body
+    });
 
     // Emit dramatic slice kill event to everyone for 3D slice animation!
     this.io.to(this.code).emit('kill_event', {
@@ -811,7 +823,7 @@ class GameRoom {
       let minD = 4.2;
       for (const body of this.deadBodies) {
         const d = Math.hypot(body.x - p.x, body.z - p.z);
-        if (d < minD && MAP.hasLineOfSight(p.x, p.z, body.x, body.z)) {
+        if (d < minD && MAP.hasLineOfSight(p.x, p.z, body.x, body.z, this.lockedDoors)) {
           minD = d;
           nearestBody = body;
         }
@@ -856,14 +868,16 @@ class GameRoom {
     this.voteResult = null;
     this.chatLog = [];
 
+    this.lastMeetingBodyRoom = body ? body.roomName : null;
+
+    // Do NOT expose report location (roomName) on the report/meeting screen! Players & AI discuss it in chat.
     this.meetingInfo = {
       callerId: caller.id,
       callerName: caller.name,
       callerColor: caller.color,
       reason,
       victimName: body ? body.victimName : null,
-      victimColor: body ? body.color : null,
-      roomName: body ? body.roomName : '식당'
+      victimColor: body ? body.color : null
     };
 
     let idx = 0;
@@ -918,6 +932,11 @@ class GameRoom {
     this.chatLog.push(entry);
     if (this.chatLog.length > 60) this.chatLog.shift();
     this.io.to(this.code).emit('chat_message', entry);
+
+    // Let AI bots read chat messages during meetings to defend themselves, answer location questions & deduce!
+    if (this.phase === 'meeting_discuss' || this.phase === 'meeting_vote') {
+      this.aiManager.onChatMessage?.(entry);
+    }
   }
 
   castVote(voterId, targetId) {

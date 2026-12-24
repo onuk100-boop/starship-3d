@@ -387,6 +387,48 @@
     return false;
   }
 
+  function isOutsideAnyRoomShape(x, z) {
+    return (
+      isOutsideCafeteriaOctagon(x, z) ||
+      isOutsideMedBayShape(x, z) ||
+      isOutsideWeaponsShape(x, z) ||
+      isOutsideStorageShape(x, z) ||
+      isOutsideAdminShape(x, z) ||
+      isOutsideShieldsShape(x, z) ||
+      isOutsideEngineShapes(x, z) ||
+      isOutsideElectricalShape(x, z) ||
+      isOutsideSecurityShape(x, z) ||
+      isOutsideNavigationShape(x, z) ||
+      isOutsideCommsShape(x, z) ||
+      isOutsideReactorShape(x, z) ||
+      isOutsideO2Shape(x, z)
+    );
+  }
+
+  function isBlockedByFurniture(x, z, pad = 0.34) {
+    // 1. Cafeteria central Emergency Booth Table
+    const tdx = x - EMERGENCY_BUTTON.x;
+    const tdz = z - EMERGENCY_BUTTON.z;
+    const tblR = 1.9 + pad;
+    if (tdx * tdx + tdz * tdz < tblR * tblR) return true;
+
+    // 2. Circular furniture & machinery
+    for (const obs of STATIC_CIRCLES) {
+      const dx = x - obs.x;
+      const dz = z - obs.z;
+      const r = obs.r + pad;
+      if (dx * dx + dz * dz < r * r) return true;
+    }
+
+    // 3. Rectangular furniture, pits & dividers
+    for (const b of STATIC_BOXES) {
+      if (x >= b.cx - b.hx - pad && x <= b.cx + b.hx + pad && z >= b.cz - b.hz - pad && z <= b.cz + b.hz + pad) {
+        return true;
+      }
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
@@ -825,7 +867,7 @@
       }
 
       const totalDist = Math.hypot(x - prevX, z - prevZ);
-      const steps = Math.max(1, Math.min(10, Math.ceil(totalDist / 0.22)));
+      const steps = Math.max(1, Math.min(12, Math.ceil(totalDist / 0.18)));
       let cx = prevX;
       let cz = prevZ;
       for (let s = 1; s <= steps; s++) {
@@ -834,7 +876,11 @@
         const stepZ = prevZ + (z - prevZ) * t;
         const res = resolvePoint(stepX, stepZ, radius, lockedDoors);
         const tile = worldToTile(res.x, res.z);
-        if (isWall(tile.col, tile.row) || isBlockedByLockedDoor(tile.col, tile.row, lockedDoors)) {
+        if (
+          isWall(tile.col, tile.row) ||
+          isBlockedByLockedDoor(tile.col, tile.row, lockedDoors) ||
+          isOutsideAnyRoomShape(res.x, res.z)
+        ) {
           break;
         }
         cx = res.x;
@@ -1124,7 +1170,7 @@
     const dx = x2 - x1;
     const dz = z2 - z1;
     const dist = Math.hypot(dx, dz);
-    const steps = Math.max(1, Math.ceil(dist / (TILE_SIZE * 0.35)));
+    const steps = Math.max(1, Math.ceil(dist / 0.5));
     for (let i = 1; i < steps; i++) {
       const t = i / steps;
       const px = x1 + dx * t;
@@ -1133,19 +1179,7 @@
       if (
         isWall(col, row) ||
         isBlockedByLockedDoor(col, row, lockedDoors) ||
-        isOutsideCafeteriaOctagon(px, pz) ||
-        isOutsideMedBayShape(px, pz) ||
-        isOutsideWeaponsShape(px, pz) ||
-        isOutsideStorageShape(px, pz) ||
-        isOutsideAdminShape(px, pz) ||
-        isOutsideShieldsShape(px, pz) ||
-        isOutsideEngineShapes(px, pz) ||
-        isOutsideElectricalShape(px, pz) ||
-        isOutsideSecurityShape(px, pz) ||
-        isOutsideNavigationShape(px, pz) ||
-        isOutsideCommsShape(px, pz) ||
-        isOutsideReactorShape(px, pz) ||
-        isOutsideO2Shape(px, pz)
+        isOutsideAnyRoomShape(px, pz)
       ) {
         return false;
       }
@@ -1153,65 +1187,137 @@
     return true;
   }
 
+  /**
+   * Fine 1.0m Sub-Tile Furniture-Aware Pathfinding!
+   * Routes cleanly around Cafeteria's central table, all 4 booth tables, Storage containers,
+   * Electrical's center divider wall, diagonal hull walls & locked doors so AI NEVER gets stuck!
+   */
   function findPath(fromX, fromZ, toX, toZ, lockedDoors = null) {
-    const start = worldToTile(fromX, fromZ);
-    const goal = worldToTile(toX, toZ);
-    if (isWall(start.col, start.row) || isWall(goal.col, goal.row)) return [];
-    if (start.col === goal.col && start.row === goal.row) return [{ x: toX, z: toZ }];
+    const CELL = 1.0; // 1.0m sub-tile resolution (88 x 68 grid!)
+    const W = COLS * 2;
+    const H = ROWS * 2;
 
-    const key = (c, r) => (r << 6) | c;
-    const queue = [start];
-    const visited = new Set([key(start.col, start.row)]);
-    const parent = new Map();
-    const dirs = [[1, 0], [-1, 0], [0, 1], [0, -1]];
+    const isCellWalkable = (gx, gz) => {
+      if (gx < 2 || gx >= W - 2 || gz < 2 || gz >= H - 2) return false;
+      const wx = (gx + 0.5) * CELL;
+      const wz = (gz + 0.5) * CELL;
+      const col = Math.floor(wx / TILE_SIZE);
+      const row = Math.floor(wz / TILE_SIZE);
+      if (isWall(col, row) || isBlockedByLockedDoor(col, row, lockedDoors)) return false;
+      if (isOutsideAnyRoomShape(wx, wz)) return false;
+      if (isBlockedByFurniture(wx, wz, 0.28)) return false;
+      return true;
+    };
+
+    const snapNearestWalkable = (wx, wz) => {
+      const sx = Math.floor(wx / CELL);
+      const sz = Math.floor(wz / CELL);
+      if (isCellWalkable(sx, sz)) return { gx: sx, gz: sz };
+      for (let rad = 1; rad <= 4; rad++) {
+        let best = null;
+        let bestD = Infinity;
+        for (let dz = -rad; dz <= rad; dz++) {
+          for (let dx = -rad; dx <= rad; dx++) {
+            if (Math.abs(dx) !== rad && Math.abs(dz) !== rad) continue;
+            const nx = sx + dx;
+            const nz = sz + dz;
+            if (!isCellWalkable(nx, nz)) continue;
+            const d = Math.hypot((nx + 0.5) * CELL - wx, (nz + 0.5) * CELL - wz);
+            if (d < bestD) {
+              bestD = d;
+              best = { gx: nx, gz: nz };
+            }
+          }
+        }
+        if (best) return best;
+      }
+      return null;
+    };
+
+    const start = snapNearestWalkable(fromX, fromZ);
+    const goal = snapNearestWalkable(toX, toZ);
+    if (!start || !goal) return [];
+    if (start.gx === goal.gx && start.gz === goal.gz) {
+      return [{ x: (goal.gx + 0.5) * CELL, z: (goal.gz + 0.5) * CELL }];
+    }
+
+    const totalCells = W * H;
+    const visited = new Uint8Array(totalCells);
+    const parent = new Int32Array(totalCells);
+    parent.fill(-1);
+
+    const startIdx = start.gz * W + start.gx;
+    const goalIdx = goal.gz * W + goal.gx;
+    const queue = new Int32Array(totalCells);
+    let qHead = 0;
+    let qTail = 0;
+    queue[qTail++] = startIdx;
+    visited[startIdx] = 1;
+
+    const dirs = [
+      [1, 0], [-1, 0], [0, 1], [0, -1],
+      [1, 1], [1, -1], [-1, 1], [-1, -1]
+    ];
 
     let found = false;
-    while (queue.length > 0) {
-      const cur = queue.shift();
-      if (cur.col === goal.col && cur.row === goal.row) {
+    while (qHead < qTail) {
+      const curIdx = queue[qHead++];
+      if (curIdx === goalIdx) {
         found = true;
         break;
       }
-      for (const [dc, dr] of dirs) {
-        const nc = cur.col + dc;
-        const nr = cur.row + dr;
-        if (isWall(nc, nr) || isBlockedByLockedDoor(nc, nr, lockedDoors)) continue;
-        const wp = tileToWorld(nc, nr);
-        if (
-          isOutsideCafeteriaOctagon(wp.x, wp.z) ||
-          isOutsideMedBayShape(wp.x, wp.z) ||
-          isOutsideWeaponsShape(wp.x, wp.z) ||
-          isOutsideStorageShape(wp.x, wp.z) ||
-          isOutsideAdminShape(wp.x, wp.z) ||
-          isOutsideShieldsShape(wp.x, wp.z) ||
-          isOutsideEngineShapes(wp.x, wp.z) ||
-          isOutsideElectricalShape(wp.x, wp.z) ||
-          isOutsideSecurityShape(wp.x, wp.z) ||
-          isOutsideNavigationShape(wp.x, wp.z) ||
-          isOutsideCommsShape(wp.x, wp.z) ||
-          isOutsideReactorShape(wp.x, wp.z) ||
-          isOutsideO2Shape(wp.x, wp.z)
-        ) continue;
-        const k = key(nc, nr);
-        if (visited.has(k)) continue;
-        visited.add(k);
-        parent.set(k, cur);
-        queue.push({ col: nc, row: nr });
+      const cx = curIdx % W;
+      const cz = (curIdx - cx) / W;
+
+      for (let i = 0; i < dirs.length; i++) {
+        const dx = dirs[i][0];
+        const dz = dirs[i][1];
+        const nx = cx + dx;
+        const nz = cz + dz;
+        if (nx < 2 || nx >= W - 2 || nz < 2 || nz >= H - 2) continue;
+        const nIdx = nz * W + nx;
+        if (visited[nIdx]) continue;
+        if (!isCellWalkable(nx, nz)) continue;
+        // Prevent diagonal corner cutting through walls/furniture!
+        if (dx !== 0 && dz !== 0) {
+          if (!isCellWalkable(cx + dx, cz) || !isCellWalkable(cx, cz + dz)) continue;
+        }
+        visited[nIdx] = 1;
+        parent[nIdx] = curIdx;
+        queue[qTail++] = nIdx;
       }
     }
 
     if (!found) return [];
-    const path = [];
-    let cur = goal;
-    while (cur && !(cur.col === start.col && cur.row === start.row)) {
-      path.push(tileToWorld(cur.col, cur.row));
-      cur = parent.get(key(cur.col, cur.row));
+
+    const raw = [];
+    let cur = goalIdx;
+    while (cur !== -1 && cur !== startIdx) {
+      const cx = cur % W;
+      const cz = (cur - cx) / W;
+      raw.push({ x: (cx + 0.5) * CELL, z: (cz + 0.5) * CELL });
+      cur = parent[cur];
     }
-    path.reverse();
-    if (path.length > 0) {
-      path[path.length - 1] = { x: toX, z: toZ };
+    raw.reverse();
+
+    // Smooth redundant collinear waypoints while keeping corners tight & safe
+    if (raw.length <= 2) return raw;
+    const smoothed = [];
+    let prevDx = null;
+    let prevDz = null;
+    for (let i = 0; i < raw.length; i++) {
+      const p = raw[i];
+      if (i < raw.length - 1) {
+        const next = raw[i + 1];
+        const dx = Math.sign(next.x - p.x);
+        const dz = Math.sign(next.z - p.z);
+        if (dx === prevDx && dz === prevDz) continue;
+        prevDx = dx;
+        prevDz = dz;
+      }
+      smoothed.push(p);
     }
-    return path;
+    return smoothed;
   }
 
   return {
@@ -1267,6 +1373,8 @@
     isOutsideCommsShape,
     isOutsideReactorShape,
     isOutsideO2Shape,
+    isOutsideAnyRoomShape,
+    isBlockedByFurniture,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,
