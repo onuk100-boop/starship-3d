@@ -56,9 +56,19 @@ function getLocalIPs() {
 }
 
 // Serve static frontend + shared mapData + local Three.js
-app.use(express.static(path.join(__dirname, '..', 'public')));
-app.use('/shared', express.static(path.join(__dirname, '..', 'shared')));
-app.use('/vendor/three', express.static(path.join(__dirname, '..', 'node_modules', 'three', 'build')));
+// Disable stale caching on app code so mobile/PC browsers never load mismatched JS versions after deploy!
+const noCacheStatic = {
+  etag: false,
+  lastModified: false,
+  setHeaders: (res) => {
+    res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, proxy-revalidate');
+    res.setHeader('Pragma', 'no-cache');
+    res.setHeader('Expires', '0');
+  }
+};
+app.use(express.static(path.join(__dirname, '..', 'public'), noCacheStatic));
+app.use('/shared', express.static(path.join(__dirname, '..', 'shared'), noCacheStatic));
+app.use('/vendor/three', express.static(path.join(__dirname, '..', 'node_modules', 'three', 'build'), { maxAge: '7d' }));
 
 // Initialize UserStore safely in background (never blocks Render port binding!)
 const storeReadyPromise = userStore.init().catch((err) => {
