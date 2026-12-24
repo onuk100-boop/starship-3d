@@ -32,14 +32,14 @@
     '######..########CCCCCCCCCCCC########..######', // 5  (Upper Engine & Weapons 2-tile south exits)
     '######..........CCCCCCCCCCCC..........######', // 6  (West & East halls connect straight to Octagon!)
     '######..........CCCCCCCCCCCC..........######', // 7
-    '######..####..##CCCCCCCCCCCC########..######', // 8  (MedBay branch strictly West of col 15!)
-    '######..####..##CCCCCCCCCCCC########..######', // 9
-    '######..##MMMMM#CCCCCCCCCCCC########..######', // 10 (Solid '#' wall at col 15 sealing M & C!)
-    '#RRRR#..##MMMMM#CCCCCCCCCCCC########..######', // 11
-    '#RRRR#..##MMMMM#CCCCCCCCCCCC###OOOO#..######', // 12
-    '#RRRR#..##MMMMM######..########OOOO#..######', // 13
-    '#RRRR...##MMMMM######..########OOOO.....NNN#', // 14
-    '#RRRR...#############..########OOOO.....NNN#', // 15
+    '######..###..###CCCCCCCCCCCC########..######', // 8  (MedBay branch centered on cols 11..12!)
+    '######..###..###CCCCCCCCCCCC########..######', // 9  (MedBay door gate cols 11..12!)
+    '######..#MMMMMM#CCCCCCCCCCCC########..######', // 10 (MedBay 4-bed ward cols 9..14, solid '#' at col 15!)
+    '#RRRR#..#MMMMMM#CCCCCCCCCCCC########..######', // 11
+    '#RRRR#..#MMMMMM###CCCCCCCCCC###OOOO#..######', // 12 (Solid '###' seals Cafeteria SW from MedBay!)
+    '#RRRR#..#MMMMMMMM####..########OOOO#..######', // 13 (MedBay SE 45-deg scanner alcove cols 9..16!)
+    '#RRRR...#MMMMMMMM####..########OOOO.....NNN#', // 14
+    '#RRRR...#############..########OOOO.....NNN#', // 15 (Solid '#' separates MedBay & Security!)
     '#RRRR#...SSSS########..###AAAAAA####..##NNN#', // 16
     '#RRRR#...SSSS########..###AAAAAA####..##NNN#', // 17
     '#RRRR#..#SSSS########.....AAAAAA####..##NNN#', // 18
@@ -106,10 +106,34 @@
     return false;
   }
 
+  // Exact Photo-Accurate MedBay Polygon (4-bed upper ward + SW 45° bevel + SE 45° scanner/console alcove!)
+  // Upper ward: x in [18, 30], z in [20, 26]; Lower room + SE alcove: x in [18, 34], z in [26, 30]
+  // SE 45° console diagonal: (30, 26) -> (34, 30)  => interior satisfies x - z <= 4.0
+  // SW 45° corner bevel:     (18, 28.4) -> (19.6, 30) => interior satisfies z - x <= 10.4
+  const MEDBAY_SHAPE = {
+    xMin: 9.0 * TILE_SIZE,        // 18.0
+    xMaxWard: 15.0 * TILE_SIZE,   // 30.0
+    xMaxAlcove: 17.0 * TILE_SIZE, // 34.0
+    zMin: 10.0 * TILE_SIZE,       // 20.0
+    zSplit: 13.0 * TILE_SIZE,     // 26.0
+    zMax: 15.0 * TILE_SIZE,       // 30.0
+    seDiagLimit: 4.0,             // x - z <= 4.0
+    swBevelLimit: 10.4            // z - x <= 10.4
+  };
+
+  function isOutsideMedBayShape(x, z) {
+    const m = MEDBAY_SHAPE;
+    if (x >= m.xMin && x <= m.xMaxAlcove && z >= m.zMin && z <= m.zMax) {
+      if (z >= m.zSplit && x - z > m.seDiagLimit) return true;
+      if (z - x > m.swBevelLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#4c4135', accent: '#fbbf24', center: tileToWorld(7.0, 2.5) },
-    M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#2a4a48', accent: '#34d399', center: tileToWorld(12.0, 12.0) },
+    M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#8ba0ac', accent: '#34d399', center: { x: 24.0, z: 24.8 } },
     W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#4a383d', accent: '#f87171', center: tileToWorld(36.0, 2.5) },
     R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#353e59', accent: '#38bdf8', center: tileToWorld(2.5, 14.5) },
     S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#37384f', accent: '#818cf8', center: tileToWorld(10.5, 17.5) },
@@ -153,9 +177,9 @@
     M: {
       id: 'M',
       name: '의무실',
-      iconPos: tileToWorld(12.0, 12.0),
+      iconPos: { x: 24.0, z: 24.8 },
       gates: [
-        { orientation: 'h', tiles: [[12, 9], [13, 9]] }
+        { orientation: 'h', tiles: [[11, 9], [12, 9]] }
       ]
     },
     S: {
@@ -289,7 +313,7 @@
   const TASKS = [
     { id: 'cafe_wire', type: 'wiring', room: 'C', title: '배선 수리 (식당)', pos: { x: CAFETERIA_OCTAGON.cx + 7.2, z: CAFETERIA_OCTAGON.cz - 8.2 } },
     { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: tileToWorld(5.3, 1.4) },
-    { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: tileToWorld(11.3, 12.8) },
+    { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: { x: 28.6, z: 28.3 } },
     { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: tileToWorld(38.0, 2.5) },
     { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: tileToWorld(3.6, 11.4) },
     { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(13.2, 22.4) },
@@ -305,7 +329,7 @@
 
   // Authentic Skeld 4 Vent Networks (Cafeteria vent sits at SE floor just like the photo!)
   const VENTS = [
-    { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: tileToWorld(10.6, 14.2) },
+    { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: { x: 19.8, z: 27.6 } },
     { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(11.6, 19.2) },
     { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(12.4, 23.3) },
 
@@ -419,11 +443,11 @@
   }
 
   const STATIC_BOXES = [
-    // MedBay 3 Hospital Beds + Sample Analyzer desk
-    boxAt('med_bed_1', 13.8, 10.6, 1.6, 0.9),
-    boxAt('med_bed_2', 13.8, 12.1, 1.6, 0.9),
-    boxAt('med_bed_3', 13.8, 13.6, 1.6, 0.9),
-    boxAt('med_sample', 10.4, 10.9, 0.72, 1.6),
+    // MedBay 4 Symmetrical Hospital Beds (2 Left + 2 Right — exact match to reference photo!)
+    { id: 'med_bed_nw', cx: 19.15, cz: 21.65, hx: 1.05, hz: 0.62 },
+    { id: 'med_bed_sw', cx: 19.15, cz: 24.35, hx: 1.05, hz: 0.62 },
+    { id: 'med_bed_ne', cx: 28.85, cz: 21.65, hx: 1.05, hz: 0.62 },
+    { id: 'med_bed_se', cx: 28.85, cz: 24.35, hx: 1.05, hz: 0.62 },
 
     // Security CCTV desk + Server rack
     boxAt('sec_cctv', 10.5, 16.3, 1.4, 0.78),
@@ -556,6 +580,9 @@
 
     const oct = CAFETERIA_OCTAGON;
     const octMaxSum = oct.diagLimit - radius * Math.SQRT2;
+    const med = MEDBAY_SHAPE;
+    const medSeMax = med.seDiagLimit - radius * Math.SQRT2;
+    const medSwMax = med.swBevelLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -608,6 +635,20 @@
         }
       }
 
+      // 4b. MedBay SE 45° Console Diagonal Wall & SW 45° Corner Bevel Wall
+      if (nx >= med.xMin && nx <= med.xMaxAlcove && nz >= med.zMin && nz <= med.zMax) {
+        if (nz >= med.zSplit - 0.5 && nx - nz > medSeMax) {
+          const excess = ((nx - nz) - medSeMax) * 0.5;
+          nx -= excess;
+          nz += excess;
+        }
+        if (nz - nx > medSwMax) {
+          const excess = ((nz - nx) - medSwMax) * 0.5;
+          nx += excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -637,7 +678,12 @@
       const px = x1 + dx * t;
       const pz = z1 + dz * t;
       const { col, row } = worldToTile(px, pz);
-      if (isWall(col, row) || isBlockedByLockedDoor(col, row, lockedDoors) || isOutsideCafeteriaOctagon(px, pz)) {
+      if (
+        isWall(col, row) ||
+        isBlockedByLockedDoor(col, row, lockedDoors) ||
+        isOutsideCafeteriaOctagon(px, pz) ||
+        isOutsideMedBayShape(px, pz)
+      ) {
         return false;
       }
     }
@@ -668,7 +714,7 @@
         const nr = cur.row + dr;
         if (isWall(nc, nr) || isBlockedByLockedDoor(nc, nr, lockedDoors)) continue;
         const wp = tileToWorld(nc, nr);
-        if (isOutsideCafeteriaOctagon(wp.x, wp.z)) continue;
+        if (isOutsideCafeteriaOctagon(wp.x, wp.z) || isOutsideMedBayShape(wp.x, wp.z)) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
         visited.add(k);
@@ -700,6 +746,7 @@
     ROWS,
     COLS,
     CAFETERIA_OCTAGON,
+    MEDBAY_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -719,6 +766,7 @@
     isWall,
     isBlockedByLockedDoor,
     isOutsideCafeteriaOctagon,
+    isOutsideMedBayShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

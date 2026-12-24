@@ -71,11 +71,11 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // 1. Draw Skeld ship tiles (Cafeteria rendered separately as a crisp true Regular Octagon!)
+    // 1. Draw Skeld ship tiles (Cafeteria & MedBay rendered separately as crisp true polygons!)
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
-        if (ch === '#' || ch === 'G' || ch === 'C') continue;
+        if (ch === '#' || ch === 'G' || ch === 'C' || ch === 'M') continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
         const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
@@ -119,6 +119,28 @@ export class MinimapRenderer {
       ctx.lineTo(verts[1].x, verts[1].y);
       ctx.strokeStyle = '#7dd3fc';
       ctx.lineWidth = this.compact ? 2.5 : 3.5;
+      ctx.stroke();
+    }
+
+    // 1c. Draw MedBay as its exact photo-accurate 6-vertex L/bevel polygon!
+    if (MAP.MEDBAY_SHAPE) {
+      const m = MAP.MEDBAY_SHAPE;
+      const mVerts = [
+        [m.xMin, m.zMin],
+        [m.xMaxWard, m.zMin],
+        [m.xMaxWard, m.zSplit],
+        [m.xMaxAlcove, m.zMax],
+        [m.zMax - m.swBevelLimit, m.zMax],
+        [m.xMin, m.xMin + m.swBevelLimit]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+
+      ctx.beginPath();
+      mVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.M.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#5ea5c7';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
     }
 

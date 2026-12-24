@@ -585,63 +585,279 @@ export function buildSkeldDetails(scene, MAP) {
     });
   }
 
-  // ================= 2. MEDBAY (의무실 — 3 Hospital Beds + Sample Tubes + Scan Arch) =================
-  ['med_bed_1', 'med_bed_2', 'med_bed_3'].forEach((id) => {
-    const b = getBox(id);
-    if (!b) return;
-    const g = new THREE.Group();
-    g.position.set(b.cx, 0, b.cz);
-    const frame = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 0.45, b.hz * 2), matLightSteel);
-    frame.position.y = 0.28;
-    g.add(frame);
-    const mattress = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 1.9, 0.18, b.hz * 1.85), matWhiteSheet);
-    mattress.position.y = 0.56;
-    g.add(mattress);
-    const blanket = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 1.2, 0.2, b.hz * 1.9), matMedCyan);
-    blanket.position.set(-0.22, 0.57, 0);
-    g.add(blanket);
-    const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.14, 0.52), matWhiteSheet);
-    pillow.position.set(0.5, 0.7, 0);
-    g.add(pillow);
-    // Wall ECG Monitor
-    const mon = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.45, 0.65), matDarkSteel);
-    mon.position.set(0.84, 1.6, 0);
-    g.add(mon);
-    const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.56, 0.36), new THREE.MeshBasicMaterial({ map: texMonMed }));
-    scr.position.set(0.76, 1.6, 0);
-    scr.rotation.y = -Math.PI / 2;
-    g.add(scr);
-    scene.add(g);
-  });
-
+  // ================= 2. MEDBAY (의무실 — Photo-Accurate Clinical Ward + Red Cross Walls + 4 Blue Beds + 45° SE Console!) =================
   {
-    const b = getBox('med_sample');
-    if (b) {
+    const med = MAP.MEDBAY_SHAPE;
+
+    // 2a. Sterile Clinical Light-Grey + Sky-Blue Two-Tone MedBay Wall Texture (matching photo!)
+    function createMedWallTexture(repeatX = 1, redCrossSide = 'none') {
+      const c = document.createElement('canvas');
+      c.width = 512;
+      c.height = 512;
+      const ctx = c.getContext('2d');
+
+      // Ceiling trim
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, 512, 32);
+
+      // Upper sterile cool light-grey/white bulkhead
+      ctx.fillStyle = '#cfdbe2';
+      ctx.fillRect(0, 32, 512, 290);
+
+      // Clean horizontal seam & vertical cabinet joint
+      ctx.strokeStyle = '#6c808f';
+      ctx.lineWidth = 4;
+      ctx.beginPath();
+      ctx.moveTo(0, 118); ctx.lineTo(512, 118);
+      ctx.moveTo(256, 32); ctx.lineTo(256, 468);
+      ctx.stroke();
+
+      // Lower bright clinical sky-blue band
+      const blueGrad = ctx.createLinearGradient(0, 322, 0, 468);
+      blueGrad.addColorStop(0, '#62add0');
+      blueGrad.addColorStop(1, '#3f8bb1');
+      ctx.fillStyle = blueGrad;
+      ctx.fillRect(0, 322, 512, 146);
+
+      // Dark baseboard
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 468, 512, 44);
+
+      // Iconic Crimson-Red '+' Medical Cross on North entrance cabinets (matching photo!)
+      if (redCrossSide !== 'none') {
+        const cx = redCrossSide === 'right' ? 384 : 128;
+        const cy = 220;
+        ctx.fillStyle = '#be2b53';
+        ctx.fillRect(cx - 42, cy - 14, 84, 28);
+        ctx.fillRect(cx - 14, cy - 42, 28, 84);
+      }
+
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(repeatX, 1);
+      return tex;
+    }
+
+    const matMedWall1 = new THREE.MeshStandardMaterial({ map: createMedWallTexture(1), roughness: 0.45, metalness: 0.12 });
+    const matMedWall2 = new THREE.MeshStandardMaterial({ map: createMedWallTexture(2), roughness: 0.45, metalness: 0.12 });
+    const matMedWall3 = new THREE.MeshStandardMaterial({ map: createMedWallTexture(3), roughness: 0.45, metalness: 0.12 });
+    const matMedNorthLeft = new THREE.MeshStandardMaterial({ map: createMedWallTexture(1, 'right'), roughness: 0.42, metalness: 0.14 });
+    const matMedNorthRight = new THREE.MeshStandardMaterial({ map: createMedWallTexture(1, 'left'), roughness: 0.42, metalness: 0.14 });
+    const matMedBack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+
+    // 2b. MedBay Cardinal Inner Wall Liners (North left/right red-cross cabinets, West, East upper, South)
+    const addMedLiner = (x, z, len, rotY, mat) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
+    // North wall left of doorway (x = 18..22, z = 20.03) -> red '+' near right/doorway
+    addMedLiner(20.0, med.zMin + 0.03, 4.02, 0, matMedNorthLeft);
+    // North wall right of doorway (x = 26..30, z = 20.03) -> red '+' near left/doorway
+    addMedLiner(28.0, med.zMin + 0.03, 4.02, 0, matMedNorthRight);
+    // West wall (x = 18.03, z = 20..28.45)
+    addMedLiner(med.xMin + 0.03, 24.22, 8.48, Math.PI / 2, matMedWall2);
+    // East upper ward wall (x = 29.97, z = 20..26.05)
+    addMedLiner(med.xMaxWard - 0.03, 23.0, 6.06, -Math.PI / 2, matMedWall2);
+    // South wall (z = 29.97, x = 19.55..34.05)
+    addMedLiner(26.8, med.zMax - 0.03, 14.52, Math.PI, matMedWall3);
+
+    // Subtle clinical side-bay floor runner strips under the left & right beds (matching photo floor trim!)
+    const matRunner = new THREE.MeshStandardMaterial({ color: 0x6f828f, roughness: 0.75 });
+    [21.65, 26.35].forEach(rx => {
+      const line = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 9.8), matRunner);
+      line.rotation.x = -Math.PI / 2;
+      line.position.set(rx, 0.015, 25.0);
+      scene.add(line);
+    });
+
+    // 2c. SW 45° Corner Bevel Wall: (18.0, 28.4) -> (19.6, 30.0)
+    {
+      const bevelThick = 0.26;
+      const bevel = new THREE.Mesh(
+        new THREE.BoxGeometry(2.45, H, bevelThick),
+        [matMedBack, matMedBack, matMedBack, matMedBack, matMedWall1, matMedBack]
+      );
+      // Inward normal (+0.7071, -0.7071), so push box outward (-0.7071, +0.7071) by bevelThick/2
+      bevel.position.set(18.8 - 0.7071 * (bevelThick / 2), H / 2, 29.2 + 0.7071 * (bevelThick / 2));
+      bevel.rotation.y = 3 * Math.PI / 4;
+      scene.add(bevel);
+    }
+
+    // 2d. SE 45° Diagonal Medical Console Wall: (30.0, 26.0) -> (34.0, 30.0)
+    {
+      const seGroup = new THREE.Group();
+      seGroup.position.set(32.0, 0, 28.0);
+      seGroup.rotation.y = -Math.PI / 4; // Local +Z faces SW into MedBay; Local +X runs NW->SE along wall!
+
+      const diagThick = 0.28;
+      const diagWall = new THREE.Mesh(
+        new THREE.BoxGeometry(5.88, H, diagThick),
+        [matMedBack, matMedBack, matMedBack, matMedBack, matMedWall2, matMedBack]
+      );
+      diagWall.position.set(0, H / 2, -diagThick / 2);
+      seGroup.add(diagWall);
+
+      // Left Monitor: Glowing Green Heartbeat / Sample Bar Monitor (from photo!)
+      const gc = document.createElement('canvas');
+      gc.width = 128; gc.height = 128;
+      const gctx = gc.getContext('2d');
+      gctx.fillStyle = '#072b16';
+      gctx.fillRect(0, 0, 128, 128);
+      gctx.fillStyle = '#4ade80';
+      for (let i = 0; i < 6; i++) {
+        gctx.fillRect(16 + i * 16, 22, 10, 84);
+      }
+      gctx.strokeStyle = '#86efac';
+      gctx.lineWidth = 6;
+      gctx.strokeRect(6, 6, 116, 116);
+
+      const greenFrame = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.72, 0.16), matDarkSteel);
+      greenFrame.position.set(-0.98, 1.66, 0.08);
+      seGroup.add(greenFrame);
+      const greenScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.58, 0.56),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gc) })
+      );
+      greenScreen.position.set(-0.98, 1.66, 0.165);
+      seGroup.add(greenScreen);
+
+      // Right Monitor: Blue Crewmate X-Ray / Medical Blueprint Screen (exact match to photo!)
+      const xc = document.createElement('canvas');
+      xc.width = 256; xc.height = 160;
+      const xctx = xc.getContext('2d');
+      xctx.fillStyle = '#1b82d1';
+      xctx.fillRect(0, 0, 256, 160);
+      xctx.strokeStyle = '#bae6fd';
+      xctx.lineWidth = 4;
+      xctx.strokeRect(8, 8, 240, 144);
+      // Crewmate silhouette outline on left side of screen
+      xctx.strokeStyle = '#e0f2fe';
+      xctx.lineWidth = 4;
+      xctx.beginPath();
+      xctx.arc(64, 58, 22, Math.PI, 0);
+      xctx.lineTo(86, 116);
+      xctx.lineTo(70, 116);
+      xctx.lineTo(70, 98);
+      xctx.lineTo(58, 98);
+      xctx.lineTo(58, 116);
+      xctx.lineTo(42, 116);
+      xctx.closePath();
+      xctx.stroke();
+      xctx.strokeRect(64, 48, 22, 14); // visor
+      // Medical readout text bars on right side
+      xctx.fillStyle = '#e0f2fe';
+      [34, 52, 74, 92, 110].forEach((ly, idx) => {
+        xctx.fillRect(114, ly, idx % 2 === 0 ? 112 : 84, 7);
+      });
+
+      const blueFrame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.88, 0.16), matDarkSteel);
+      blueFrame.position.set(0.52, 1.72, 0.08);
+      seGroup.add(blueFrame);
+      const blueScreen = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.22, 0.72),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(xc) })
+      );
+      blueScreen.position.set(0.52, 1.72, 0.165);
+      seGroup.add(blueScreen);
+
+      // Curved Sky-Blue Keyboard Console Shelf + Keyboard + Mouse underneath!
+      const matShelfBlue = new THREE.MeshStandardMaterial({ color: 0x5ca6cb, roughness: 0.4, metalness: 0.25 });
+      const shelf = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.18, 0.44), matShelfBlue);
+      shelf.position.set(0.52, 1.04, 0.22);
+      seGroup.add(shelf);
+      const kbd = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.05, 0.24), matLightSteel);
+      kbd.position.set(0.38, 1.15, 0.24);
+      kbd.rotation.x = 0.12;
+      seGroup.add(kbd);
+      const mouse = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.04, 0.16), matLightSteel);
+      mouse.position.set(0.92, 1.14, 0.26);
+      seGroup.add(mouse);
+
+      scene.add(seGroup);
+
+      // 2e. Two Curved Dark Power Cables on the floor connecting the 45° Console to the Scanner Pad!
+      const matCable = new THREE.MeshStandardMaterial({ color: 0x3b3332, roughness: 0.8 });
+      const scanPos = MAP.TASKS.find(t => t.id === 'med_scan')?.pos || { x: 28.6, z: 28.3 };
+      const cablePaths = [
+        [
+          new THREE.Vector3(32.1, 0.96, 28.25),
+          new THREE.Vector3(31.9, 0.05, 28.45),
+          new THREE.Vector3(30.9, 0.035, 28.15),
+          new THREE.Vector3(scanPos.x + 1.05, 0.06, scanPos.z - 0.18)
+        ],
+        [
+          new THREE.Vector3(32.3, 0.96, 28.45),
+          new THREE.Vector3(32.0, 0.05, 28.78),
+          new THREE.Vector3(31.0, 0.035, 28.88),
+          new THREE.Vector3(scanPos.x + 1.05, 0.06, scanPos.z + 0.24)
+        ]
+      ];
+      for (const pts of cablePaths) {
+        const curve = new THREE.CatmullRomCurve3(pts);
+        const tube = new THREE.Mesh(new THREE.TubeGeometry(curve, 18, 0.028, 6, false), matCable);
+        scene.add(tube);
+      }
+    }
+
+    // 2f. 4 Symmetrical Cerulean-Blue Hospital Beds (2 Left + 2 Right + Folded White Towel on NW bed!)
+    const matBedBlue = new THREE.MeshStandardMaterial({ color: 0x2d8dc2, roughness: 0.52 });
+    const matBedTrim = new THREE.MeshStandardMaterial({ color: 0x1b5c85, roughness: 0.48 });
+    const matPillow = new THREE.MeshStandardMaterial({ color: 0xe6edf2, roughness: 0.65 });
+
+    [
+      { id: 'med_bed_nw', side: 'left', hasTowel: true },
+      { id: 'med_bed_sw', side: 'left', hasTowel: false },
+      { id: 'med_bed_ne', side: 'right', hasTowel: false },
+      { id: 'med_bed_se', side: 'right', hasTowel: false }
+    ].forEach(({ id, side, hasTowel }) => {
+      const b = getBox(id);
+      if (!b) return;
       const g = new THREE.Group();
       g.position.set(b.cx, 0, b.cz);
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 0.95, b.hz * 2), matLightSteel);
-      desk.position.y = 0.475;
-      g.add(desk);
-      const tubeColors = [0x38bdf8, 0x4ade80, 0xf472b6, 0xfacc15, 0xa855f7];
-      tubeColors.forEach((col, i) => {
-        const tube = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.055, 0.055, 0.36, 10),
-          new THREE.MeshBasicMaterial({ color: col })
-        );
-        tube.position.set(0.05, 1.15, -0.52 + i * 0.26);
-        g.add(tube);
-      });
-      scene.add(g);
-    }
 
-    // MedBay glowing scan ring over scan pad
-    const scanTask = MAP.TASKS.find(t => t.id === 'med_scan');
-    if (scanTask) {
-      const ring = new THREE.Mesh(new THREE.TorusGeometry(1.02, 0.07, 10, 28), new THREE.MeshBasicMaterial({ color: 0x34d399 }));
-      ring.rotation.x = Math.PI / 2;
-      ring.position.set(scanTask.pos.x, 0.14, scanTask.pos.z);
-      scene.add(ring);
-    }
+      const w = b.hx * 2;
+      const d = b.hz * 2;
+
+      // Metallic under-legs & curved medical bed chassis
+      const legL = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, d * 0.82), matLightSteel);
+      legL.position.set(-w * 0.38, 0.17, 0);
+      g.add(legL);
+      const legR = legL.clone();
+      legR.position.x = w * 0.38;
+      g.add(legR);
+
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(w, 0.14, d), matLightSteel);
+      frame.position.y = 0.36;
+      g.add(frame);
+
+      // Cerulean-blue hospital mattress + dark blue bottom rim (exact photo look!)
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(w * 0.98, 0.1, d * 0.96), matBedTrim);
+      trim.position.y = 0.48;
+      g.add(trim);
+
+      const mattress = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.18, d * 0.92), matBedBlue);
+      mattress.position.y = 0.6;
+      g.add(mattress);
+
+      // White hospital pillow tucked against the outer wall
+      const pillowDir = side === 'left' ? -1 : 1;
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.18, d * 0.72), matPillow);
+      pillow.position.set(pillowDir * (w * 0.34), 0.76, 0);
+      g.add(pillow);
+
+      // Iconic folded white towel/blanket resting on top-left (NW) bed (exact detail from photo!)
+      if (hasTowel) {
+        const towel = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.32), matPillow);
+        towel.position.set(0.44, 0.75, -0.14);
+        towel.rotation.y = 0.42;
+        g.add(towel);
+      }
+
+      scene.add(g);
+    });
   }
 
   // ================= 3 & 4. UPPER & LOWER ENGINE (상·하부 엔진) =================

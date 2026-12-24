@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261224c';
+import { buildSkeldDetails } from './shipProps.js?v=20261224d';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -59,6 +59,7 @@ export class SpaceshipEngine3D {
     this.wallTex = this.createSciFiWallTexture();
     this.floorTex = this.createSciFiFloorTexture();
     this.cafeFloorTex = this.createCafeteriaDiamondFloorTexture();
+    this.medFloorTex = this.createMedBayFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -242,6 +243,39 @@ export class SpaceshipEngine3D {
       ctx.lineTo(i + 256, 0);
       ctx.stroke();
     }
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createMedBayFloorTexture() {
+    // Sterile pale blue-grey clinical slab floor matching the MedBay reference photo!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    ctx.fillStyle = '#97abb7';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle alternating clinical panel tone
+    ctx.fillStyle = '#8fa4b1';
+    ctx.fillRect(4, 4, 120, 248);
+    ctx.fillStyle = '#9db1bd';
+    ctx.fillRect(132, 4, 120, 120);
+    ctx.fillStyle = '#93a8b5';
+    ctx.fillRect(132, 132, 120, 120);
+
+    // Clean recessed dark grey clinical tile joints
+    ctx.strokeStyle = '#5c6f7c';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 252);
+    ctx.beginPath();
+    ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+    ctx.moveTo(128, 128); ctx.lineTo(256, 128);
+    ctx.stroke();
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -720,6 +754,12 @@ export class SpaceshipEngine3D {
                 roughness: 0.78,
                 metalness: 0.05
               });
+            } else if (ch === 'M') {
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.medFloorTex,
+                roughness: 0.62,
+                metalness: 0.08
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -841,12 +881,59 @@ export class SpaceshipEngine3D {
       g.position.set(t.pos.x, 0, t.pos.z);
 
       if (t.type === 'scan') {
-        const pad = new THREE.Mesh(
-          new THREE.CylinderGeometry(1.0, 1.1, 0.12, 20),
-          new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x065f46, emissiveIntensity: 0.6 })
+        // Authentic Skeld MedBay Scanner Pad (pale cyan circular pedestal + 4 chunky corner prongs + glowing green cross lens!)
+        const lc = document.createElement('canvas');
+        lc.width = 256; lc.height = 256;
+        const lctx = lc.getContext('2d');
+        const rg = lctx.createRadialGradient(128, 128, 12, 128, 128, 118);
+        rg.addColorStop(0, '#dcfce7');
+        rg.addColorStop(0.45, '#4ade80');
+        rg.addColorStop(0.85, '#15803d');
+        rg.addColorStop(1, '#14532d');
+        lctx.fillStyle = rg;
+        lctx.fillRect(0, 0, 256, 256);
+        // Subtle glowing white-mint cross & concentric scan ring from the photo!
+        lctx.strokeStyle = 'rgba(255, 255, 255, 0.78)';
+        lctx.lineWidth = 10;
+        lctx.beginPath();
+        lctx.arc(128, 128, 92, 0, Math.PI * 2);
+        lctx.moveTo(128, 22); lctx.lineTo(128, 234);
+        lctx.moveTo(22, 128); lctx.lineTo(234, 128);
+        lctx.stroke();
+        lctx.strokeStyle = '#1e293b';
+        lctx.lineWidth = 14;
+        lctx.beginPath();
+        lctx.arc(128, 128, 120, 0, Math.PI * 2);
+        lctx.stroke();
+
+        const matScanMetal = new THREE.MeshStandardMaterial({ color: 0x9ec0cc, metalness: 0.35, roughness: 0.38 });
+        const matScanRim = new THREE.MeshStandardMaterial({ color: 0x334b59, metalness: 0.5, roughness: 0.4 });
+
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.28, 0.16, 28), matScanMetal);
+        base.position.y = 0.08;
+        g.add(base);
+
+        const outerRim = new THREE.Mesh(new THREE.TorusGeometry(1.18, 0.055, 8, 28), matScanRim);
+        outerRim.rotation.x = Math.PI / 2;
+        outerRim.position.y = 0.15;
+        g.add(outerRim);
+
+        const lens = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.86, 0.86, 0.04, 24),
+          new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lc) })
         );
-        pad.position.y = 0.06;
-        g.add(pad);
+        lens.position.y = 0.17;
+        g.add(lens);
+
+        // 4 Iconic Chunky Corner Prongs around the scanner pad (just like the photo!)
+        for (let p = 0; p < 4; p++) {
+          const ang = p * (Math.PI / 2) + Math.PI / 4;
+          const prong = new THREE.Mesh(new THREE.SphereGeometry(0.24, 12, 10), matScanMetal);
+          prong.scale.set(1.2, 0.72, 0.9);
+          prong.position.set(Math.cos(ang) * 1.18, 0.14, Math.sin(ang) * 1.18);
+          prong.rotation.y = -ang;
+          g.add(prong);
+        }
       } else {
         const stand = new THREE.Mesh(
           new THREE.BoxGeometry(0.72, 1.25, 0.52),
