@@ -71,11 +71,11 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // 1. Draw Skeld ship tiles (Cafeteria, MedBay, Weapons & Storage rendered separately as crisp true polygons!)
+    // 1. Draw Skeld ship tiles (Cafeteria, MedBay, Weapons, Storage & Admin rendered separately as crisp polygons!)
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
-        if (ch === '#' || ch === 'G' || ch === ' ' || ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T') continue;
+        if (ch === '#' || ch === 'G' || ch === ' ' || ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A') continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
         const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
@@ -192,6 +192,27 @@ export class MinimapRenderer {
       ctx.fillStyle = MAP.ROOMS.T.floorColor;
       ctx.fill();
       ctx.strokeStyle = '#9c8f4c';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+    }
+
+    // 1f. Draw Admin as its exact photo-accurate 5-vertex SE-bevel polygon!
+    if (MAP.ADMIN_SHAPE) {
+      const ad = MAP.ADMIN_SHAPE;
+      const aVerts = [
+        [ad.xMin, ad.zMin],
+        [ad.xMax, ad.zMin],
+        [ad.xMax, ad.seSumLimit - ad.xMax],
+        [ad.seSumLimit - ad.zMax, ad.zMax],
+        [ad.xMin, ad.zMax]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+
+      ctx.beginPath();
+      aVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.A.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#a66d7e';
       ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
     }

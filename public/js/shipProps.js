@@ -1399,34 +1399,348 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 9. ADMIN (관리실 — Holographic Map Table + Card Swipe Desk) =================
+  // ================= 9. ADMIN (관리실 — Photo-Accurate 3-Booth Green Monitors + 3 Red Chairs + O2 Corner + Large Central Skeld Map Table!) =================
   {
-    const ac = MAP.ADMIN_CONSOLE.pos;
-    const screen = new THREE.Mesh(
-      new THREE.PlaneGeometry(1.36, 0.84),
-      new THREE.MeshBasicMaterial({ map: texMonAdmin })
-    );
-    screen.rotation.x = -Math.PI / 2;
-    screen.position.set(ac.x, 1.04, ac.z);
-    scene.add(screen);
+    const adm = MAP.ADMIN_SHAPE;
+    const matAdminWall = new THREE.MeshStandardMaterial({ color: 0x7b8994, roughness: 0.5, metalness: 0.22 });
+    const matAdminWallDark = new THREE.MeshStandardMaterial({ color: 0x2b3640, roughness: 0.55, metalness: 0.35 });
+    const matRedChair = new THREE.MeshStandardMaterial({ color: 0xa6293d, roughness: 0.58, metalness: 0.1 });
+    const matRedChairDark = new THREE.MeshStandardMaterial({ color: 0x6f1927, roughness: 0.62 });
+    const matTableTop = new THREE.MeshStandardMaterial({ color: 0x5c6f6d, metalness: 0.35, roughness: 0.42 });
+    const matTableBase = new THREE.MeshStandardMaterial({ color: 0x334042, metalness: 0.48, roughness: 0.45 });
 
-    const holo = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.55, 0.72, 0.45, 16, 1, true),
-      new THREE.MeshBasicMaterial({ color: 0x22d3ee, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
-    );
-    holo.position.set(ac.x, 1.28, ac.z);
-    scene.add(holo);
-    animated.adminHolo = holo;
+    // 9a. Clean Slate-Steel Wall Liners & SE 45° Bevel Wall: (62.0, 39.6) -> (59.6, 42.0)
+    const addAdmLiner = (x, z, len, rotY) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), matAdminWall);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
+    addAdmLiner(56.0, adm.zMin + 0.03, 12.04, 0);               // North wall
+    addAdmLiner(adm.xMin + 0.03, 39.0, 6.04, Math.PI / 2);      // West wall below NW doorway (z = 36..42)
+    addAdmLiner(adm.xMax - 0.03, 35.8, 7.64, -Math.PI / 2);     // East wall above SE bevel (z = 32..39.6)
+    addAdmLiner(54.8, adm.zMax - 0.03, 9.64, Math.PI);          // South wall left of SE bevel (x = 50..59.6)
 
-    const cd = getBox('admin_card_desk');
-    if (cd) {
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(cd.hx * 2, 0.92, cd.hz * 2), matMidSteel);
-      desk.position.set(cd.cx, 0.46, cd.cz);
-      scene.add(desk);
-      const reader = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.5), matDarkSteel);
-      reader.position.set(cd.cx - 0.1, 1.03, cd.cz);
-      scene.add(reader);
-      addChair(cd.cx - 0.9, cd.cz, Math.PI / 2);
+    // SE 45° Corner Bevel Wall: (62.0, 39.6) -> (59.6, 42.0) (midpoint 60.8, 40.8; inward normal -0.707, -0.707 -> rotY = -3*PI/4)
+    {
+      const bevelThick = 0.28;
+      const seBevel = new THREE.Mesh(
+        new THREE.BoxGeometry(3.55, H, bevelThick),
+        [matAdminWallDark, matAdminWallDark, matAdminWallDark, matAdminWallDark, matAdminWall, matAdminWallDark]
+      );
+      seBevel.position.set(60.8 + 0.7071 * (bevelThick / 2), H / 2, 40.8 + 0.7071 * (bevelThick / 2));
+      seBevel.rotation.y = -(3 * Math.PI) / 4;
+      scene.add(seBevel);
+    }
+
+    // 9b. North-West Wi-Fi Upload Panel (right beside NW entrance!)
+    {
+      const wc = document.createElement('canvas');
+      wc.width = 160; wc.height = 128;
+      const wctx = wc.getContext('2d');
+      wctx.fillStyle = '#2b323c';
+      wctx.fillRect(0, 0, 160, 128);
+      wctx.strokeStyle = '#cbd5e1';
+      wctx.lineWidth = 5;
+      [18, 32, 46].forEach(r => {
+        wctx.beginPath(); wctx.arc(80, 86, r, Math.PI * 1.22, Math.PI * 1.78); wctx.stroke();
+      });
+      wctx.fillStyle = '#e2e8f0';
+      wctx.beginPath(); wctx.arc(80, 88, 6, 0, Math.PI * 2); wctx.fill();
+      wctx.fillStyle = '#ef4444';
+      wctx.beginPath(); wctx.arc(136, 108, 6, 0, Math.PI * 2); wctx.fill();
+
+      const wf = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.76, 0.12), matDarkSteel);
+      wf.position.set(51.1, 1.85, adm.zMin + 0.08);
+      scene.add(wf);
+      const wFace = new THREE.Mesh(new THREE.PlaneGeometry(0.8, 0.62), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wc) }));
+      wFace.position.set(51.1, 1.85, adm.zMin + 0.145);
+      scene.add(wFace);
+    }
+
+    // 9c. North Wall 3 Partitioned Green Monitor Workstations + 3 Crimson Swivel Chairs (middle chair rotated sideways!)
+    {
+      function createGreenBoothTexture(variant) {
+        const c = document.createElement('canvas');
+        c.width = 256; c.height = 144;
+        const ctx = c.getContext('2d');
+        ctx.fillStyle = '#14533a';
+        ctx.fillRect(0, 0, 256, 144);
+        ctx.fillStyle = '#5eead4';
+        ctx.fillRect(8, 8, 240, 128);
+        ctx.fillStyle = '#15803d';
+        ctx.strokeStyle = '#065f46';
+        ctx.lineWidth = 3;
+        if (variant === 0) {
+          // Bar chart left + 4 circular gauges right
+          for (let i = 0; i < 8; i++) {
+            const bh = 28 + ((i * 23) % 72);
+            ctx.fillRect(18 + i * 13, 124 - bh, 8, bh);
+          }
+          [[158, 46], [212, 46], [158, 98], [212, 98]].forEach(([gx, gy]) => {
+            ctx.beginPath(); ctx.arc(gx, gy, 20, 0, Math.PI * 2); ctx.stroke();
+            ctx.beginPath(); ctx.moveTo(gx, gy); ctx.lineTo(gx + 12, gy - 10); ctx.stroke();
+          });
+        } else if (variant === 1) {
+          // Data grid panels & text readouts
+          ctx.strokeRect(18, 20, 102, 104);
+          ctx.strokeRect(134, 20, 104, 104);
+          for (let ly = 34; ly <= 108; ly += 14) {
+            ctx.fillRect(26, ly, 82, 6);
+            ctx.fillRect(142, ly, 84, 6);
+          }
+        } else {
+          // Crewmate oval scan + system status circles
+          ctx.beginPath(); ctx.ellipse(68, 72, 28, 42, 0, 0, Math.PI * 2); ctx.stroke();
+          ctx.fillRect(118, 28, 114, 10);
+          ctx.fillRect(118, 48, 92, 8);
+          ctx.beginPath(); ctx.arc(146, 94, 22, 0, Math.PI * 2); ctx.stroke();
+          ctx.beginPath(); ctx.arc(204, 94, 22, 0, Math.PI * 2); ctx.stroke();
+        }
+        return new THREE.CanvasTexture(c);
+      }
+
+      const boothStartX = 52.3;
+      const boothW = 2.4;
+
+      // 4 Dark Vertical Divider Ribs flanking the 3 computer booths!
+      for (let i = 0; i <= 3; i++) {
+        const rx = boothStartX + i * boothW;
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.75, 0.95), matAdminWallDark);
+        rib.position.set(rx, 1.375, adm.zMin + 0.48);
+        scene.add(rib);
+      }
+
+      const addRedSwivelChair = (cx, cz, rotY = 0) => {
+        const cg = new THREE.Group();
+        cg.position.set(cx, 0, cz);
+        cg.rotation.y = rotY;
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.08, 12), matDarkSteel);
+        base.position.y = 0.04;
+        cg.add(base);
+        const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 0.42, 8), matMidSteel);
+        stem.position.y = 0.25;
+        cg.add(stem);
+        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, 0.68), matRedChair);
+        seat.position.y = 0.52;
+        cg.add(seat);
+        const back = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.88, 0.2), matRedChair);
+        back.position.set(0, 0.96, 0.28);
+        cg.add(back);
+        const backTrim = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.12, 0.22), matRedChairDark);
+        backTrim.position.set(0, 1.42, 0.28);
+        cg.add(backTrim);
+        scene.add(cg);
+      };
+
+      for (let i = 0; i < 3; i++) {
+        const bx = boothStartX + (i + 0.5) * boothW;
+        // Recessed workstation desk & keyboard console
+        const desk = new THREE.Mesh(new THREE.BoxGeometry(boothW - 0.18, 0.88, 0.78), matAdminWallDark);
+        desk.position.set(bx, 0.44, adm.zMin + 0.42);
+        scene.add(desk);
+        const kbdStrip = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.05, 0.24), matGlowGreen);
+        kbdStrip.position.set(bx, 0.9, adm.zMin + 0.58);
+        scene.add(kbdStrip);
+
+        // Glowing Mint-Green Wide Monitor
+        const monFrame = new THREE.Mesh(new THREE.BoxGeometry(1.96, 1.08, 0.18), matDarkSteel);
+        monFrame.position.set(bx, 1.66, adm.zMin + 0.2);
+        scene.add(monFrame);
+        const monScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.8, 0.92),
+          new THREE.MeshBasicMaterial({ map: createGreenBoothTexture(i) })
+        );
+        monScreen.position.set(bx, 1.66, adm.zMin + 0.3);
+        scene.add(monScreen);
+
+        // 3 Iconic Red Swivel Chairs — middle chair swiveled sideways just like the photo!
+        const chairRot = i === 1 ? 1.32 : 0;
+        addRedSwivelChair(bx, adm.zMin + 1.38, chairRot);
+      }
+    }
+
+    // 9d. North-East 'O2' Wall Keypad + Silver Diamond-Plate Floor Corner + Vertical Pipe!
+    {
+      // Silver metal floor plate in NE corner (x = 59.7..62.0, z = 32.0..34.4)
+      const dc = document.createElement('canvas');
+      dc.width = 128; dc.height = 128;
+      const dctx = dc.getContext('2d');
+      dctx.fillStyle = '#9aa6b0';
+      dctx.fillRect(0, 0, 128, 128);
+      dctx.fillStyle = '#6c7985';
+      for (let y = 8; y < 128; y += 16) {
+        for (let x = 8; x < 128; x += 16) {
+          dctx.fillRect(x, y, 6, 3);
+          dctx.fillRect(x + 8, y + 8, 3, 6);
+        }
+      }
+      dctx.strokeStyle = '#cbd5e1';
+      dctx.lineWidth = 6;
+      dctx.strokeRect(3, 3, 122, 122);
+      const metalTile = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.3, 2.4),
+        new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(dc), metalness: 0.45, roughness: 0.4 })
+      );
+      metalTile.rotation.x = -Math.PI / 2;
+      metalTile.position.set(60.85, 0.02, 33.2);
+      scene.add(metalTile);
+
+      // Vertical corner pipe
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, H, 14), matLightSteel);
+      pipe.position.set(61.68, H / 2, 32.32);
+      scene.add(pipe);
+
+      // Wall 'O2' Label + Keypad Panel
+      const oc = document.createElement('canvas');
+      oc.width = 160; oc.height = 200;
+      const octx = oc.getContext('2d');
+      octx.fillStyle = '#808d99';
+      octx.fillRect(0, 0, 160, 200);
+      octx.fillStyle = '#f8fafc';
+      octx.font = '900 54px sans-serif';
+      octx.textAlign = 'center'; octx.textBaseline = 'middle';
+      octx.fillText('O₂', 80, 52);
+      octx.fillStyle = '#1e293b';
+      octx.fillRect(36, 98, 88, 84);
+      octx.fillStyle = '#94a3b8';
+      for (let r = 0; r < 3; r++) {
+        for (let c = 0; c < 3; c++) {
+          octx.fillRect(46 + c * 24, 108 + r * 22, 18, 16);
+        }
+      }
+      const o2Panel = new THREE.Mesh(
+        new THREE.PlaneGeometry(1.15, 1.45),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(oc) })
+      );
+      o2Panel.position.set(60.6, 1.75, adm.zMin + 0.08);
+      scene.add(o2Panel);
+    }
+
+    // 9e. Octagonal Darker-Mauve Floor Trim Framing the Iconic Central Admin Map Table!
+    {
+      const cx = 56.0, cz = 37.8;
+      const makeOctShape = (rx, rz, cut) => {
+        const s = new THREE.Shape();
+        s.moveTo(-rx + cut, -rz);
+        s.lineTo(rx - cut, -rz);
+        s.lineTo(rx, -rz + cut);
+        s.lineTo(rx, rz - cut);
+        s.lineTo(rx - cut, rz);
+        s.lineTo(-rx + cut, rz);
+        s.lineTo(-rx, rz - cut);
+        s.lineTo(-rx, -rz + cut);
+        s.closePath();
+        return s;
+      };
+      const outer = makeOctShape(3.65, 2.25, 1.15);
+      const hole = makeOctShape(3.35, 1.98, 1.0);
+      outer.holes.push(hole);
+      const ringGeo = new THREE.ShapeGeometry(outer);
+      ringGeo.rotateX(Math.PI / 2);
+      const ringMesh = new THREE.Mesh(
+        ringGeo,
+        new THREE.MeshBasicMaterial({ color: 0x593a44, side: THREE.DoubleSide })
+      );
+      ringMesh.position.set(cx, 0.018, cz);
+      scene.add(ringMesh);
+    }
+
+    // 9f. Iconic Large Central Admin Map Table (Left Map Button + Center Green Skeld Schematic + Right Card Swipe Reader!)
+    {
+      const tb = getBox('admin_table');
+      if (tb) {
+        const g = new THREE.Group();
+        g.position.set(tb.cx, 0, tb.cz);
+        const w = tb.hx * 2;
+        const d = tb.hz * 2;
+
+        // Heavy slate-steel base pedestal & wide tabletop
+        const base = new THREE.Mesh(new THREE.BoxGeometry(w - 0.35, 0.84, d - 0.28), matTableBase);
+        base.position.y = 0.42;
+        g.add(base);
+
+        const top = new THREE.Mesh(new THREE.BoxGeometry(w, 0.16, d), matTableTop);
+        top.position.y = 0.92;
+        g.add(top);
+
+        // Center Glowing Emerald-Green Skeld Ship Blueprint Screen!
+        const mc = document.createElement('canvas');
+        mc.width = 512; mc.height = 256;
+        const mctx = mc.getContext('2d');
+        mctx.fillStyle = '#15803d';
+        mctx.fillRect(0, 0, 512, 256);
+        // Fine glowing grid
+        mctx.strokeStyle = 'rgba(134, 239, 172, 0.28)';
+        mctx.lineWidth = 2;
+        for (let x = 0; x <= 512; x += 24) { mctx.beginPath(); mctx.moveTo(x, 0); mctx.lineTo(x, 256); mctx.stroke(); }
+        for (let y = 0; y <= 256; y += 24) { mctx.beginPath(); mctx.moveTo(0, y); mctx.lineTo(512, y); mctx.stroke(); }
+        // Crisp glowing Skeld ship schematic outline!
+        mctx.strokeStyle = '#dcfce7';
+        mctx.lineWidth = 5;
+        // Cafeteria octagon
+        mctx.strokeRect(216, 40, 86, 72);
+        // Upper/Lower Engine + Reactor + Security
+        mctx.strokeRect(110, 44, 56, 44);
+        mctx.strokeRect(56, 98, 42, 62);
+        mctx.strokeRect(110, 166, 56, 46);
+        mctx.strokeRect(142, 114, 38, 34);
+        // MedBay + Electrical + Storage + Admin
+        mctx.strokeRect(174, 88, 36, 44);
+        mctx.strokeRect(178, 154, 42, 42);
+        mctx.strokeRect(226, 146, 62, 66);
+        mctx.strokeRect(298, 118, 52, 42);
+        // Weapons + O2 + Nav + Shields + Comms
+        mctx.strokeRect(326, 44, 52, 56);
+        mctx.strokeRect(334, 108, 32, 34);
+        mctx.strokeRect(416, 104, 42, 48);
+        mctx.strokeRect(344, 158, 50, 44);
+        mctx.strokeRect(300, 186, 40, 32);
+
+        const mapScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(2.35, 1.24),
+          new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mc) })
+        );
+        mapScreen.rotation.x = -Math.PI / 2;
+        mapScreen.position.set(0, 1.01, 0);
+        g.add(mapScreen);
+
+        // Subtle animated green-cyan hologram shimmer above the ship blueprint
+        const holo = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.65, 0.85, 0.36, 18, 1, true),
+          new THREE.MeshBasicMaterial({ color: 0x4ade80, transparent: true, opacity: 0.16, side: THREE.DoubleSide })
+        );
+        holo.position.set(0, 1.22, 0);
+        g.add(holo);
+        animated.adminHolo = holo;
+
+        // Left End of Table: Admin Live Map Activation Console (grey pad + bright green button!)
+        const leftUnit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.08, 1.26), matDarkSteel);
+        leftUnit.position.set(-1.62, 1.03, 0);
+        g.add(leftUnit);
+        const leftPad = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.62), matLightSteel);
+        leftPad.position.set(-1.62, 1.08, -0.24);
+        g.add(leftPad);
+        const leftGreenBtn = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.44), matGlowGreen);
+        leftGreenBtn.position.set(-1.62, 1.09, 0.34);
+        g.add(leftGreenBtn);
+
+        // Right End of Table: Card Swipe Terminal (keypad + dark card slot + green/red LEDs!)
+        const rightUnit = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.14, 1.24), matDarkSteel);
+        rightUnit.position.set(1.62, 1.05, 0);
+        g.add(rightUnit);
+        const cardSlot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.56), matMidSteel);
+        cardSlot.position.set(1.76, 1.16, -0.22);
+        g.add(cardSlot);
+        const cardLedG = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), matGlowGreen);
+        cardLedG.position.set(1.52, 1.15, 0.38);
+        g.add(cardLedG);
+        const cardLedR = new THREE.Mesh(new THREE.SphereGeometry(0.045, 8, 8), matGlowRed);
+        cardLedR.position.set(1.52, 1.15, 0.22);
+        g.add(cardLedR);
+
+        scene.add(g);
+      }
     }
   }
 

@@ -40,11 +40,11 @@
     '#RRRR#..#MMMMMMMM####..########OOOO#..######', // 13 (MedBay SE 45-deg scanner alcove cols 9..16!)
     '#RRRR...#MMMMMMMM####..########OOOO.....NNN#', // 14
     '#RRRR...#############..########OOOO.....NNN#', // 15 (Solid '#' separates MedBay & Security!)
-    '#RRRR#...SSSS########..###AAAAAA####..##NNN#', // 16
-    '#RRRR#...SSSS########..###AAAAAA####..##NNN#', // 17
-    '#RRRR#..#SSSS########.....AAAAAA####..##NNN#', // 18
-    '######..#SSSS########.....AAAAAA####..######', // 19
-    '######..#############..#############..######', // 20
+    '#RRRR#...SSSS########....AAAAAA#####..##NNN#', // 16 (Admin NW entrance cols 23..24 -> cols 25..30!)
+    '#RRRR#...SSSS########....AAAAAA#####..##NNN#', // 17
+    '#RRRR#..#SSSS########..##AAAAAA#####..##NNN#', // 18
+    '######..#SSSS########..##AAAAAA#####..######', // 19
+    '######..#############..##AAAAAA#####..######', // 20 (Admin lower bay with SE 45-deg bevel!)
     '######..#############..#############..######', // 21
     '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHH####', // 22 (Storage cols 19..28 with NW 45-deg diagonal!)
     '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 23
@@ -176,6 +176,25 @@
     return false;
   }
 
+  // Exact Photo-Accurate Admin Polygon (NW doorway + SE 45° beveled corner!)
+  // Bounding box: x in [50, 62], z in [32, 42] (cols 25..30, rows 16..20)
+  // SE 45° bevel: (62.0, 39.6) -> (59.6, 42.0) => interior satisfies x + z <= 101.6
+  const ADMIN_SHAPE = {
+    xMin: 25.0 * TILE_SIZE,      // 50.0
+    xMax: 31.0 * TILE_SIZE,      // 62.0
+    zMin: 16.0 * TILE_SIZE,      // 32.0
+    zMax: 21.0 * TILE_SIZE,      // 42.0
+    seSumLimit: 101.6            // x + z <= 101.6
+  };
+
+  function isOutsideAdminShape(x, z) {
+    const a = ADMIN_SHAPE;
+    if (x >= a.xMin && x <= a.xMax && z >= a.zMin && z <= a.zMax) {
+      if (x + z > a.seSumLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#4c4135', accent: '#fbbf24', center: tileToWorld(7.0, 2.5) },
@@ -183,7 +202,7 @@
     W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#cfc9b8', accent: '#4ade80', center: { x: 73.8, z: 11.2 } },
     R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#353e59', accent: '#38bdf8', center: tileToWorld(2.5, 14.5) },
     S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#37384f', accent: '#818cf8', center: tileToWorld(10.5, 17.5) },
-    A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#30494f', accent: '#22d3ee', center: tileToWorld(28.5, 17.5) },
+    A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#7c5460', accent: '#34d399', center: { x: 56.0, z: 37.2 } },
     O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(32.5, 13.5) },
     N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#2a3954', accent: '#60a5fa', center: tileToWorld(41.0, 16.0) },
     D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#4c4135', accent: '#f59e0b', center: tileToWorld(7.0, 25.0) },
@@ -337,11 +356,11 @@
     radius: 2.9
   };
 
-  // Admin Map Table console
+  // Admin Map Table console (left side of large central Admin Table!)
   const ADMIN_CONSOLE = {
     room: 'A',
-    pos: tileToWorld(28.5, 17.8),
-    radius: 2.5
+    pos: { x: 54.4, z: 37.8 },
+    radius: 2.8
   };
 
   // Spawn ring around Cafeteria central booth table (r = 3.15m, clear of central 1.9m booth & 4 outer tables!)
@@ -366,7 +385,7 @@
     { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(16.6, 22.4) },
     { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: tileToWorld(5.3, 27.6) },
     { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: { x: 45.2, z: 58.4 } },
-    { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: tileToWorld(30.8, 17.0) },
+    { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: { x: 57.6, z: 37.8 } },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(31.5, 12.4) },
     { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: tileToWorld(41.4, 16.0) },
     { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(33.0, 30.2) },
@@ -386,7 +405,7 @@
     { id: 'v_react_d', network: 'C', room: 'R', label: '원자로 하단 벤트', pos: tileToWorld(3.8, 17.6) },
 
     { id: 'v_cafe', network: 'D', room: 'C', label: '식당 벤트', pos: { x: CAFETERIA_OCTAGON.cx + 9.2, z: CAFETERIA_OCTAGON.cz + 3.2 } },
-    { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: tileToWorld(26.6, 16.4) },
+    { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: { x: 51.4, z: 40.6 } },
     { id: 'v_weap', network: 'D', room: 'W', label: '무기고 벤트', pos: { x: 72.1, z: 5.0 } },
     { id: 'v_nav', network: 'D', room: 'N', label: '항해실 벤트', pos: tileToWorld(40.4, 17.8) },
     { id: 'v_shield', network: 'D', room: 'H', label: '실드 벤트', pos: tileToWorld(35.0, 22.6) }
@@ -462,7 +481,7 @@
       desc: '산소실과 관리실 2곳 모두에서 산소 공급을 복구하세요!',
       panels: [
         { id: 'o2_room', room: 'O', label: '산소실 제어판', pos: tileToWorld(33.6, 12.6) },
-        { id: 'o2_admin', room: 'A', label: '관리실 산소 제어판', pos: tileToWorld(26.8, 19.2) }
+        { id: 'o2_admin', room: 'A', label: '관리실 산소 제어판', pos: { x: 60.8, z: 33.1 } }
       ]
     }
   };
@@ -515,9 +534,9 @@
     { id: 'stor_nw_barrels', cx: 39.25, cz: 46.6, hx: 0.9, hz: 1.25 },
     { id: 'stor_nw_crate', cx: 41.05, cz: 44.85, hx: 0.62, hz: 0.62 },
 
-    // Admin central map table + Card swipe desk
-    boxAt('admin_table', 28.5, 17.8, 1.65, 1.15),
-    boxAt('admin_card_desk', 31.1, 17.0, 0.85, 1.3),
+    // Admin large central Map Table + North 3-station computer desk bank (exact photo layout!)
+    { id: 'admin_table', cx: 56.0, cz: 37.8, hx: 2.2, hz: 0.96 },
+    { id: 'admin_north_desks', cx: 55.9, cz: 32.55, hx: 3.65, hz: 0.55 },
 
     // Weapons 3 Recessed Pipe Pits bordered by Crimson Safety Handrails (walkway only!)
     { id: 'weap_pit_nw', cx: 68.1, cz: 6.6, hx: 2.1, hz: 4.6 },
@@ -638,6 +657,8 @@
     const stor = STORAGE_SHAPE;
     const storNwMin = stor.nwSumLimit + radius * Math.SQRT2;
     const storSwMax = stor.swDiffLimit - radius * Math.SQRT2;
+    const adm = ADMIN_SHAPE;
+    const admSeMax = adm.seSumLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -732,6 +753,15 @@
         }
       }
 
+      // 4e. Admin SE 45° Corner Bevel Wall
+      if (nx >= adm.xMin && nx <= adm.xMax && nz >= adm.zMin && nz <= adm.zMax) {
+        if (nx + nz > admSeMax) {
+          const excess = ((nx + nz) - admSeMax) * 0.5;
+          nx -= excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -767,7 +797,8 @@
         isOutsideCafeteriaOctagon(px, pz) ||
         isOutsideMedBayShape(px, pz) ||
         isOutsideWeaponsShape(px, pz) ||
-        isOutsideStorageShape(px, pz)
+        isOutsideStorageShape(px, pz) ||
+        isOutsideAdminShape(px, pz)
       ) {
         return false;
       }
@@ -803,7 +834,8 @@
           isOutsideCafeteriaOctagon(wp.x, wp.z) ||
           isOutsideMedBayShape(wp.x, wp.z) ||
           isOutsideWeaponsShape(wp.x, wp.z) ||
-          isOutsideStorageShape(wp.x, wp.z)
+          isOutsideStorageShape(wp.x, wp.z) ||
+          isOutsideAdminShape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -839,6 +871,7 @@
     MEDBAY_SHAPE,
     WEAPONS_SHAPE,
     STORAGE_SHAPE,
+    ADMIN_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -861,6 +894,7 @@
     isOutsideMedBayShape,
     isOutsideWeaponsShape,
     isOutsideStorageShape,
+    isOutsideAdminShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

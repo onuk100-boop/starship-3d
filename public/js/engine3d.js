@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261224f';
+import { buildSkeldDetails } from './shipProps.js?v=20261224g';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -61,6 +61,7 @@ export class SpaceshipEngine3D {
     this.cafeFloorTex = this.createCafeteriaDiamondFloorTexture();
     this.medFloorTex = this.createMedBayFloorTexture();
     this.storFloorTex = this.createStorageFloorTexture();
+    this.adminFloorTex = this.createAdminCarpetTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -308,6 +309,32 @@ export class SpaceshipEngine3D {
     ctx.lineWidth = 3;
     ctx.strokeRect(20, 20, 216, 216);
 
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createAdminCarpetTexture() {
+    // Signature Skeld Admin warm dusty-mauve/plum matte carpet texture!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#7e5662';
+    ctx.fillRect(0, 0, 256, 256);
+    // Very fine woven carpet grain (clean matte look matching the photo!)
+    for (let y = 0; y < 256; y += 4) {
+      for (let x = 0; x < 256; x += 4) {
+        if ((x + y) % 8 === 0) {
+          ctx.fillStyle = 'rgba(255, 255, 255, 0.025)';
+          ctx.fillRect(x, y, 2, 2);
+        } else {
+          ctx.fillStyle = 'rgba(0, 0, 0, 0.03)';
+          ctx.fillRect(x, y, 2, 2);
+        }
+      }
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -883,6 +910,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.76,
                 metalness: 0.1
               });
+            } else if (ch === 'A') {
+              // Signature Skeld Admin warm dusty-mauve/plum carpet floor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.adminFloorTex,
+                roughness: 0.92,
+                metalness: 0.02
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1068,8 +1102,8 @@ export class SpaceshipEngine3D {
           prong.rotation.y = -ang;
           g.add(prong);
         }
-      } else if (t.id === 'weap_ast' || t.id === 'stor_fuel') {
-        // Custom Gunner Chair (Weapons) & Red Fuel Can (Storage) built in shipProps.js!
+      } else if (t.id === 'weap_ast' || t.id === 'stor_fuel' || t.id === 'admin_card') {
+        // Custom Gunner Chair (Weapons), Red Fuel Can (Storage) & Admin Table Card Reader built in shipProps.js!
       } else {
         const stand = new THREE.Mesh(
           new THREE.BoxGeometry(0.72, 1.25, 0.52),
@@ -1175,20 +1209,23 @@ export class SpaceshipEngine3D {
         const sg = new THREE.Group();
         sg.position.set(pn.pos.x, 0, pn.pos.z);
 
-        const panelColor = sDef.id === 'lights' ? 0x854d0e : sDef.id === 'o2' ? 0x14532d : 0x7f1d1d;
-        const panel = new THREE.Mesh(
-          new THREE.BoxGeometry(0.8, 1.45, 0.5),
-          new THREE.MeshStandardMaterial({ color: panelColor, metalness: 0.4, roughness: 0.4 })
-        );
-        panel.position.y = 0.725;
-        sg.add(panel);
+        if (pn.id !== 'o2_admin') {
+          // o2_admin uses the wall-mounted O2 keypad in Admin built in shipProps.js!
+          const panelColor = sDef.id === 'lights' ? 0x854d0e : sDef.id === 'o2' ? 0x14532d : 0x7f1d1d;
+          const panel = new THREE.Mesh(
+            new THREE.BoxGeometry(0.8, 1.45, 0.5),
+            new THREE.MeshStandardMaterial({ color: panelColor, metalness: 0.4, roughness: 0.4 })
+          );
+          panel.position.y = 0.725;
+          sg.add(panel);
 
-        const screenMat = new THREE.MeshBasicMaterial({
-          color: sDef.id === 'lights' ? 0xfacc15 : sDef.id === 'o2' ? 0x4ade80 : 0xef4444
-        });
-        const screen = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.54), screenMat);
-        screen.position.y = 1.08;
-        sg.add(screen);
+          const screenMat = new THREE.MeshBasicMaterial({
+            color: sDef.id === 'lights' ? 0xfacc15 : sDef.id === 'o2' ? 0x4ade80 : 0xef4444
+          });
+          const screen = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, 0.54), screenMat);
+          screen.position.y = 1.08;
+          sg.add(screen);
+        }
 
         const beacon = new THREE.Mesh(
           new THREE.SphereGeometry(0.32, 12, 12),
@@ -1203,28 +1240,13 @@ export class SpaceshipEngine3D {
       }
     }
 
-    // 9. Admin Map Table Console (shows anonymous live room occupancy!)
+    // 9. Admin Map Table floating label (the photo-accurate large Admin Map Table is built in shipProps.js!)
     if (MAP.ADMIN_CONSOLE) {
       const ac = MAP.ADMIN_CONSOLE;
-      const ag = new THREE.Group();
-      ag.position.set(ac.pos.x, 0, ac.pos.z);
-      const base = new THREE.Mesh(
-        new THREE.BoxGeometry(1.5, 0.95, 1.0),
-        new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.45, roughness: 0.4 })
-      );
-      base.position.y = 0.475;
-      ag.add(base);
-      const top = new THREE.Mesh(
-        new THREE.BoxGeometry(1.36, 0.08, 0.86),
-        new THREE.MeshBasicMaterial({ color: 0x06b6d4 })
-      );
-      top.position.y = 0.99;
-      ag.add(top);
-      const sign = this.createTextSprite('인원 지도', 'LIVE MAP', 'rgba(8,51,68,0.88)', '#a5f3fc', '#22d3ee');
-      sign.position.set(0, 1.95, 0);
-      sign.scale.set(1.8, 0.5, 1);
-      ag.add(sign);
-      this.scene.add(ag);
+      const sign = this.createTextSprite('인원 지도', 'LIVE MAP', 'rgba(6,78,59,0.88)', '#a7f3d0', '#34d399');
+      sign.position.set(ac.pos.x, 1.95, ac.pos.z);
+      sign.scale.set(1.65, 0.46, 1);
+      this.scene.add(sign);
     }
   }
 
