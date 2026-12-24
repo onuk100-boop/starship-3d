@@ -46,17 +46,17 @@
     '######..#SSSS########..##AAAAAA#####..######', // 19
     '######..#############..##AAAAAA#####..######', // 20 (Admin lower bay with SE 45-deg bevel!)
     '######..#############..#############..######', // 21
-    '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHH####', // 22 (Storage cols 19..28 with NW 45-deg diagonal!)
+    '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Shields cols 34..40 with NW 45-deg light pylon wall!)
     '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 23
     '####DDDDDDD###LLLL#TTTTTTTTTT#####HHHHHHH###', // 24
-    '####DDDDDDD###LLLL#TTTTTTTTTT.....HHHHHHH###', // 25
-    '####DDDDDDD####..##TTTTTTTTTT.....HHHHHH####', // 26
-    '####DDDDDDD........TTTTTTTTTT##..###########', // 27
-    '####DDDDDDD........TTTTTTTTTT##KKKKK########', // 28
-    '###################TTTTTTTTTT##KKKKK########', // 29
-    '###################TTTTTTTTTT##KKKKK########', // 30
-    '###################TTTTTTTTTT###############', // 31
-    '###################TTTTTTTTTT###############', // 32 (Storage SW 45-deg diagonal cuts bottom-left!)
+    '####DDDDDDD###LLLL#TTTTTTTTTT.....HHHHHHH###', // 25 (Shields West entrance rows 25..26!)
+    '####DDDDDDD####..##TTTTTTTTTT.....HHHHHHH###', // 26
+    '####DDDDDDD........TTTTTTTTTT##..#HHHHHHH###', // 27 (Comms neck cols 31..32, col 33='#', Shields cols 34..40!)
+    '####DDDDDDD........TTTTTTTTTT##..#HHHHHHH###', // 28 (Shields lower alcove + SE 45-deg hull wall!)
+    '###################TTTTTTTTTT##..###########', // 29 (Solid '#' below Shields!)
+    '###################TTTTTTTTTT##KKKKK########', // 30 (Comms cols 31..35, rows 30..32!)
+    '###################TTTTTTTTTT##KKKKK########', // 31
+    '###################TTTTTTTTTT##KKKKK########', // 32
     '############################################'  // 33
   ];
 
@@ -195,6 +195,28 @@
     return false;
   }
 
+  // Exact Photo-Accurate Shields Polygon (NW 45° 4-pylon corner + long SE 45° hull slope!)
+  // Bounding box: x in [68, 82], z in [44, 58] (cols 34..40, rows 22..28)
+  // NW 45° diagonal: (68.0, 48.2) -> (72.2, 44.0) => interior satisfies x + z >= 116.2
+  // SE 45° diagonal: (82.0, 52.4) -> (76.4, 58.0) => interior satisfies x + z <= 134.4
+  const SHIELDS_SHAPE = {
+    xMin: 34.0 * TILE_SIZE,      // 68.0
+    xMax: 41.0 * TILE_SIZE,      // 82.0
+    zMin: 22.0 * TILE_SIZE,      // 44.0
+    zMax: 29.0 * TILE_SIZE,      // 58.0
+    nwSumLimit: 116.2,           // x + z >= 116.2
+    seSumLimit: 134.4            // x + z <= 134.4
+  };
+
+  function isOutsideShieldsShape(x, z) {
+    const sh = SHIELDS_SHAPE;
+    if (x >= sh.xMin && x <= sh.xMax && z >= sh.zMin && z <= sh.zMax) {
+      if (x + z < sh.nwSumLimit) return true;
+      if (x + z > sh.seSumLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#4c4135', accent: '#fbbf24', center: tileToWorld(7.0, 2.5) },
@@ -208,8 +230,8 @@
     D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#4c4135', accent: '#f59e0b', center: tileToWorld(7.0, 25.0) },
     L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#4d462b', accent: '#facc15', center: tileToWorld(15.0, 23.5) },
     T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#525866', accent: '#eab308', center: tileToWorld(23.5, 27.0) },
-    K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(33.0, 29.0) },
-    H: { id: 'H', name: '실드', eng: 'SHIELDS', floorColor: '#473e30', accent: '#facc15', center: tileToWorld(37.0, 24.0) },
+    K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(33.0, 31.0) },
+    H: { id: 'H', name: '실드', eng: 'SHIELDS', floorColor: '#cfc9b8', accent: '#facc15', center: { x: 74.8, z: 51.4 } },
     '.': { id: '.', name: '복도', eng: 'HALLWAY', floorColor: '#2c3444', accent: '#94a3b8', center: tileToWorld(21.5, 16.0) }
   };
 
@@ -388,8 +410,8 @@
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: { x: 57.6, z: 37.8 } },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(31.5, 12.4) },
     { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: tileToWorld(41.4, 16.0) },
-    { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(33.0, 30.2) },
-    { id: 'shields_prime', type: 'sequence', room: 'H', title: '방어막 가동 (실드)', pos: tileToWorld(39.0, 24.0) }
+    { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(33.0, 32.0) },
+    { id: 'shields_prime', type: 'sequence', room: 'H', title: '방어막 가동 (실드)', pos: { x: 70.5, z: 56.9 } }
   ];
 
   // Authentic Skeld 4 Vent Networks (Cafeteria vent sits at SE floor just like the photo!)
@@ -408,7 +430,7 @@
     { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: { x: 51.4, z: 40.6 } },
     { id: 'v_weap', network: 'D', room: 'W', label: '무기고 벤트', pos: { x: 72.1, z: 5.0 } },
     { id: 'v_nav', network: 'D', room: 'N', label: '항해실 벤트', pos: tileToWorld(40.4, 17.8) },
-    { id: 'v_shield', network: 'D', room: 'H', label: '실드 벤트', pos: tileToWorld(35.0, 22.6) }
+    { id: 'v_shield', network: 'D', room: 'H', label: '실드 벤트', pos: { x: 74.8, z: 56.6 } }
   ];
 
   // Security Room CCTV console & 4 hallway cameras
@@ -549,13 +571,15 @@
     // Navigation steering console & cockpit instrument bank
     boxAt('nav_helm', 41.8, 16.0, 0.9, 2.2),
 
-    // Shields generator panel bank
-    boxAt('shields_gen', 39.2, 24.0, 0.85, 1.8),
+    // Shields 3 Sunken Golden-Circuit Pits bordered by Crimson Handrails (walkway only!)
+    { id: 'shields_pit_nw', cx: 70.0, cz: 46.9, hx: 2.0, hz: 2.9 },
+    { id: 'shields_pit_sw', cx: 70.1, cz: 54.7, hx: 2.1, hz: 1.1 },
+    { id: 'shields_pit_e', cx: 79.8, cz: 51.9, hx: 2.2, hz: 5.7 },
 
     // Comms radio desk + dual server towers
-    boxAt('comms_desk', 33.0, 30.2, 1.6, 0.75),
-    boxAt('comms_tower_w', 31.4, 30.1, 0.95, 0.9),
-    boxAt('comms_tower_e', 34.8, 30.1, 0.95, 0.9)
+    boxAt('comms_desk', 33.0, 32.0, 1.6, 0.75),
+    boxAt('comms_tower_w', 31.4, 31.9, 0.95, 0.9),
+    boxAt('comms_tower_e', 34.8, 31.9, 0.95, 0.9)
   ];
 
   const COLORS = [
@@ -659,6 +683,9 @@
     const storSwMax = stor.swDiffLimit - radius * Math.SQRT2;
     const adm = ADMIN_SHAPE;
     const admSeMax = adm.seSumLimit - radius * Math.SQRT2;
+    const shd = SHIELDS_SHAPE;
+    const shdNwMin = shd.nwSumLimit + radius * Math.SQRT2;
+    const shdSeMax = shd.seSumLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -762,6 +789,20 @@
         }
       }
 
+      // 4f. Shields NW 45° Light-Pylon Wall & SE 45° Hull Slope Wall
+      if (nx >= shd.xMin && nx <= shd.xMax && nz >= shd.zMin && nz <= shd.zMax) {
+        if (nx + nz < shdNwMin) {
+          const excess = (shdNwMin - (nx + nz)) * 0.5;
+          nx += excess;
+          nz += excess;
+        }
+        if (nx + nz > shdSeMax) {
+          const excess = ((nx + nz) - shdSeMax) * 0.5;
+          nx -= excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -798,7 +839,8 @@
         isOutsideMedBayShape(px, pz) ||
         isOutsideWeaponsShape(px, pz) ||
         isOutsideStorageShape(px, pz) ||
-        isOutsideAdminShape(px, pz)
+        isOutsideAdminShape(px, pz) ||
+        isOutsideShieldsShape(px, pz)
       ) {
         return false;
       }
@@ -835,7 +877,8 @@
           isOutsideMedBayShape(wp.x, wp.z) ||
           isOutsideWeaponsShape(wp.x, wp.z) ||
           isOutsideStorageShape(wp.x, wp.z) ||
-          isOutsideAdminShape(wp.x, wp.z)
+          isOutsideAdminShape(wp.x, wp.z) ||
+          isOutsideShieldsShape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -872,6 +915,7 @@
     WEAPONS_SHAPE,
     STORAGE_SHAPE,
     ADMIN_SHAPE,
+    SHIELDS_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -895,6 +939,7 @@
     isOutsideWeaponsShape,
     isOutsideStorageShape,
     isOutsideAdminShape,
+    isOutsideShieldsShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

@@ -2183,30 +2183,257 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 13. SHIELDS (실드 — 7 Glowing Hex Shield Panels + Space Window) =================
+  // ================= 13. SHIELDS (보호막 제어실 — Photo-Accurate Cream Emblem Deck + Golden Circuit Pits + Red Rails + 7 Glowing Pylons!) =================
   {
-    const sg = getBox('shields_gen');
-    if (sg) {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(sg.hx * 2, 1.05, sg.hz * 2), matDarkSteel);
-      base.position.set(sg.cx, 0.525, sg.cz);
-      scene.add(base);
+    const sh = MAP.SHIELDS_SHAPE;
+    const matShTan = new THREE.MeshStandardMaterial({ color: 0x8f8877, roughness: 0.6, metalness: 0.14 });
+    const matShDark = new THREE.MeshStandardMaterial({ color: 0x26313a, roughness: 0.55, metalness: 0.38 });
+    const matShRail = new THREE.MeshStandardMaterial({ color: 0xa6323a, metalness: 0.45, roughness: 0.36 });
+    const matShBulb = new THREE.MeshStandardMaterial({
+      color: 0xfffbeb,
+      emissive: 0xfef08a,
+      emissiveIntensity: 1.15,
+      roughness: 0.15
+    });
+    const matShHalo = new THREE.MeshBasicMaterial({
+      color: 0xfde047,
+      transparent: true,
+      opacity: 0.22,
+      depthWrite: false
+    });
 
-      const hexPositions = [
-        [0, 0], [0, 0.62], [0, -0.62],
-        [0.54, 0.31], [0.54, -0.31], [-0.54, 0.31], [-0.54, -0.31]
-      ];
-      hexPositions.forEach(([dz, dy], i) => {
-        const hex = new THREE.Mesh(
-          new THREE.CylinderGeometry(0.28, 0.28, 0.14, 6),
-          new THREE.MeshBasicMaterial({ color: i % 2 === 0 ? 0xfef08a : 0xfacc15 })
-        );
-        hex.rotation.z = Math.PI / 2;
-        hex.position.set(sg.cx + 0.45, 1.9 + dy, sg.cz + dz);
-        scene.add(hex);
-        animated.shieldHexes.push(hex);
-      });
+    // 13a. Warm Tan Wall Liners + NW 45° Light-Pylon Wall + Long SE 45° Hull Slope Wall!
+    const addShLiner = (x, z, len, rotY, mat = matShTan) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
+    addShLiner(79.0, sh.zMin + 0.03, 6.04, 0);               // North wall right of doorway (x = 76..82)
+    addShLiner(sh.xMax - 0.03, 48.2, 8.44, -Math.PI / 2);    // East wall above SE diagonal (z = 44..52.4)
+    addShLiner(72.2, sh.zMax - 0.03, 8.44, Math.PI, matShDark); // South wall left of SE diagonal (x = 68..76.4)
+    addShLiner(sh.xMin + 0.03, 56.0, 4.04, Math.PI / 2, matShDark); // West wall below doorway (z = 54..58)
+
+    // NW 45° Diagonal Wall: (68.0, 48.2) -> (72.2, 44.0) (midpoint 70.1, 46.1; rotY = +PI/4)
+    {
+      const thick = 0.28;
+      const nwWall = new THREE.Mesh(
+        new THREE.BoxGeometry(6.1, H, thick),
+        [matShDark, matShDark, matShDark, matShDark, matShTan, matShDark]
+      );
+      nwWall.position.set(70.1 - 0.7071 * (thick / 2), H / 2, 46.1 - 0.7071 * (thick / 2));
+      nwWall.rotation.y = Math.PI / 4;
+      scene.add(nwWall);
     }
-    addSpaceWindow(tw(37.0, 26.5).x, 2.0, 26.96 * T, 5.2, 1.55, Math.PI, texSpace);
+
+    // Long SE 45° Diagonal Hull Wall: (82.0, 52.4) -> (76.4, 58.0) (midpoint 79.2, 55.2; rotY = -3*PI/4)
+    {
+      const thick = 0.28;
+      const seWall = new THREE.Mesh(
+        new THREE.BoxGeometry(8.1, H, thick),
+        [matShDark, matShDark, matShDark, matShDark, matShDark, matShDark]
+      );
+      seWall.position.set(79.2 + 0.7071 * (thick / 2), H / 2, 55.2 + 0.7071 * (thick / 2));
+      seWall.rotation.y = -(3 * Math.PI) / 4;
+      scene.add(seWall);
+    }
+
+    // 13b. North-East Divert-Power Wall Panel + Copper Conduit Pipe (exact top-right photo detail!)
+    {
+      const pFrame = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.62, 0.12), matDarkSteel);
+      pFrame.position.set(78.6, 1.82, sh.zMin + 0.08);
+      scene.add(pFrame);
+      const pFace = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.48, 0.14), matLightSteel);
+      pFace.position.set(78.6, 1.82, sh.zMin + 0.09);
+      scene.add(pFace);
+      const copper = new THREE.MeshStandardMaterial({ color: 0xb4693a, metalness: 0.65, roughness: 0.35 });
+      const pipeUp = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.8, 8), copper);
+      pipeUp.position.set(79.22, 2.72, sh.zMin + 0.1);
+      scene.add(pipeUp);
+      const pipeIn = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.28, 8), copper);
+      pipeIn.rotation.z = Math.PI / 2;
+      pipeIn.position.set(79.1, 1.82, sh.zMin + 0.1);
+      scene.add(pipeIn);
+    }
+
+    // 13c. Raised Warm Cream/Beige Walkway Deck + Iconic Center Engraved Hexagonal Shield Crystal Emblem!
+    {
+      const dc = document.createElement('canvas');
+      dc.width = 256; dc.height = 256;
+      const dctx = dc.getContext('2d');
+      dctx.fillStyle = '#cfc9b8';
+      dctx.fillRect(0, 0, 256, 256);
+      dctx.strokeStyle = 'rgba(120, 113, 98, 0.22)';
+      dctx.lineWidth = 3;
+      for (let x = 0; x <= 256; x += 32) {
+        dctx.beginPath(); dctx.moveTo(x, 0); dctx.lineTo(x, 256); dctx.stroke();
+      }
+      const deckTex = new THREE.CanvasTexture(dc);
+      deckTex.wrapS = THREE.RepeatWrapping;
+      deckTex.wrapT = THREE.RepeatWrapping;
+      deckTex.repeat.set(0.5, 0.5);
+      const matCream = new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.65, metalness: 0.08 });
+      const matEdge = new THREE.MeshStandardMaterial({ color: 0x5c5749, roughness: 0.6, metalness: 0.3 });
+
+      // Single clean 2D shape tracing the walkable cream deck around the 3 sunken golden-circuit pits!
+      const deckShape = new THREE.Shape();
+      deckShape.moveTo(72.0, 44.0);
+      deckShape.lineTo(82.0, 44.0);
+      deckShape.lineTo(82.0, 46.2);
+      deckShape.lineTo(77.6, 46.2);
+      deckShape.lineTo(77.6, 56.8);
+      deckShape.lineTo(76.4, 58.0);
+      deckShape.lineTo(68.0, 58.0);
+      deckShape.lineTo(68.0, 55.8);
+      deckShape.lineTo(72.2, 55.8);
+      deckShape.lineTo(72.2, 53.6);
+      deckShape.lineTo(68.0, 53.6);
+      deckShape.lineTo(68.0, 49.8);
+      deckShape.lineTo(72.0, 49.8);
+      deckShape.closePath();
+
+      const deckGeo = new THREE.ExtrudeGeometry(deckShape, { depth: 0.028, bevelEnabled: false });
+      deckGeo.rotateX(Math.PI / 2);
+      const deckMesh = new THREE.Mesh(deckGeo, [matCream, matEdge]);
+      deckMesh.position.y = 0.032;
+      scene.add(deckMesh);
+
+      // Iconic Center Circular Emblem with Engraved Hexagonal Shield Crystal (exact photo centerpiece!)
+      const ec = document.createElement('canvas');
+      ec.width = 512; ec.height = 512;
+      const ectx = ec.getContext('2d');
+      ectx.clearRect(0, 0, 512, 512);
+      ectx.strokeStyle = 'rgba(138, 130, 112, 0.65)';
+      ectx.lineWidth = 9;
+      // Outer circular plaza ring
+      ectx.beginPath(); ectx.arc(256, 256, 236, 0, Math.PI * 2); ectx.stroke();
+      // Large vertical hexagon shield emblem
+      const hexPts = [];
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3 - Math.PI / 2;
+        hexPts.push([256 + Math.cos(a) * 168, 256 + Math.sin(a) * 185]);
+      }
+      ectx.beginPath();
+      hexPts.forEach(([x, y], i) => (i === 0 ? ectx.moveTo(x, y) : ectx.lineTo(x, y)));
+      ectx.closePath();
+      ectx.stroke();
+      // Inner faceted diamond/hexagon crystal lines (exact photo motif!)
+      const innerPts = [
+        [256, 174], [326, 214], [326, 298], [256, 338], [186, 298], [186, 214]
+      ];
+      ectx.lineWidth = 7;
+      ectx.beginPath();
+      innerPts.forEach(([x, y], i) => (i === 0 ? ectx.moveTo(x, y) : ectx.lineTo(x, y)));
+      ectx.closePath();
+      ectx.stroke();
+      // Facet spokes connecting outer hex vertices to inner crystal
+      ectx.beginPath();
+      ectx.moveTo(hexPts[0][0], hexPts[0][1]); ectx.lineTo(innerPts[1][0], innerPts[1][1]);
+      ectx.moveTo(hexPts[0][0], hexPts[0][1]); ectx.lineTo(innerPts[5][0], innerPts[5][1]);
+      ectx.moveTo(hexPts[3][0], hexPts[3][1]); ectx.lineTo(innerPts[2][0], innerPts[2][1]);
+      ectx.moveTo(hexPts[3][0], hexPts[3][1]); ectx.lineTo(innerPts[4][0], innerPts[4][1]);
+      ectx.stroke();
+
+      const emblem = new THREE.Mesh(
+        new THREE.PlaneGeometry(5.6, 5.6),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec), transparent: true, depthWrite: false })
+      );
+      emblem.rotation.x = -Math.PI / 2;
+      emblem.position.set(74.8, 0.036, 51.4);
+      scene.add(emblem);
+    }
+
+    // 13d. Crimson-Red Tubular Safety Handrails around NW, SW, and East/SE Pits!
+    function addShieldRail(x1, z1, x2, z2) {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const rg = new THREE.Group();
+      rg.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+      rg.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+      [0.88, 0.48].forEach(ry => {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, len + 0.06, 8), matShRail);
+        bar.rotation.z = Math.PI / 2;
+        bar.position.y = ry;
+        rg.add(bar);
+      });
+      const posts = Math.max(2, Math.round(len / 1.15) + 1);
+      for (let i = 0; i < posts; i++) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.9, 8), matShRail);
+        post.position.set(-len / 2 + (len * i) / (posts - 1), 0.45, 0);
+        rg.add(post);
+      }
+      scene.add(rg);
+    }
+    // NW pit rails
+    addShieldRail(68.15, 49.75, 71.95, 49.75);
+    addShieldRail(71.95, 49.75, 71.95, 44.15);
+    // SW pit rails
+    addShieldRail(68.15, 53.65, 72.15, 53.65);
+    addShieldRail(72.15, 53.65, 72.15, 55.75);
+    addShieldRail(72.15, 55.75, 68.15, 55.75);
+    // East/SE pit rails
+    addShieldRail(81.85, 46.25, 77.65, 46.25);
+    addShieldRail(77.65, 46.25, 77.65, 56.65);
+
+    // 13e. 7 Tall Glowing Warm-Cream Vertical Shield Energy Pylons (4 NW Diagonal + 3 East Wall!)
+    const addGlowingPylon = (px, pz) => {
+      const pg = new THREE.Group();
+      pg.position.set(px, 0, pz);
+      const base = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 0.5, 14), matMidSteel);
+      base.position.y = 0.25;
+      pg.add(base);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.12, 14), matDarkSteel);
+      collar.position.y = 0.54;
+      pg.add(collar);
+      const bulb = new THREE.Mesh(new THREE.CapsuleGeometry(0.32, 1.55, 8, 16), matShBulb);
+      bulb.position.y = 1.55;
+      pg.add(bulb);
+      const halo = new THREE.Mesh(new THREE.CapsuleGeometry(0.46, 1.65, 8, 12), matShHalo);
+      halo.position.y = 1.55;
+      pg.add(halo);
+      animated.shieldHexes.push(halo);
+      scene.add(pg);
+    };
+
+    // 4 NW Diagonal Pylons (hugging the 45° NW wall behind crimson rail!)
+    [[68.9, 48.8], [69.7, 48.0], [70.5, 47.2], [71.3, 46.4]].forEach(([x, z]) => addGlowingPylon(x, z));
+    // 3 East Wall Pylons (lined up cleanly against East wall behind crimson rail!)
+    [[81.1, 48.0], [81.1, 49.6], [81.1, 51.2]].forEach(([x, z]) => addGlowingPylon(x, z));
+
+    // 13f. SW Prime Shields Control Box (7-Hexagon Shield Icon Box mounted on SW rail + conduit pipe!)
+    {
+      const hc = document.createElement('canvas');
+      hc.width = 128; hc.height = 128;
+      const hctx = hc.getContext('2d');
+      hctx.fillStyle = '#334155';
+      hctx.fillRect(0, 0, 128, 128);
+      hctx.strokeStyle = '#94a3b8';
+      hctx.lineWidth = 6;
+      hctx.strokeRect(6, 6, 116, 116);
+      // 7 miniature glowing shield hexagons on the console screen!
+      const pts = [[64, 64], [64, 38], [64, 90], [42, 51], [42, 77], [86, 51], [86, 77]];
+      pts.forEach(([x, y], i) => {
+        hctx.fillStyle = i % 2 === 0 ? '#f8fafc' : '#93c5fd';
+        hctx.beginPath(); hctx.arc(x, y, 10, 0, Math.PI * 2); hctx.fill();
+      });
+
+      const stand = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.15, 8), matDarkSteel);
+      stand.position.set(69.8, 0.575, 55.75);
+      scene.add(stand);
+      const box = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.72, 0.36), matLightSteel);
+      box.position.set(69.8, 1.32, 55.75);
+      scene.add(box);
+      const face = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.68, 0.56),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc) })
+      );
+      face.position.set(69.8, 1.32, 55.94);
+      scene.add(face);
+
+      // Dark L-shaped SW wall base console connected by pipe (matching bottom-left of photo!)
+      const swBase = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.65, 0.45), matDarkSteel);
+      swBase.position.set(69.8, 0.325, 57.72);
+      scene.add(swBase);
+    }
   }
 
   // ================= 14. COMMUNICATIONS (통신실 — Oscilloscope Desk + Dual Server Towers) =================

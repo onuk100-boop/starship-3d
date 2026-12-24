@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261224g';
+import { buildSkeldDetails } from './shipProps.js?v=20261224h';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -62,6 +62,7 @@ export class SpaceshipEngine3D {
     this.medFloorTex = this.createMedBayFloorTexture();
     this.storFloorTex = this.createStorageFloorTexture();
     this.adminFloorTex = this.createAdminCarpetTexture();
+    this.shieldsSubfloorTex = this.createShieldsCircuitFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -335,6 +336,43 @@ export class SpaceshipEngine3D {
         }
       }
     }
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createShieldsCircuitFloorTexture() {
+    // Signature Skeld Shields sunken subfloor: dark steel plate with glowing golden-amber power circuit traces!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#3f4e5c';
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.strokeStyle = '#2b3640';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(4, 4, 248, 248);
+
+    // Golden-amber PCB / power bus circuit traces (exact match to Shields photo!)
+    ctx.strokeStyle = '#cfa038';
+    ctx.lineWidth = 10;
+    ctx.lineCap = 'square';
+    ctx.beginPath();
+    ctx.moveTo(0, 48); ctx.lineTo(96, 48); ctx.lineTo(128, 80); ctx.lineTo(256, 80);
+    ctx.moveTo(64, 0); ctx.lineTo(64, 152); ctx.lineTo(148, 152); ctx.lineTo(148, 256);
+    ctx.moveTo(192, 0); ctx.lineTo(192, 196); ctx.lineTo(256, 196);
+    ctx.moveTo(0, 212); ctx.lineTo(104, 212); ctx.lineTo(104, 256);
+    ctx.stroke();
+
+    ctx.strokeStyle = '#facc15';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(0, 48); ctx.lineTo(96, 48); ctx.lineTo(128, 80); ctx.lineTo(256, 80);
+    ctx.moveTo(64, 0); ctx.lineTo(64, 152); ctx.lineTo(148, 152); ctx.lineTo(148, 256);
+    ctx.stroke();
+
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -917,6 +955,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.92,
                 metalness: 0.02
               });
+            } else if (ch === 'H') {
+              // Signature Skeld Shields sunken dark steel + glowing golden circuit subfloor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.shieldsSubfloorTex,
+                roughness: 0.65,
+                metalness: 0.25
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1102,8 +1147,8 @@ export class SpaceshipEngine3D {
           prong.rotation.y = -ang;
           g.add(prong);
         }
-      } else if (t.id === 'weap_ast' || t.id === 'stor_fuel' || t.id === 'admin_card') {
-        // Custom Gunner Chair (Weapons), Red Fuel Can (Storage) & Admin Table Card Reader built in shipProps.js!
+      } else if (t.id === 'weap_ast' || t.id === 'stor_fuel' || t.id === 'admin_card' || t.id === 'shields_prime') {
+        // Custom props built in shipProps.js (Weapons Chair, Storage Fuel Can, Admin Card Reader, Shields Console)!
       } else {
         const stand = new THREE.Mesh(
           new THREE.BoxGeometry(0.72, 1.25, 0.52),
