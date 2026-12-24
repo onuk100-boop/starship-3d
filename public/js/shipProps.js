@@ -1194,46 +1194,47 @@ export function buildSkeldDetails(scene, MAP) {
       scene.add(p);
     };
 
-    // 6a. Perimeter Teal-Slate Walls + Symmetrical NW & NE 45° Diagonal Walls!
-    addSecLiner(23.0, sec.zMin + 0.03, 6.06, 0);                     // North CCTV wall (x = 20..26)
-    addSecLiner(sec.xMax - 0.03, 37.0, 6.06, -Math.PI / 2);          // East wall below NE diag (z = 34..40)
-    addSecLiner(23.0, sec.zMax - 0.03, 10.06, Math.PI, matSecDark);  // South wall (x = 18..28)
-    addSecLiner(sec.xMin + 0.03, 39.0, 2.06, Math.PI / 2, matSecDark); // West wall below doorway (z = 38..40)
+    // 6a. Perimeter Teal-Slate Walls + Symmetrical NW & NE 45° Diagonal Walls (Tall 4m x 10m Portrait!)
+    addSecLiner(20.0, sec.zMin + 0.03, 1.3, 0);                      // North CCTV wall (x = 19.4..20.6)
+    addSecLiner(sec.xMax - 0.03, 37.7, 8.64, -Math.PI / 2);          // East wall below NE diag (z = 33.4..42.0)
+    addSecLiner(20.0, sec.zMax - 0.03, 4.04, Math.PI, matSecDark);   // South wall (x = 18..22)
+    addSecLiner(sec.xMin + 0.03, 40.0, 4.04, Math.PI / 2, matSecDark); // West wall below doorway (z = 38..42)
+    addSecLiner(sec.xMin + 0.03, 33.7, 0.64, Math.PI / 2, matSecWall); // West wall tiny segment above doorway (z = 33.4..34)
 
     // Subtle dark architectural side ribs on lower SW & SE walls (exact photo bottom detail!)
-    [sec.xMin + 0.16, sec.xMax - 0.16].forEach(rx => {
-      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.6, 1.35), matDarkSteel);
-      rib.position.set(rx, 1.3, 39.25);
+    [sec.xMin + 0.14, sec.xMax - 0.14].forEach(rx => {
+      const rib = new THREE.Mesh(new THREE.BoxGeometry(0.24, 2.6, 1.4), matDarkSteel);
+      rib.position.set(rx, 1.3, 41.25);
       scene.add(rib);
     });
 
-    // NW 45° Diagonal Wall: (18.0, 34.0) -> (20.0, 32.0) (midpoint 19.0, 33.0; rotY = +PI/4)
+    // NW 45° Diagonal Wall: (18.0, 33.4) -> (19.4, 32.0) (midpoint 18.7, 32.7; length 1.98m; rotY = +PI/4)
     {
       const nwGroup = new THREE.Group();
-      nwGroup.position.set(19.0, 0, 33.0);
+      nwGroup.position.set(18.7, 0, 32.7);
       nwGroup.rotation.y = Math.PI / 4; // Local +Z faces SE into Security!
       const wall = new THREE.Mesh(
-        new THREE.BoxGeometry(3.0, H, 0.28),
+        new THREE.BoxGeometry(2.15, H, 0.28),
         [matSecDark, matSecDark, matSecDark, matSecDark, matSecWall, matSecDark]
       );
       wall.position.set(0, H / 2, -0.14);
       nwGroup.add(wall);
 
       // 2 Tall Dark Blinking Tape/Server Racks flush along the NW 45° diagonal wall (exact photo match!)
-      [-0.58, 0.52].forEach((rx, idx) => {
-        const rack = new THREE.Mesh(new THREE.BoxGeometry(0.95, 2.45, 0.56), matDarkSteel);
-        rack.position.set(rx, 1.225, 0.28);
+      [-0.4, 0.34].forEach((rx, idx) => {
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.35, 0.42), matDarkSteel);
+        rack.position.set(rx, 1.175, 0.21);
         nwGroup.add(rack);
         for (let r = 0; r < 6; r++) {
-          const ly = 0.58 + r * 0.28;
-          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.09, 0.04), matTrimDark);
-          slot.position.set(rx, ly, 0.57);
+          const ly = 0.56 + r * 0.27;
+          const slot = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.04), matTrimDark);
+          slot.position.set(rx, ly, 0.43);
           nwGroup.add(slot);
           const led = new THREE.Mesh(
-            new THREE.BoxGeometry(0.14, 0.07, 0.06),
+            new THREE.BoxGeometry(0.11, 0.06, 0.05),
             (r + idx) % 3 === 0 ? matGlowRed : ((r + idx) % 3 === 1 ? matGlowGreen : matGlowAmber)
           );
-          led.position.set(rx + (r % 2 === 0 ? -0.22 : 0.22), ly, 0.58);
+          led.position.set(rx + (r % 2 === 0 ? -0.16 : 0.16), ly, 0.44);
           nwGroup.add(led);
           animated.blinkLeds.push(led);
         }
@@ -1241,28 +1242,28 @@ export function buildSkeldDetails(scene, MAP) {
       scene.add(nwGroup);
     }
 
-    // NE 45° Diagonal Wall: (26.0, 32.0) -> (28.0, 34.0) (midpoint 27.0, 33.0; rotY = -PI/4)
+    // NE 45° Diagonal Wall: (20.6, 32.0) -> (22.0, 33.4) (midpoint 21.3, 32.7; length 1.98m; rotY = -PI/4)
     {
       const neGroup = new THREE.Group();
-      neGroup.position.set(27.0, 0, 33.0);
+      neGroup.position.set(21.3, 0, 32.7);
       neGroup.rotation.y = -Math.PI / 4; // Local +Z faces SW into Security!
       const wall = new THREE.Mesh(
-        new THREE.BoxGeometry(3.0, H, 0.28),
+        new THREE.BoxGeometry(2.15, H, 0.28),
         [matSecDark, matSecDark, matSecDark, matSecDark, matSecWall, matSecDark]
       );
       wall.position.set(0, H / 2, -0.14);
       neGroup.add(wall);
 
       // White Divert-Power Panel + Vertical Copper Conduit Pipe on NE 45° wall (exact photo match!)
-      const pFrame = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.58, 0.12), matDarkSteel);
-      pFrame.position.set(0.1, 1.72, 0.07);
+      const pFrame = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.52, 0.12), matDarkSteel);
+      pFrame.position.set(0.15, 1.72, 0.07);
       neGroup.add(pFrame);
-      const pFace = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.44, 0.14), matWhiteSheet);
-      pFace.position.set(0.1, 1.72, 0.08);
+      const pFace = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.38, 0.14), matWhiteSheet);
+      pFace.position.set(0.15, 1.72, 0.08);
       neGroup.add(pFace);
       const copper = new THREE.MeshStandardMaterial({ color: 0xb4693a, metalness: 0.65, roughness: 0.35 });
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 8), copper);
-      pipe.position.set(0.1, 2.95, 0.09);
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.9, 8), copper);
+      pipe.position.set(0.15, 2.95, 0.09);
       neGroup.add(pipe);
       scene.add(neGroup);
     }
@@ -1272,77 +1273,76 @@ export function buildSkeldDetails(scene, MAP) {
       const sc = document.createElement('canvas');
       sc.width = 256; sc.height = 256;
       const sctx = sc.getContext('2d');
-      const g = sctx.createRadialGradient(128, 86, 12, 128, 118, 122);
-      g.addColorStop(0, 'rgba(187, 247, 208, 0.34)');
+      const g = sctx.createRadialGradient(128, 76, 10, 128, 112, 122);
+      g.addColorStop(0, 'rgba(187, 247, 208, 0.38)');
       g.addColorStop(0.65, 'rgba(134, 239, 172, 0.18)');
       g.addColorStop(1, 'rgba(134, 239, 172, 0.0)');
       sctx.fillStyle = g;
       sctx.fillRect(0, 0, 256, 256);
       const glow = new THREE.Mesh(
-        new THREE.PlaneGeometry(7.2, 5.2),
+        new THREE.PlaneGeometry(3.9, 4.4),
         new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
       );
       glow.rotation.x = -Math.PI / 2;
-      glow.position.set(23.0, 0.018, 34.4);
+      glow.position.set(20.0, 0.018, 34.4);
       scene.add(glow);
     }
 
     // 6c. ICONIC TRIPLE-MONITOR CCTV SURVEILLANCE CONSOLE + OLIVE SWIVEL CHAIR!
     {
       const cg = new THREE.Group();
-      cg.position.set(23.0, 0, sec.zMin + 0.52);
+      cg.position.set(20.0, 0, sec.zMin + 0.5);
 
       // Brownish-grey console desk base + keyboard + glowing trackball
-      const deskBase = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.88, 0.82), matCctvBrown);
+      const deskBase = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.88, 0.72), matCctvBrown);
       deskBase.position.y = 0.44;
       cg.add(deskBase);
-      const kbd = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.06, 0.28), matWhiteSheet);
-      kbd.position.set(-0.22, 0.91, 0.12);
+      const kbd = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.055, 0.24), matWhiteSheet);
+      kbd.position.set(-0.18, 0.91, 0.1);
       cg.add(kbd);
-      const trackball = new THREE.Mesh(new THREE.SphereGeometry(0.085, 10, 10), matMintScreen);
-      trackball.position.set(0.56, 0.92, 0.12);
+      const trackball = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), matMintScreen);
+      trackball.position.set(0.42, 0.92, 0.1);
       cg.add(trackball);
 
       // Center Wide Glowing CCTV Monitor
-      const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(1.88, 1.05, 0.2), matDarkSteel);
-      mainFrame.position.set(0, 1.56, -0.18);
+      const mainFrame = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.88, 0.18), matDarkSteel);
+      mainFrame.position.set(0, 1.48, -0.15);
       cg.add(mainFrame);
       const mainScreen = new THREE.Mesh(
-        new THREE.PlaneGeometry(1.7, 0.88),
+        new THREE.PlaneGeometry(1.22, 0.74),
         new THREE.MeshBasicMaterial({ map: texMonCctv })
       );
-      mainScreen.position.set(0, 1.56, -0.07);
+      mainScreen.position.set(0, 1.48, -0.05);
       cg.add(mainScreen);
 
       // Left & Right Angled Side Wing Monitors mounted on curved dark arms (exact photo signature!)
       [-1, 1].forEach(dir => {
         const wing = new THREE.Group();
-        wing.position.set(dir * 1.48, 1.56, 0.18);
-        wing.rotation.y = -dir * 0.62;
-        const wFrame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.82, 0.16), matDarkSteel);
+        wing.position.set(dir * 1.06, 1.48, 0.18);
+        wing.rotation.y = -dir * 0.65;
+        const wFrame = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.68, 0.14), matDarkSteel);
         wing.add(wFrame);
-        const wScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.66), matMintScreen);
-        wScreen.position.z = 0.085;
+        const wScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.54), matMintScreen);
+        wScreen.position.z = 0.075;
         wing.add(wScreen);
-        // Monitor support arm
-        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.65, 8), matDarkSteel);
-        arm.position.set(0, -0.58, -0.08);
+        const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.58, 8), matDarkSteel);
+        arm.position.set(0, -0.52, -0.06);
         wing.add(arm);
         cg.add(wing);
       });
 
       // Olive-Tan Swivel Chair sitting neatly in front of CCTV monitors!
       const ch = new THREE.Group();
-      ch.position.set(-0.25, 0, 1.25);
+      ch.position.set(-0.18, 0, 1.15);
       ch.rotation.y = -0.15;
-      const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 12), matDarkSteel);
-      cBase.position.y = 0.04; ch.add(cBase);
-      const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.4, 8), matMidSteel);
-      cStem.position.y = 0.24; ch.add(cStem);
-      const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.14, 0.62), matOliveChair);
-      cSeat.position.y = 0.5; ch.add(cSeat);
-      const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.68, 0.16), matOliveChair);
-      cBack.position.set(0, 0.86, 0.26); ch.add(cBack);
+      const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.07, 12), matDarkSteel);
+      cBase.position.y = 0.035; ch.add(cBase);
+      const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.38, 8), matMidSteel);
+      cStem.position.y = 0.22; ch.add(cStem);
+      const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.12, 0.54), matOliveChair);
+      cSeat.position.y = 0.46; ch.add(cSeat);
+      const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.62, 0.14), matOliveChair);
+      cBack.position.set(0, 0.8, 0.22); ch.add(cBack);
       cg.add(ch);
 
       scene.add(cg);
@@ -1351,66 +1351,63 @@ export function buildSkeldDetails(scene, MAP) {
     // 6d. Mid-East Curved Warm-Brown Wooden L-Desk + Round Olive Stool + Pen Cup + Files + Cassettes!
     {
       const dg = new THREE.Group();
-      dg.position.set(26.9, 0, 36.4);
+      dg.position.set(21.25, 0, 37.8);
 
-      // L-shaped wooden desk (top arm + right arm along East wall)
-      const topArm = new THREE.Mesh(new THREE.BoxGeometry(2.05, 0.1, 1.05), matDeskWood);
-      topArm.position.set(-0.05, 0.88, -0.68);
+      // Sleek L-shaped wooden desk hugging East wall (leaves wide walkable corridor on West!)
+      const topArm = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.09, 0.88), matDeskWood);
+      topArm.position.set(0.02, 0.88, -0.78);
       dg.add(topArm);
-      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.1, 2.45), matDeskWood);
-      rightArm.position.set(0.45, 0.88, 0.02);
+      const rightArm = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.09, 2.42), matDeskWood);
+      rightArm.position.set(0.32, 0.88, 0.0);
       dg.add(rightArm);
 
-      // Dark wooden under-cabinet & support legs
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.82, 2.2), matDeskDark);
-      cab.position.set(0.46, 0.41, 0.02);
+      // Dark wooden under-cabinet & support leg
+      const cab = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.82, 2.18), matDeskDark);
+      cab.position.set(0.34, 0.41, 0.0);
       dg.add(cab);
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.82, 0.82), matDeskDark);
-      leg.position.set(-0.92, 0.41, -0.68);
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.82, 0.72), matDeskDark);
+      leg.position.set(-0.62, 0.41, -0.78);
       dg.add(leg);
 
       // Tabletop props (exact photo details!)
-      // 1. Dark pen cup + blue pens (top-left of desk)
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, 0.18, 10), matDarkSteel);
-      cup.position.set(-0.78, 1.02, -0.82);
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.065, 0.16, 10), matDarkSteel);
+      cup.position.set(-0.48, 1.0, -0.92);
       dg.add(cup);
-      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.24, 6), matMedCyan);
-      pen.position.set(-0.75, 1.1, -0.82);
+      const pen = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.22, 6), matMedCyan);
+      pen.position.set(-0.45, 1.08, -0.92);
       pen.rotation.z = -0.25;
       dg.add(pen);
 
-      // 2. White security log sheets + manila folder
-      const paper1 = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.02, 0.34), matWhiteSheet);
-      paper1.position.set(-0.18, 0.94, -0.68);
+      const paper1 = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.02, 0.3), matWhiteSheet);
+      paper1.position.set(-0.04, 0.935, -0.78);
       paper1.rotation.y = 0.42;
       dg.add(paper1);
       const folder = new THREE.Mesh(
-        new THREE.BoxGeometry(0.48, 0.03, 0.38),
+        new THREE.BoxGeometry(0.42, 0.028, 0.34),
         new THREE.MeshStandardMaterial({ color: 0xd6c39c, roughness: 0.7 })
       );
-      folder.position.set(0.32, 0.945, -0.25);
+      folder.position.set(0.24, 0.94, -0.22);
       folder.rotation.y = -0.35;
       dg.add(folder);
 
-      // 3. Two small dark VHS/data cassettes with colorful labels (bottom-right of desk!)
-      [[0.36, 0.48, 0.35, 0xa855f7], [0.62, 0.72, -0.22, 0x38bdf8]].forEach(([cx, cz, ry, col]) => {
-        const tape = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.05, 0.18), matDarkSteel);
-        tape.position.set(cx, 0.955, cz);
+      [[0.26, 0.46, 0.35, 0xa855f7], [0.46, 0.72, -0.22, 0x38bdf8]].forEach(([cx, cz, ry, col]) => {
+        const tape = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.045, 0.16), matDarkSteel);
+        tape.position.set(cx, 0.945, cz);
         tape.rotation.y = ry;
         dg.add(tape);
-        const lbl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.056, 0.1), new THREE.MeshBasicMaterial({ color: col }));
-        lbl.position.set(cx, 0.957, cz);
+        const lbl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.09), new THREE.MeshBasicMaterial({ color: col }));
+        lbl.position.set(cx, 0.948, cz);
         lbl.rotation.y = ry;
         dg.add(lbl);
       });
 
       // Round olive-green swivel stool tucked cleanly inside the L-desk curve!
-      const stBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.06, 12), matDarkSteel);
-      stBase.position.set(-0.62, 0.03, 0.35); dg.add(stBase);
-      const stStem = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.44, 8), matMidSteel);
-      stStem.position.set(-0.62, 0.25, 0.35); dg.add(stStem);
-      const stTop = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.32, 0.12, 16), matOliveChair);
-      stTop.position.set(-0.62, 0.52, 0.35); dg.add(stTop);
+      const stBase = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.26, 0.06, 12), matDarkSteel);
+      stBase.position.set(-0.44, 0.03, 0.28); dg.add(stBase);
+      const stStem = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.44, 8), matMidSteel);
+      stStem.position.set(-0.44, 0.25, 0.28); dg.add(stStem);
+      const stTop = new THREE.Mesh(new THREE.CylinderGeometry(0.3, 0.28, 0.11, 16), matOliveChair);
+      stTop.position.set(-0.44, 0.52, 0.28); dg.add(stTop);
 
       scene.add(dg);
     }
