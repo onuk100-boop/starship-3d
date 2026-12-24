@@ -550,41 +550,135 @@ export function buildSkeldDetails(scene, MAP) {
 
   // ================= 8. STORAGE (창고 — Exact Iconic Skeld Giant Container & Crate Monument!) =================
   {
-    const matContBlue = new THREE.MeshStandardMaterial({ color: 0x3b5b7a, metalness: 0.48, roughness: 0.42 });
-    const matContRed = new THREE.MeshStandardMaterial({ color: 0x7c4048, metalness: 0.42, roughness: 0.45 });
-    const matContGreen = new THREE.MeshStandardMaterial({ color: 0x4f7565, metalness: 0.42, roughness: 0.44 });
-    const matGreenCrate = new THREE.MeshStandardMaterial({ color: 0x3f695a, metalness: 0.35, roughness: 0.48 });
-    const matGreenCrateLid = new THREE.MeshStandardMaterial({ color: 0x2c4c41, metalness: 0.45, roughness: 0.42 });
+    // Crisp Among Us Sci-Fi Crate & Container Procedural Textures (zero z-fighting!)
+    function createGreenCrateTexture(isTop = false) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#3f6a5a';
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Outer dark rim & inner beveled frame
+      ctx.strokeStyle = '#1f3a31';
+      ctx.lineWidth = 16;
+      ctx.strokeRect(8, 8, 240, 240);
+      ctx.fillStyle = '#4e806d';
+      ctx.fillRect(26, 26, 204, 204);
+      ctx.strokeStyle = '#2d4f43';
+      ctx.lineWidth = 5;
+      ctx.strokeRect(26, 26, 204, 204);
+
+      if (isTop) {
+        // Subtle inner X-brace & corner bolts on crate lid
+        ctx.strokeStyle = '#3b6455';
+        ctx.lineWidth = 6;
+        ctx.strokeRect(52, 52, 152, 152);
+        ctx.fillStyle = '#94a3b8';
+        [38, 218].forEach(x => [38, 218].forEach(y => {
+          ctx.beginPath(); ctx.arc(x, y, 5, 0, Math.PI * 2); ctx.fill();
+        }));
+      } else {
+        // Iconic Among Us U-shaped top latch & horizontal seam line!
+        ctx.fillStyle = '#2a4a3f';
+        ctx.fillRect(20, 62, 216, 10);
+        ctx.fillStyle = '#3a6253';
+        ctx.beginPath();
+        ctx.moveTo(86, 66);
+        ctx.lineTo(170, 66);
+        ctx.lineTo(154, 130);
+        ctx.lineTo(102, 130);
+        ctx.closePath();
+        ctx.fill();
+        ctx.strokeStyle = '#1f3a31';
+        ctx.lineWidth = 6;
+        ctx.stroke();
+        // Metallic handle highlight
+        ctx.fillStyle = '#a7c4b8';
+        ctx.fillRect(112, 88, 32, 10);
+      }
+      return new THREE.CanvasTexture(c);
+    }
+
+    function createContainerTexture(baseHex, darkHex, accentHex, ribbed = false) {
+      const c = document.createElement('canvas');
+      c.width = 256;
+      c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = baseHex;
+      ctx.fillRect(0, 0, 256, 256);
+
+      if (ribbed) {
+        for (let x = 16; x < 240; x += 22) {
+          ctx.fillStyle = darkHex;
+          ctx.fillRect(x, 16, 8, 224);
+          ctx.fillStyle = 'rgba(255,255,255,0.08)';
+          ctx.fillRect(x + 8, 16, 4, 224);
+        }
+      } else {
+        ctx.fillStyle = darkHex;
+        ctx.fillRect(16, 16, 224, 96);
+        ctx.fillStyle = baseHex;
+        ctx.fillRect(24, 24, 208, 80);
+        ctx.fillStyle = accentHex;
+        ctx.fillRect(36, 142, 48, 8);
+        ctx.fillRect(172, 142, 48, 8);
+      }
+      ctx.strokeStyle = darkHex;
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, 242, 242);
+      return new THREE.CanvasTexture(c);
+    }
+
+    const texCrateSide = createGreenCrateTexture(false);
+    const texCrateTop = createGreenCrateTexture(true);
+    const matCrateSide = new THREE.MeshStandardMaterial({ map: texCrateSide, roughness: 0.55, metalness: 0.22 });
+    const matCrateTop = new THREE.MeshStandardMaterial({ map: texCrateTop, roughness: 0.52, metalness: 0.25 });
+    const matCrateMats = [matCrateSide, matCrateSide, matCrateTop, matCrateTop, matCrateSide, matCrateSide];
+
+    const matContBlue = new THREE.MeshStandardMaterial({
+      map: createContainerTexture('#3e6282', '#263e54', '#93c5fd', true),
+      metalness: 0.42, roughness: 0.46
+    });
+    const matContRed = new THREE.MeshStandardMaterial({
+      map: createContainerTexture('#82444d', '#542930', '#fca5a5', false),
+      metalness: 0.36, roughness: 0.48
+    });
+    const matContGreen = new THREE.MeshStandardMaterial({
+      map: createContainerTexture('#527c6b', '#335246', '#a7f3d0', false),
+      metalness: 0.38, roughness: 0.46
+    });
     const matBarrelBlue = new THREE.MeshStandardMaterial({ color: 0x4b708f, metalness: 0.45, roughness: 0.38 });
     const matBarrelRed = new THREE.MeshStandardMaterial({ color: 0xc53030, roughness: 0.45 });
 
-    // Helper: detailed sage-green Among Us sci-fi crate with lid trim & clasp latch!
+    // Clean, zero-z-fighting Among Us sage-green sci-fi crate!
     const createSciFiGreenCrate = (size = 1.05) => {
       const g = new THREE.Group();
-      const body = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), matGreenCrate);
-      body.position.y = size / 2;
+      const bodyH = size * 0.84;
+      const lidH = size * 0.16;
+      // Body sits strictly from y=0 to y=bodyH
+      const body = new THREE.Mesh(new THREE.BoxGeometry(size, bodyH, size), matCrateMats);
+      body.position.y = bodyH / 2;
       g.add(body);
-      const lid = new THREE.Mesh(new THREE.BoxGeometry(size + 0.05, size * 0.16, size + 0.05), matGreenCrateLid);
-      lid.position.y = size * 0.92;
+      // Slightly overhanging lid sits strictly ABOVE body (y=bodyH to y=size) -> ZERO overlapping faces!
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(size + 0.05, lidH, size + 0.05), matCrateTop);
+      lid.position.y = bodyH + lidH / 2 + 0.002;
       g.add(lid);
-      const latch = new THREE.Mesh(new THREE.BoxGeometry(size * 0.28, size * 0.22, size + 0.08), matLightSteel);
-      latch.position.y = size * 0.72;
-      g.add(latch);
       return g;
     };
 
-    // Helper: blue industrial barrel with red stripe & dark top lid (exact screenshot style!)
+    // Helper: blue industrial barrel with red stripe & dark top lid (no z-fighting!)
     const addBlueBarrel = (x, z) => {
       const g = new THREE.Group();
       g.position.set(x, 0, z);
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.05, 14), matBarrelBlue);
-      cyl.position.y = 0.525;
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.02, 14), matBarrelBlue);
+      cyl.position.y = 0.51;
       g.add(cyl);
-      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.415, 0.415, 0.22, 14), matBarrelRed);
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.418, 0.418, 0.22, 14), matBarrelRed);
       stripe.position.y = 0.62;
       g.add(stripe);
-      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.08, 14), matDarkSteel);
-      topCap.position.y = 1.07;
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.08, 14), matDarkSteel);
+      topCap.position.y = 1.065;
       g.add(topCap);
       scene.add(g);
     };
@@ -594,66 +688,58 @@ export function buildSkeldDetails(scene, MAP) {
     if (cb) {
       const g = new THREE.Group();
       g.position.set(cb.cx, 0, cb.cz);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(cb.hx * 2, 2.25, cb.hz * 2), matContBlue);
-      body.position.y = 1.125;
+      const body = new THREE.Mesh(new THREE.BoxGeometry(cb.hx * 2 - 0.04, 2.2, cb.hz * 2 - 0.04), matContBlue);
+      body.position.y = 1.1;
       g.add(body);
-      const topRim = new THREE.Mesh(new THREE.BoxGeometry(cb.hx * 2 + 0.06, 0.12, cb.hz * 2 + 0.06), matDarkSteel);
-      topRim.position.y = 2.26;
+      const topRim = new THREE.Mesh(new THREE.BoxGeometry(cb.hx * 2, 0.12, cb.hz * 2), matDarkSteel);
+      topRim.position.y = 2.265;
       g.add(topRim);
-      // Corrugation vertical ribs on front & side
-      for (let rx = -0.8; rx <= 0.8; rx += 0.32) {
-        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.0, cb.hz * 2 + 0.06), matDarkSteel);
-        rib.position.set(rx, 1.1, 0);
-        g.add(rib);
-      }
       scene.add(g);
     }
 
-    // 2. Right-Back Tall Burgundy Container
+    // 2. Right-Back Tall Burgundy Container (offset -0.05 Z so zero coplanar face with green container!)
     const cr = getBox('stor_cont_red');
     if (cr) {
       const g = new THREE.Group();
-      g.position.set(cr.cx, 0, cr.cz);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(cr.hx * 2, 2.4, cr.hz * 2), matContRed);
-      body.position.y = 1.2;
+      g.position.set(cr.cx, 0, cr.cz - 0.06);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(cr.hx * 2 - 0.04, 2.36, cr.hz * 2 - 0.06), matContRed);
+      body.position.y = 1.18;
       g.add(body);
-      const rim = new THREE.Mesh(new THREE.BoxGeometry(cr.hx * 2 + 0.06, 0.14, cr.hz * 2 + 0.06), matDarkSteel);
-      rim.position.y = 2.4;
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(cr.hx * 2, 0.12, cr.hz * 2 - 0.02), matDarkSteel);
+      rim.position.y = 2.425;
       g.add(rim);
-      // Angled green crate perched on top-right of burgundy container
+      // Angled green crate perched cleanly on top-right
       const topR = createSciFiGreenCrate(0.92);
-      topR.position.set(0.32, 2.45, -0.35);
+      topR.position.set(0.32, 2.49, -0.32);
       topR.rotation.y = 0.65;
       g.add(topR);
       scene.add(g);
     }
 
-    // 3. Front-Center MASSIVE Sage-Green Container (centerpiece blocking sightlines!)
+    // 3. Front-Center MASSIVE Sage-Green Container
     const cg = getBox('stor_cont_green');
     if (cg) {
       const g = new THREE.Group();
-      g.position.set(cg.cx, 0, cg.cz);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(cg.hx * 2, 2.1, cg.hz * 2), matContGreen);
-      body.position.y = 1.05;
+      g.position.set(cg.cx, 0, cg.cz + 0.04);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(cg.hx * 2 - 0.04, 2.04, cg.hz * 2 - 0.06), matContGreen);
+      body.position.y = 1.02;
       g.add(body);
-      const band = new THREE.Mesh(new THREE.BoxGeometry(cg.hx * 2 + 0.06, 0.16, cg.hz * 2 + 0.06), matGreenCrateLid);
-      band.position.y = 2.08;
+      const band = new THREE.Mesh(new THREE.BoxGeometry(cg.hx * 2, 0.14, cg.hz * 2 - 0.02), matCrateTop);
+      band.position.y = 2.115;
       g.add(band);
-      // Two angled green crates perched on top (top-center big + top-left medium, matching screenshot!)
-      const topCenter = createSciFiGreenCrate(1.18);
-      topCenter.position.set(-0.15, 2.15, -0.2);
+      // Two angled green crates perched cleanly on top
+      const topCenter = createSciFiGreenCrate(1.16);
+      topCenter.position.set(-0.12, 2.19, -0.18);
       topCenter.rotation.y = 0.42;
       g.add(topCenter);
 
-      const topLeft = createSciFiGreenCrate(0.95);
-      topLeft.position.set(-1.18, 2.15, -0.55);
+      const topLeft = createSciFiGreenCrate(0.94);
+      topLeft.position.set(-1.18, 2.19, -0.52);
       topLeft.rotation.y = -0.35;
       g.add(topLeft);
       scene.add(g);
 
-      // Iconic Red Gasoline Can sitting right at front-left of giant green container!
       addFuelCan(cg.cx - cg.hx - 0.35, cg.cz + 0.72, 0.25);
-      // Single Blue Barrel tucked on right side of giant green container!
       addBlueBarrel(cg.cx + cg.hx + 0.48, cg.cz + 0.35);
     }
 
