@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261224e';
+import { buildSkeldDetails } from './shipProps.js?v=20261224f';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -60,6 +60,7 @@ export class SpaceshipEngine3D {
     this.floorTex = this.createSciFiFloorTexture();
     this.cafeFloorTex = this.createCafeteriaDiamondFloorTexture();
     this.medFloorTex = this.createMedBayFloorTexture();
+    this.storFloorTex = this.createStorageFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -276,6 +277,36 @@ export class SpaceshipEngine3D {
     ctx.moveTo(128, 0); ctx.lineTo(128, 256);
     ctx.moveTo(128, 128); ctx.lineTo(256, 128);
     ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createStorageFloorTexture() {
+    // Signature Skeld Storage floor: slate-grey warehouse slabs separated by warm mustard-gold grid lines!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+
+    // Mustard-yellow/olive warehouse painted grid border (exact match to photo!)
+    ctx.fillStyle = '#8b8048';
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Subtle dark outer edge seam around grid lines
+    ctx.fillStyle = '#525b66';
+    ctx.fillRect(10, 10, 236, 236);
+
+    // Main matte slate-grey industrial slab
+    ctx.fillStyle = '#606975';
+    ctx.fillRect(15, 15, 226, 226);
+
+    // Inner beveled slab highlight
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.06)';
+    ctx.lineWidth = 3;
+    ctx.strokeRect(20, 20, 216, 216);
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -845,6 +876,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.75,
                 metalness: 0.25
               });
+            } else if (ch === 'T') {
+              // Signature Skeld Storage slate-grey slabs with mustard-gold warehouse grid lines!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.storFloorTex,
+                roughness: 0.76,
+                metalness: 0.1
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1030,8 +1068,8 @@ export class SpaceshipEngine3D {
           prong.rotation.y = -ang;
           g.add(prong);
         }
-      } else if (t.id === 'weap_ast') {
-        // Custom Gunner Chair + Translucent Green Hologram Screen built in shipProps.js!
+      } else if (t.id === 'weap_ast' || t.id === 'stor_fuel') {
+        // Custom Gunner Chair (Weapons) & Red Fuel Can (Storage) built in shipProps.js!
       } else {
         const stand = new THREE.Mesh(
           new THREE.BoxGeometry(0.72, 1.25, 0.52),

@@ -46,7 +46,7 @@
     '######..#SSSS########.....AAAAAA####..######', // 19
     '######..#############..#############..######', // 20
     '######..#############..#############..######', // 21
-    '####DDDDDDD#LLLLLL##TTTTTTTTT#####HHHHHH####', // 22
+    '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHH####', // 22 (Storage cols 19..28 with NW 45-deg diagonal!)
     '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 23
     '####DDDDDDD###LLLL#TTTTTTTTTT#####HHHHHHH###', // 24
     '####DDDDDDD###LLLL#TTTTTTTTTT.....HHHHHHH###', // 25
@@ -56,7 +56,7 @@
     '###################TTTTTTTTTT##KKKKK########', // 29
     '###################TTTTTTTTTT##KKKKK########', // 30
     '###################TTTTTTTTTT###############', // 31
-    '####################TTTTTTTTT###############', // 32
+    '###################TTTTTTTTTT###############', // 32 (Storage SW 45-deg diagonal cuts bottom-left!)
     '############################################'  // 33
   ];
 
@@ -150,6 +150,28 @@
     if (x >= w.xMin && x <= w.xMax && z >= w.zMin && z <= w.zMax) {
       if (x - z > w.neDiagLimit) return true;
       if (z - x > w.swBevelLimit) return true;
+    }
+    return false;
+  }
+
+  // Exact Photo-Accurate Storage Polygon (NW 45° barrel corner + long SW 45° hull slope!)
+  // Bounding box: x in [38, 58], z in [44, 66] (cols 19..28, rows 22..32)
+  // NW 45° diagonal: (38.0, 46.6) -> (40.6, 44.0) => interior satisfies x + z >= 84.6
+  // SW 45° diagonal: (38.0, 60.0) -> (44.0, 66.0) => interior satisfies z - x <= 22.0
+  const STORAGE_SHAPE = {
+    xMin: 19.0 * TILE_SIZE,      // 38.0
+    xMax: 29.0 * TILE_SIZE,      // 58.0
+    zMin: 22.0 * TILE_SIZE,      // 44.0
+    zMax: 33.0 * TILE_SIZE,      // 66.0
+    nwSumLimit: 84.6,            // x + z >= 84.6
+    swDiffLimit: 22.0            // z - x <= 22.0
+  };
+
+  function isOutsideStorageShape(x, z) {
+    const s = STORAGE_SHAPE;
+    if (x >= s.xMin && x <= s.xMax && z >= s.zMin && z <= s.zMax) {
+      if (x + z < s.nwSumLimit) return true;
+      if (z - x > s.swDiffLimit) return true;
     }
     return false;
   }
@@ -343,7 +365,7 @@
     { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(13.2, 22.4) },
     { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(16.6, 22.4) },
     { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: tileToWorld(5.3, 27.6) },
-    { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: tileToWorld(22.0, 29.6) },
+    { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: { x: 45.2, z: 58.4 } },
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: tileToWorld(30.8, 17.0) },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(31.5, 12.4) },
     { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: tileToWorld(41.4, 16.0) },
@@ -484,14 +506,14 @@
     boxAt('elec_cab_2', 15.5, 22.1, 1.5, 0.65),
     boxAt('elec_dist', 17.2, 24.0, 0.55, 1.3),
 
-    // STORAGE GIANT CENTRAL CONTAINER & CRATE MONUMENT
+    // STORAGE GIANT CENTRAL CONTAINER & CRATE MONUMENT + NW 45° BARREL LINEUP
     boxAt('stor_cont_blue', 22.7, 26.6, 2.1, 2.7),
     boxAt('stor_cont_red', 25.0, 26.3, 2.2, 2.6),
     boxAt('stor_cont_green', 24.0, 27.6, 2.9, 2.6),
     boxAt('stor_crate_left', 21.1, 27.1, 1.15, 1.15),
     boxAt('stor_crate_front', 23.7, 29.2, 1.25, 1.25),
-    boxAt('stor_nw_barrels', 19.6, 24.1, 1.1, 2.2),
-    boxAt('stor_nw_crate', 20.6, 22.8, 1.2, 1.1),
+    { id: 'stor_nw_barrels', cx: 39.25, cz: 46.6, hx: 0.9, hz: 1.25 },
+    { id: 'stor_nw_crate', cx: 41.05, cz: 44.85, hx: 0.62, hz: 0.62 },
 
     // Admin central map table + Card swipe desk
     boxAt('admin_table', 28.5, 17.8, 1.65, 1.15),
@@ -613,6 +635,9 @@
     const weap = WEAPONS_SHAPE;
     const weapNeMax = weap.neDiagLimit - radius * Math.SQRT2;
     const weapSwMax = weap.swBevelLimit - radius * Math.SQRT2;
+    const stor = STORAGE_SHAPE;
+    const storNwMin = stor.nwSumLimit + radius * Math.SQRT2;
+    const storSwMax = stor.swDiffLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -693,6 +718,20 @@
         }
       }
 
+      // 4d. Storage NW 45° Barrel Corner Wall & SW 45° Hull Slope Wall
+      if (nx >= stor.xMin && nx <= stor.xMax && nz >= stor.zMin && nz <= stor.zMax) {
+        if (nx + nz < storNwMin) {
+          const excess = (storNwMin - (nx + nz)) * 0.5;
+          nx += excess;
+          nz += excess;
+        }
+        if (nz - nx > storSwMax) {
+          const excess = ((nz - nx) - storSwMax) * 0.5;
+          nx += excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -727,7 +766,8 @@
         isBlockedByLockedDoor(col, row, lockedDoors) ||
         isOutsideCafeteriaOctagon(px, pz) ||
         isOutsideMedBayShape(px, pz) ||
-        isOutsideWeaponsShape(px, pz)
+        isOutsideWeaponsShape(px, pz) ||
+        isOutsideStorageShape(px, pz)
       ) {
         return false;
       }
@@ -759,7 +799,12 @@
         const nr = cur.row + dr;
         if (isWall(nc, nr) || isBlockedByLockedDoor(nc, nr, lockedDoors)) continue;
         const wp = tileToWorld(nc, nr);
-        if (isOutsideCafeteriaOctagon(wp.x, wp.z) || isOutsideMedBayShape(wp.x, wp.z) || isOutsideWeaponsShape(wp.x, wp.z)) continue;
+        if (
+          isOutsideCafeteriaOctagon(wp.x, wp.z) ||
+          isOutsideMedBayShape(wp.x, wp.z) ||
+          isOutsideWeaponsShape(wp.x, wp.z) ||
+          isOutsideStorageShape(wp.x, wp.z)
+        ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
         visited.add(k);
@@ -793,6 +838,7 @@
     CAFETERIA_OCTAGON,
     MEDBAY_SHAPE,
     WEAPONS_SHAPE,
+    STORAGE_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -814,6 +860,7 @@
     isOutsideCafeteriaOctagon,
     isOutsideMedBayShape,
     isOutsideWeaponsShape,
+    isOutsideStorageShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

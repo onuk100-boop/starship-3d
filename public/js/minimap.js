@@ -71,11 +71,11 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // 1. Draw Skeld ship tiles (Cafeteria, MedBay & Weapons rendered separately as crisp true polygons!)
+    // 1. Draw Skeld ship tiles (Cafeteria, MedBay, Weapons & Storage rendered separately as crisp true polygons!)
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
-        if (ch === '#' || ch === 'G' || ch === ' ' || ch === 'C' || ch === 'M' || ch === 'W') continue;
+        if (ch === '#' || ch === 'G' || ch === ' ' || ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T') continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
         const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
@@ -171,6 +171,28 @@ export class MinimapRenderer {
       ctx.lineTo(wVerts[2].x, wVerts[2].y);
       ctx.strokeStyle = '#7dd3fc';
       ctx.lineWidth = this.compact ? 2.5 : 3.5;
+      ctx.stroke();
+    }
+
+    // 1e. Draw Storage as its exact photo-accurate 6-vertex NW+SW diagonal polygon!
+    if (MAP.STORAGE_SHAPE) {
+      const st = MAP.STORAGE_SHAPE;
+      const sVerts = [
+        [st.nwSumLimit - st.zMin, st.zMin],
+        [st.xMax, st.zMin],
+        [st.xMax, st.zMax],
+        [st.zMax - st.swDiffLimit, st.zMax],
+        [st.xMin, st.xMin + st.swDiffLimit],
+        [st.xMin, st.nwSumLimit - st.xMin]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+
+      ctx.beginPath();
+      sVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.T.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#9c8f4c';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
     }
 

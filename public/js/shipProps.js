@@ -1014,8 +1014,114 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 8. STORAGE (창고 — Exact Iconic Skeld Giant Container & Crate Monument!) =================
+  // ================= 8. STORAGE (창고 — Photo-Accurate Light-Grey Warehouse Walls + 45° NW/SW Diagonals + Giant Container Monument!) =================
   {
+    const stor = MAP.STORAGE_SHAPE;
+
+    // 8a. Light-Grey Industrial Warehouse Bulkhead Wall Texture (matching top walls of Storage photo!)
+    function createStorageWallTexture(repeatX = 1) {
+      const c = document.createElement('canvas');
+      c.width = 512; c.height = 512;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, 512, 34);
+      const grad = ctx.createLinearGradient(0, 34, 0, 466);
+      grad.addColorStop(0, '#b3bcc4');
+      grad.addColorStop(0.75, '#9ea8b0');
+      grad.addColorStop(1, '#828c96');
+      ctx.fillStyle = grad;
+      ctx.fillRect(0, 34, 512, 432);
+      // Recessed vertical industrial steel panel lines & rivets
+      ctx.strokeStyle = '#606a75';
+      ctx.lineWidth = 6;
+      ctx.strokeRect(12, 46, 234, 404);
+      ctx.strokeRect(266, 46, 234, 404);
+      ctx.fillStyle = '#475569';
+      [26, 232, 280, 486].forEach(rx => [62, 434].forEach(ry => {
+        ctx.beginPath(); ctx.arc(rx, ry, 5, 0, Math.PI * 2); ctx.fill();
+      }));
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 466, 512, 46);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(repeatX, 1);
+      return tex;
+    }
+
+    const matStorWall1 = new THREE.MeshStandardMaterial({ map: createStorageWallTexture(1), roughness: 0.55, metalness: 0.2 });
+    const matStorWall2 = new THREE.MeshStandardMaterial({ map: createStorageWallTexture(2), roughness: 0.55, metalness: 0.2 });
+    const matStorWall3 = new THREE.MeshStandardMaterial({ map: createStorageWallTexture(3), roughness: 0.55, metalness: 0.2 });
+    const matStorBack = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7 });
+
+    const addStorLiner = (x, z, len, rotY, mat) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
+
+    // North wall liners (left of door: x=40.6..42.0, right of door: x=46.0..58.0)
+    addStorLiner(41.3, stor.zMin + 0.03, 1.44, 0, matStorWall1);
+    addStorLiner(52.0, stor.zMin + 0.03, 12.04, 0, matStorWall3);
+    // West wall liners (above West door: z=46.6..54.0, below West door: z=58.0..60.0)
+    addStorLiner(stor.xMin + 0.03, 50.3, 7.46, Math.PI / 2, matStorWall2);
+    addStorLiner(stor.xMin + 0.03, 59.0, 2.06, Math.PI / 2, matStorWall1);
+    // East wall liners (above East door: z=44.0..50.0, below East door: z=54.0..66.0)
+    addStorLiner(stor.xMax - 0.03, 47.0, 6.06, -Math.PI / 2, matStorWall2);
+    addStorLiner(stor.xMax - 0.03, 60.0, 12.06, -Math.PI / 2, matStorWall3);
+    // South wall liner (x=44.0..58.0)
+    addStorLiner(51.0, stor.zMax - 0.03, 14.06, Math.PI, matStorWall3);
+
+    // Small Electrical Wiring Box ('⚡') on North wall right beside the North doorway (exact photo detail!)
+    {
+      const ec = document.createElement('canvas');
+      ec.width = 96; ec.height = 72;
+      const ectx = ec.getContext('2d');
+      ectx.fillStyle = '#7b848e';
+      ectx.fillRect(0, 0, 96, 72);
+      ectx.strokeStyle = '#1e293b';
+      ectx.lineWidth = 8;
+      ectx.strokeRect(4, 4, 88, 64);
+      ectx.fillStyle = '#1e293b';
+      ectx.font = 'bold 30px sans-serif';
+      ectx.textAlign = 'center'; ectx.textBaseline = 'middle';
+      ectx.fillText('⚡', 48, 38);
+      const wireBox = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.5, 0.1), matDarkSteel);
+      wireBox.position.set(41.3, 1.82, stor.zMin + 0.06);
+      scene.add(wireBox);
+      const wireFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.58, 0.42),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(ec) })
+      );
+      wireFace.position.set(41.3, 1.82, stor.zMin + 0.115);
+      scene.add(wireFace);
+    }
+
+    // 8b. NW 45° Diagonal Wall: (38.0, 46.6) -> (40.6, 44.0) (midpoint 39.3, 45.3; inward normal +0.707, +0.707 -> rotY = +PI/4)
+    {
+      const diagThick = 0.28;
+      const nwWall = new THREE.Mesh(
+        new THREE.BoxGeometry(3.85, H, diagThick),
+        [matStorBack, matStorBack, matStorBack, matStorBack, matStorWall1, matStorBack]
+      );
+      nwWall.position.set(39.3 - 0.7071 * (diagThick / 2), H / 2, 45.3 - 0.7071 * (diagThick / 2));
+      nwWall.rotation.y = Math.PI / 4;
+      scene.add(nwWall);
+    }
+
+    // 8c. Long SW 45° Diagonal Wall: (38.0, 60.0) -> (44.0, 66.0) (midpoint 41.0, 63.0; inward normal +0.707, -0.707 -> rotY = +3*PI/4)
+    {
+      const diagThick = 0.28;
+      const swWall = new THREE.Mesh(
+        new THREE.BoxGeometry(8.68, H, diagThick),
+        [matStorBack, matStorBack, matStorBack, matStorBack, matStorWall2, matStorBack]
+      );
+      swWall.position.set(41.0 - 0.7071 * (diagThick / 2), H / 2, 63.0 + 0.7071 * (diagThick / 2));
+      swWall.rotation.y = (3 * Math.PI) / 4;
+      scene.add(swWall);
+    }
+
     // Crisp Among Us Sci-Fi Crate & Container Procedural Textures (zero z-fighting!)
     function createGreenCrateTexture(isTop = false) {
       const c = document.createElement('canvas');
@@ -1225,22 +1331,21 @@ export function buildSkeldDetails(scene, MAP) {
       scene.add(c);
     }
 
-    // 5. Top-Left Diagonal Wall: 3 Blue Barrels + 1 Green Crate (exact screenshot top-left!)
-    const nwb = getBox('stor_nw_barrels');
-    if (nwb) {
-      addBlueBarrel(nwb.cx - 0.15, nwb.cz + 0.75);
-      addBlueBarrel(nwb.cx + 0.05, nwb.cz);
-      addBlueBarrel(nwb.cx + 0.25, nwb.cz - 0.75);
+    // 5. Top-Left 45° NW Diagonal Wall: 3 Blue Red-Striped Barrels + 1 Green Crate (exact photo lineup!)
+    {
+      addBlueBarrel(38.65, 47.45);
+      addBlueBarrel(39.42, 46.42);
+      addBlueBarrel(40.18, 45.62);
     }
     const nwc = getBox('stor_nw_crate');
     if (nwc) {
-      const c = createSciFiGreenCrate(1.08);
+      const c = createSciFiGreenCrate(1.12);
       c.position.set(nwc.cx, 0, nwc.cz);
-      c.rotation.y = -0.22;
+      c.rotation.y = -0.25;
       scene.add(c);
     }
 
-    // 6. Bottom-Right Storage Trash Chute with Yellow-Black Hazard Floor Border & Wall Lever!
+    // 6. Bottom-Right Storage Trash Chute with Yellow-Black Hazard Floor Border & Black Wall Pull Lever!
     {
       const hc = document.createElement('canvas');
       hc.width = 256; hc.height = 256;
@@ -1253,35 +1358,43 @@ export function buildSkeldDetails(scene, MAP) {
         hctx.moveTo(i, 0); hctx.lineTo(i + 18, 0); hctx.lineTo(i - 238, 256); hctx.lineTo(i - 256, 256);
         hctx.closePath(); hctx.fill();
       }
-      hctx.fillStyle = '#475569';
-      hctx.fillRect(32, 32, 192, 192);
+      hctx.fillStyle = '#5a636e';
+      hctx.fillRect(30, 30, 196, 196);
       hctx.strokeStyle = '#1e293b';
-      hctx.lineWidth = 8;
-      hctx.strokeRect(32, 32, 192, 192);
-      const chutePos = tw(27.6, 31.4);
+      hctx.lineWidth = 10;
+      hctx.strokeRect(30, 30, 196, 196);
+      const chutePos = { x: 56.3, z: 64.7 };
       const chuteFloor = new THREE.Mesh(
-        new THREE.PlaneGeometry(2.4, 2.0),
+        new THREE.PlaneGeometry(2.9, 2.2),
         new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc) })
       );
       chuteFloor.rotation.x = -Math.PI / 2;
       chuteFloor.position.set(chutePos.x, 0.025, chutePos.z);
       scene.add(chuteFloor);
 
-      // Trash lever on right wall
-      const leverBase = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.32), matDarkSteel);
-      leverBase.position.set(28.92 * T, 1.35, chutePos.z - 0.6);
-      scene.add(leverBase);
+      // Detailed Black Pull-Lever on East wall right above the Trash Chute!
+      const leverMount = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.62, 0.34), matDarkSteel);
+      leverMount.position.set(stor.xMax - 0.1, 1.42, 63.1);
+      scene.add(leverMount);
+      const leverArm = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.45, 8), matTrimDark);
+      leverArm.position.set(stor.xMax - 0.28, 1.54, 63.1);
+      leverArm.rotation.z = 0.65;
+      scene.add(leverArm);
+      const leverHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 0.18, 10), matDarkSteel);
+      leverHandle.position.set(stor.xMax - 0.42, 1.66, 63.1);
+      leverHandle.rotation.x = Math.PI / 2;
+      scene.add(leverHandle);
     }
 
-    // 7. Top-Right Mop Bucket in NE corner (just like the screenshot!)
+    // 7. Top-Right Mop Bucket & Wooden Mop tucked cleanly in NE corner (exact photo match!)
     {
-      const mp = tw(28.2, 22.5);
-      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 12), matLightSteel);
-      bucket.position.set(mp.x, 0.21, mp.z);
+      const mp = { x: 57.15, z: 44.85 };
+      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.2, 0.46, 12), matLightSteel);
+      bucket.position.set(mp.x, 0.23, mp.z);
       scene.add(bucket);
-      const mopStick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.35, 8), matWoodCrate);
-      mopStick.position.set(mp.x + 0.06, 0.72, mp.z);
-      mopStick.rotation.z = -0.22;
+      const mopStick = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.48, 8), matWoodCrate);
+      mopStick.position.set(mp.x + 0.08, 0.78, mp.z);
+      mopStick.rotation.z = -0.24;
       scene.add(mopStick);
     }
   }
