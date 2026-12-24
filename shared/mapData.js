@@ -40,10 +40,10 @@
     '#RRRR#..#MMMMMMMM####..########OOOO#..######', // 13 (MedBay SE 45-deg scanner alcove cols 9..16!)
     '#RRRR...#MMMMMMMM####..########OOOO.....NNN#', // 14
     '#RRRR...#############..########OOOO.....NNN#', // 15 (Solid '#' separates MedBay & Security!)
-    '#RRRR#...SSSS########....AAAAAA#####..##NNN#', // 16 (Admin NW entrance cols 23..24 -> cols 25..30!)
-    '#RRRR#...SSSS########....AAAAAA#####..##NNN#', // 17
-    '#RRRR#..#SSSS########..##AAAAAA#####..##NNN#', // 18
-    '######..#SSSS########..##AAAAAA#####..######', // 19
+    '#RRRR#..#SSSSS#######....AAAAAA#####..##NNN#', // 16 (Security NW/NE 45-deg CCTV alcove cols 9..13!)
+    '#RRRR#...SSSSS#######....AAAAAA#####..##NNN#', // 17 (Security West doorway col 8 rows 17..18!)
+    '#RRRR#...SSSSS#######..##AAAAAA#####..##NNN#', // 18
+    '######..#SSSSS#######..##AAAAAA#####..######', // 19 (Security lower vent bay cols 9..13!)
     '######..#############..##AAAAAA#####..######', // 20 (Admin lower bay with SE 45-deg bevel!)
     '######..###LLLLLLL###..#############..######', // 21 (Electrical hidden back bay cols 11..17 + Center & East halls!)
     '###DDDDDDD#LLLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Solid '#' col 10 separates Lower Engine & Electrical!)
@@ -279,13 +279,35 @@
     return false;
   }
 
+  // Exact Photo-Accurate Security Polygon (symmetrical NW & NE 45° corners framing the triple CCTV console!)
+  // Bounding box: x in [18, 28], z in [32, 40] (cols 9..13, rows 16..19)
+  // NW 45° diagonal: (18.0, 34.0) -> (20.0, 32.0) => x + z >= 52.0
+  // NE 45° diagonal: (26.0, 32.0) -> (28.0, 34.0) => x - z <= -6.0
+  const SECURITY_SHAPE = {
+    xMin: 9.0 * TILE_SIZE,       // 18.0
+    xMax: 14.0 * TILE_SIZE,      // 28.0
+    zMin: 16.0 * TILE_SIZE,      // 32.0
+    zMax: 20.0 * TILE_SIZE,      // 40.0
+    nwSumLimit: 52.0,            // x + z >= 52.0
+    neDiffLimit: -6.0            // x - z <= -6.0
+  };
+
+  function isOutsideSecurityShape(x, z) {
+    const s = SECURITY_SHAPE;
+    if (x >= s.xMin && x <= s.xMax && z >= s.zMin && z <= s.zMax) {
+      if (x + z < s.nwSumLimit) return true;
+      if (x - z > s.neDiffLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
     M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#8ba0ac', accent: '#34d399', center: { x: 24.0, z: 24.8 } },
     W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#cfc9b8', accent: '#4ade80', center: { x: 73.8, z: 11.2 } },
     R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#353e59', accent: '#38bdf8', center: tileToWorld(2.5, 14.5) },
-    S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#37384f', accent: '#818cf8', center: tileToWorld(10.5, 17.5) },
+    S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#326b5e', accent: '#6ee7b7', center: { x: 23.0, z: 36.0 } },
     A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#7c5460', accent: '#34d399', center: { x: 56.0, z: 37.2 } },
     O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(32.5, 13.5) },
     N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#2a3954', accent: '#60a5fa', center: tileToWorld(41.0, 16.0) },
@@ -335,9 +357,9 @@
     S: {
       id: 'S',
       name: '보안실',
-      iconPos: tileToWorld(10.5, 17.5),
+      iconPos: { x: 23.0, z: 36.0 },
       gates: [
-        { orientation: 'v', tiles: [[8, 16], [8, 17]] }
+        { orientation: 'v', tiles: [[8, 17], [8, 18]] }
       ]
     },
     D: {
@@ -480,7 +502,7 @@
   // Authentic Skeld 4 Vent Networks (Cafeteria vent sits at SE floor just like the photo!)
   const VENTS = [
     { id: 'v_med', network: 'A', room: 'M', label: '의무실 벤트', pos: { x: 19.8, z: 27.6 } },
-    { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(11.6, 19.2) },
+    { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: { x: 26.4, z: 39.0 } },
     { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: { x: 23.5, z: 44.5 } },
 
     { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: { x: 18.4, z: 3.6 } },
@@ -499,8 +521,8 @@
   // Security Room CCTV console & 4 hallway cameras
   const CCTV_CONSOLE = {
     room: 'S',
-    pos: tileToWorld(10.5, 16.3),
-    radius: 2.3
+    pos: { x: 23.0, z: 33.1 },
+    radius: 2.6
   };
 
   const CCTV_CAMERAS = [
@@ -604,9 +626,9 @@
     { id: 'med_bed_ne', cx: 28.85, cz: 21.65, hx: 1.05, hz: 0.62 },
     { id: 'med_bed_se', cx: 28.85, cz: 24.35, hx: 1.05, hz: 0.62 },
 
-    // Security CCTV desk + Server rack
-    boxAt('sec_cctv', 10.5, 16.3, 1.4, 0.78),
-    boxAt('sec_rack', 12.1, 18.8, 0.85, 0.85),
+    // Security Triple-Monitor CCTV Console + Curved Wooden Desk (exact photo layout!)
+    { id: 'sec_cctv', cx: 23.0, cz: 32.55, hx: 1.5, hz: 0.55 },
+    { id: 'sec_desk', cx: 26.85, cz: 36.4, hx: 1.1, hz: 1.3 },
 
     // Electrical Iconic Center Divider Wall + North Breaker/Distributor Banks (exact photo match!)
     { id: 'elec_divider', cx: 25.6, cz: 47.05, hx: 3.6, hz: 0.85 },
@@ -759,6 +781,9 @@
     const elec = ELECTRICAL_SHAPE;
     const elecNeMax = elec.neSumLimit - radius * Math.SQRT2;
     const elecSeMax = elec.seSumLimit - radius * Math.SQRT2;
+    const sec = SECURITY_SHAPE;
+    const secNwMin = sec.nwSumLimit + radius * Math.SQRT2;
+    const secNeMax = sec.neDiffLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -909,6 +934,20 @@
         }
       }
 
+      // 4i. Security Symmetrical NW & NE 45° Corner Walls
+      if (nx >= sec.xMin && nx <= sec.xMax && nz >= sec.zMin && nz <= sec.zMax) {
+        if (nx + nz < secNwMin) {
+          const excess = (secNwMin - (nx + nz)) * 0.5;
+          nx += excess;
+          nz += excess;
+        }
+        if (nx - nz > secNeMax) {
+          const excess = ((nx - nz) - secNeMax) * 0.5;
+          nx -= excess;
+          nz += excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -948,7 +987,8 @@
         isOutsideAdminShape(px, pz) ||
         isOutsideShieldsShape(px, pz) ||
         isOutsideEngineShapes(px, pz) ||
-        isOutsideElectricalShape(px, pz)
+        isOutsideElectricalShape(px, pz) ||
+        isOutsideSecurityShape(px, pz)
       ) {
         return false;
       }
@@ -988,7 +1028,8 @@
           isOutsideAdminShape(wp.x, wp.z) ||
           isOutsideShieldsShape(wp.x, wp.z) ||
           isOutsideEngineShapes(wp.x, wp.z) ||
-          isOutsideElectricalShape(wp.x, wp.z)
+          isOutsideElectricalShape(wp.x, wp.z) ||
+          isOutsideSecurityShape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -1029,6 +1070,7 @@
     UPPER_ENGINE_SHAPE,
     LOWER_ENGINE_SHAPE,
     ELECTRICAL_SHAPE,
+    SECURITY_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -1055,6 +1097,7 @@
     isOutsideShieldsShape,
     isOutsideEngineShapes,
     isOutsideElectricalShape,
+    isOutsideSecurityShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

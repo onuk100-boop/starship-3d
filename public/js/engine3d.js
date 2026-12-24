@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261225c';
+import { buildSkeldDetails } from './shipProps.js?v=20261225d';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -65,6 +65,7 @@ export class SpaceshipEngine3D {
     this.shieldsSubfloorTex = this.createShieldsCircuitFloorTexture();
     this.engineFloorTex = this.createEngineFloorTexture();
     this.elecFloorTex = this.createElectricalFloorTexture();
+    this.secFloorTex = this.createSecurityFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -428,6 +429,31 @@ export class SpaceshipEngine3D {
     ctx.strokeStyle = '#5e5c4e';
     ctx.lineWidth = 4;
     ctx.strokeRect(2, 2, 252, 252);
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createSecurityFloorTexture() {
+    // Signature Skeld Security floor: calm deep teal-green surveillance room grid tiles!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#2d6357';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.fillStyle = '#336e61';
+    ctx.fillRect(4, 4, 248, 248);
+    ctx.strokeStyle = '#1f4940';
+    ctx.lineWidth = 4;
+    ctx.strokeRect(2, 2, 252, 252);
+    ctx.strokeStyle = 'rgba(20, 50, 44, 0.45)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    ctx.moveTo(128, 0); ctx.lineTo(128, 256);
+    ctx.moveTo(0, 128); ctx.lineTo(256, 128);
+    ctx.stroke();
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -1031,6 +1057,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.8,
                 metalness: 0.08
               });
+            } else if (ch === 'S') {
+              // Signature Skeld Security deep teal-green surveillance room floor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.secFloorTex,
+                roughness: 0.72,
+                metalness: 0.1
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1254,29 +1287,12 @@ export class SpaceshipEngine3D {
       this.scene.add(g);
     }
 
-    // 6. Security CCTV Console + 4 Skeld Cameras
+    // 6. Security CCTV Floating Label (the photo-accurate Triple-Monitor CCTV Bank is built in shipProps.js!) + 4 Skeld Cameras
     const cc = MAP.CCTV_CONSOLE;
-    const cctvDesk = new THREE.Group();
-    cctvDesk.position.set(cc.pos.x, 0, cc.pos.z);
-    const deskMesh = new THREE.Mesh(
-      new THREE.BoxGeometry(1.3, 1.15, 0.7),
-      new THREE.MeshStandardMaterial({ color: 0x1e293b, metalness: 0.5, roughness: 0.4 })
-    );
-    deskMesh.position.y = 0.575;
-    cctvDesk.add(deskMesh);
-
-    const monitor = new THREE.Mesh(
-      new THREE.BoxGeometry(1.1, 0.62, 0.14),
-      new THREE.MeshBasicMaterial({ color: 0x6366f1 })
-    );
-    monitor.position.set(0, 1.48, 0);
-    cctvDesk.add(monitor);
-
-    const cctvSign = this.createTextSprite('CCTV', 'MONITOR', 'rgba(30,27,75,0.88)', '#c7d2fe', '#818cf8');
-    cctvSign.position.set(0, 2.25, 0);
-    cctvSign.scale.set(1.8, 0.5, 1);
-    cctvDesk.add(cctvSign);
-    this.scene.add(cctvDesk);
+    const cctvSign = this.createTextSprite('CCTV', 'MONITOR', 'rgba(6,78,59,0.88)', '#a7f3d0', '#34d399');
+    cctvSign.position.set(cc.pos.x, 2.35, cc.pos.z - 0.35);
+    cctvSign.scale.set(1.6, 0.44, 1);
+    this.scene.add(cctvSign);
 
     for (const camDef of MAP.CCTV_CAMERAS) {
       const camGroup = new THREE.Group();

@@ -77,7 +77,7 @@ export class MinimapRenderer {
         const ch = MAP.GRID[r][c];
         if (
           ch === '#' || ch === 'G' || ch === ' ' ||
-          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L'
+          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S'
         ) continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
@@ -311,6 +311,27 @@ export class MinimapRenderer {
       ctx.strokeStyle = '#94a3b8';
       ctx.lineWidth = 1;
       ctx.strokeRect(p1.x, p1.y, p2.x - p1.x, p2.y - p1.y);
+    }
+
+    // 1j. Draw Security as its exact photo-accurate 6-vertex NW + NE bevel polygon!
+    if (MAP.SECURITY_SHAPE) {
+      const sc = MAP.SECURITY_SHAPE;
+      const sVerts = [
+        [sc.nwSumLimit - sc.zMin, sc.zMin],
+        [sc.zMin + sc.neDiffLimit, sc.zMin],
+        [sc.xMax, sc.xMax - sc.neDiffLimit],
+        [sc.xMax, sc.zMax],
+        [sc.xMin, sc.zMax],
+        [sc.xMin, sc.nwSumLimit - sc.xMin]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+      ctx.beginPath();
+      sVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.S.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#6ee7b7';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
     }
 
     // 2. Highlight currently locked doors in bright red across doorways!
