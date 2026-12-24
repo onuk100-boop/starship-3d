@@ -71,11 +71,14 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // 1. Draw Skeld ship tiles (Cafeteria, MedBay, Weapons, Storage, Admin & Shields rendered as crisp polygons!)
+    // 1. Draw Skeld ship tiles (custom-shaped rooms rendered separately as crisp true polygons!)
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
-        if (ch === '#' || ch === 'G' || ch === ' ' || ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H') continue;
+        if (
+          ch === '#' || ch === 'G' || ch === ' ' ||
+          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D'
+        ) continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
         const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
@@ -235,6 +238,44 @@ export class MinimapRenderer {
       ctx.fillStyle = MAP.ROOMS.H.floorColor;
       ctx.fill();
       ctx.strokeStyle = '#d9a036';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+    }
+
+    // 1h. Draw Upper & Lower Engine Rooms as exact photo-accurate 5-vertex NW / SW diagonal polygons!
+    if (MAP.UPPER_ENGINE_SHAPE) {
+      const u = MAP.UPPER_ENGINE_SHAPE;
+      const uVerts = [
+        [u.nwSumLimit - u.zMin, u.zMin],
+        [u.xMax, u.zMin],
+        [u.xMax, u.zMax],
+        [u.xMin, u.zMax],
+        [u.xMin, u.nwSumLimit - u.xMin]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+      ctx.beginPath();
+      uVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.U.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#c27c35';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+    }
+    if (MAP.LOWER_ENGINE_SHAPE) {
+      const d = MAP.LOWER_ENGINE_SHAPE;
+      const dVerts = [
+        [d.xMin, d.zMin],
+        [d.xMax, d.zMin],
+        [d.xMax, d.zMax],
+        [d.zMax - d.swDiffLimit, d.zMax],
+        [d.xMin, d.xMin + d.swDiffLimit]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+      ctx.beginPath();
+      dVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.D.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#c27c35';
       ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
     }

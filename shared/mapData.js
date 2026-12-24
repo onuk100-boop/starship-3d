@@ -25,15 +25,15 @@
   // R = Reactor, S = Security, A = Admin, O = O2, N = Navigation, D = Lower Engine, L = Electrical, T = Storage, K = Comms, H = Shields
   const GRID = [
     '###################GGGGGG############       ', // 0  (Cafeteria 6-pane North Window + Open Space NE!)
-    '#####UUUUUU#####CCCCCCCCCCCC#####WWWWW      ', // 1
-    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWW     ', // 2
-    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWWW    ', // 3
-    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWWWW   ', // 4
-    '######..########CCCCCCCCCCCC#####WWWWWWWW###', // 5  (Upper Engine exit + Weapons East wall starts)
-    '######..........CCCCCCCCCCCC.....WWWWWWWW###', // 6  (Cafeteria East hall enters Weapons West!)
-    '######..........CCCCCCCCCCCC.....WWWWWWWW###', // 7
-    '######..###..###CCCCCCCCCCCC#####WWWWWWWW###', // 8  (MedBay branch + Weapons lower deck)
-    '######..###..###CCCCCCCCCCCC#####WWWWWWWW###', // 9
+    '###UUUUUUU######CCCCCCCCCCCC#####WWWWW      ', // 1  (Upper Engine cols 3..9 with NW 45-deg hull wall!)
+    '###UUUUUUU######CCCCCCCCCCCC#####WWWWWW     ', // 2
+    '###UUUUUUU######CCCCCCCCCCCC#####WWWWWWW    ', // 3
+    '###UUUUUUU######CCCCCCCCCCCC#####WWWWWWWW   ', // 4
+    '###UUUUUUU######CCCCCCCCCCCC#####WWWWWWWW###', // 5
+    '###UUUUUUU......CCCCCCCCCCCC.....WWWWWWWW###', // 6  (Upper Engine East -> Cafeteria West -> Weapons West!)
+    '###UUUUUUU......CCCCCCCCCCCC.....WWWWWWWW###', // 7
+    '###UUUUUUU#..###CCCCCCCCCCCC#####WWWWWWWW###', // 8  (MedBay branch cols 11..12, solid '#' at col 10!)
+    '######..###..###CCCCCCCCCCCC#####WWWWWWWW###', // 9  (Upper Engine South exit cols 6..7 + MedBay door!)
     '######..#MMMMMM#CCCCCCCCCCCC########..######', // 10 (MedBay 4-bed ward + Weapons South exit -> East Hall!)
     '#RRRR#..#MMMMMM#CCCCCCCCCCCC########..######', // 11
     '#RRRR#..#MMMMMM###CCCCCCCCCC###OOOO#..######', // 12 (Solid '###' seals Cafeteria SW from MedBay!)
@@ -46,14 +46,14 @@
     '######..#SSSS########..##AAAAAA#####..######', // 19
     '######..#############..##AAAAAA#####..######', // 20 (Admin lower bay with SE 45-deg bevel!)
     '######..#############..#############..######', // 21
-    '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Shields cols 34..40 with NW 45-deg light pylon wall!)
-    '####DDDDDDD#LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 23
-    '####DDDDDDD###LLLL#TTTTTTTTTT#####HHHHHHH###', // 24
-    '####DDDDDDD###LLLL#TTTTTTTTTT.....HHHHHHH###', // 25 (Shields West entrance rows 25..26!)
-    '####DDDDDDD####..##TTTTTTTTTT.....HHHHHHH###', // 26
-    '####DDDDDDD........TTTTTTTTTT##..#HHHHHHH###', // 27 (Comms neck cols 31..32, col 33='#', Shields cols 34..40!)
-    '####DDDDDDD........TTTTTTTTTT##..#HHHHHHH###', // 28 (Shields lower alcove + SE 45-deg hull wall!)
-    '###################TTTTTTTTTT##..###########', // 29 (Solid '#' below Shields!)
+    '###DDDDDDD##LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 22 (Lower Engine cols 3..9, solid '##' col 10..11!)
+    '###DDDDDDD##LLLLLL#TTTTTTTTTT#####HHHHHHH###', // 23
+    '###DDDDDDD####LLLL#TTTTTTTTTT#####HHHHHHH###', // 24
+    '###DDDDDDD####LLLL#TTTTTTTTTT.....HHHHHHH###', // 25
+    '###DDDDDDD#####..##TTTTTTTTTT.....HHHHHHH###', // 26
+    '###DDDDDDD.........TTTTTTTTTT##..#HHHHHHH###', // 27 (Lower Engine East -> Electrical & Storage!)
+    '###DDDDDDD.........TTTTTTTTTT##..#HHHHHHH###', // 28
+    '###DDDDDDD#########TTTTTTTTTT##..###########', // 29 (Lower Engine lower bay with SW 45-deg hull wall!)
     '###################TTTTTTTTTT##KKKKK########', // 30 (Comms cols 31..35, rows 30..32!)
     '###################TTTTTTTTTT##KKKKK########', // 31
     '###################TTTTTTTTTT##KKKKK########', // 32
@@ -217,9 +217,40 @@
     return false;
   }
 
+  // Exact Photo-Accurate Upper & Lower Engine Polygons (mirrored 14m x 16m rooms with NW / SW 45° hull slopes!)
+  // Upper Engine: x in [6, 20], z in [2, 18] (cols 3..9, rows 1..8), NW 45° wall: (6, 6.2) -> (10.2, 2) => x + z >= 12.2
+  // Lower Engine: x in [6, 20], z in [44, 60] (cols 3..9, rows 22..29), SW 45° wall: (6, 55.8) -> (10.2, 60) => z - x <= 49.8
+  const UPPER_ENGINE_SHAPE = {
+    xMin: 3.0 * TILE_SIZE,  // 6.0
+    xMax: 10.0 * TILE_SIZE, // 20.0
+    zMin: 1.0 * TILE_SIZE,  // 2.0
+    zMax: 9.0 * TILE_SIZE,  // 18.0
+    nwSumLimit: 12.2        // x + z >= 12.2
+  };
+
+  const LOWER_ENGINE_SHAPE = {
+    xMin: 3.0 * TILE_SIZE,  // 6.0
+    xMax: 10.0 * TILE_SIZE, // 20.0
+    zMin: 22.0 * TILE_SIZE, // 44.0
+    zMax: 30.0 * TILE_SIZE, // 60.0
+    swDiffLimit: 49.8       // z - x <= 49.8
+  };
+
+  function isOutsideEngineShapes(x, z) {
+    const u = UPPER_ENGINE_SHAPE;
+    if (x >= u.xMin && x <= u.xMax && z >= u.zMin && z <= u.zMax) {
+      if (x + z < u.nwSumLimit) return true;
+    }
+    const d = LOWER_ENGINE_SHAPE;
+    if (x >= d.xMin && x <= d.xMax && z >= d.zMin && z <= d.zMax) {
+      if (z - x > d.swDiffLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
-    U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#4c4135', accent: '#fbbf24', center: tileToWorld(7.0, 2.5) },
+    U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
     M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#8ba0ac', accent: '#34d399', center: { x: 24.0, z: 24.8 } },
     W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#cfc9b8', accent: '#4ade80', center: { x: 73.8, z: 11.2 } },
     R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#353e59', accent: '#38bdf8', center: tileToWorld(2.5, 14.5) },
@@ -227,7 +258,7 @@
     A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#7c5460', accent: '#34d399', center: { x: 56.0, z: 37.2 } },
     O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(32.5, 13.5) },
     N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#2a3954', accent: '#60a5fa', center: tileToWorld(41.0, 16.0) },
-    D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#4c4135', accent: '#f59e0b', center: tileToWorld(7.0, 25.0) },
+    D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 52.0 } },
     L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#4d462b', accent: '#facc15', center: tileToWorld(15.0, 23.5) },
     T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#525866', accent: '#eab308', center: tileToWorld(23.5, 27.0) },
     K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(33.0, 31.0) },
@@ -256,9 +287,10 @@
     U: {
       id: 'U',
       name: '상부 엔진',
-      iconPos: tileToWorld(7.0, 2.5),
+      iconPos: { x: 13.0, z: 10.0 },
       gates: [
-        { orientation: 'h', tiles: [[6, 5], [7, 5]] }
+        { orientation: 'v', tiles: [[10, 6], [10, 7]] },
+        { orientation: 'h', tiles: [[6, 9], [7, 9]] }
       ]
     },
     M: {
@@ -280,10 +312,10 @@
     D: {
       id: 'D',
       name: '하부 엔진',
-      iconPos: tileToWorld(7.0, 25.0),
+      iconPos: { x: 13.0, z: 52.0 },
       gates: [
         { orientation: 'h', tiles: [[6, 21], [7, 21]] },
-        { orientation: 'v', tiles: [[11, 27], [11, 28]] }
+        { orientation: 'v', tiles: [[10, 27], [10, 28]] }
       ]
     },
     L: {
@@ -399,13 +431,13 @@
   // Authentic Skeld Tasks
   const TASKS = [
     { id: 'cafe_wire', type: 'wiring', room: 'C', title: '배선 수리 (식당)', pos: { x: CAFETERIA_OCTAGON.cx + 7.2, z: CAFETERIA_OCTAGON.cz - 8.2 } },
-    { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: tileToWorld(5.3, 1.4) },
+    { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: { x: 8.6, z: 14.3 } },
     { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: { x: 28.6, z: 28.3 } },
     { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: { x: 73.5, z: 12.2 } },
     { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: tileToWorld(3.6, 11.4) },
     { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(13.2, 22.4) },
     { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(16.6, 22.4) },
-    { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: tileToWorld(5.3, 27.6) },
+    { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: { x: 8.6, z: 56.3 } },
     { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: { x: 45.2, z: 58.4 } },
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: { x: 57.6, z: 37.8 } },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(31.5, 12.4) },
@@ -420,10 +452,10 @@
     { id: 'v_sec', network: 'A', room: 'S', label: '보안실 벤트', pos: tileToWorld(11.6, 19.2) },
     { id: 'v_elec', network: 'A', room: 'L', label: '전기실 벤트', pos: tileToWorld(12.4, 23.3) },
 
-    { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: tileToWorld(4.6, 3.8) },
+    { id: 'v_ueng', network: 'B', room: 'U', label: '상부 엔진 벤트', pos: { x: 18.4, z: 3.6 } },
     { id: 'v_react_u', network: 'B', room: 'R', label: '원자로 상단 벤트', pos: tileToWorld(3.8, 12.2) },
 
-    { id: 'v_leng', network: 'C', room: 'D', label: '하부 엔진 벤트', pos: tileToWorld(4.6, 22.6) },
+    { id: 'v_leng', network: 'C', room: 'D', label: '하부 엔진 벤트', pos: { x: 18.4, z: 58.4 } },
     { id: 'v_react_d', network: 'C', room: 'R', label: '원자로 하단 벤트', pos: tileToWorld(3.8, 17.6) },
 
     { id: 'v_cafe', network: 'D', room: 'C', label: '식당 벤트', pos: { x: CAFETERIA_OCTAGON.cx + 9.2, z: CAFETERIA_OCTAGON.cz + 3.2 } },
@@ -517,9 +549,6 @@
     { id: 'cafe_tbl_se', x: CAFETERIA_OCTAGON.cx + 5.4, z: CAFETERIA_OCTAGON.cz + 4.9, r: 1.85 },
     // Weapons Central Circular Gunner Turret Platform (matching photo!)
     { id: 'weap_turret', x: 73.8, z: 11.2, r: 1.72 },
-    // Upper & Lower Engine turbine cores
-    { id: 'ueng_core', x: tileToWorld(7.3, 2.5).x, z: tileToWorld(7.3, 2.5).z, r: 1.08 },
-    { id: 'leng_core', x: tileToWorld(7.3, 25.0).x, z: tileToWorld(7.3, 25.0).z, r: 1.08 },
     // Reactor giant containment cylinder
     { id: 'reactor_core', x: tileToWorld(1.3, 14.5).x, z: tileToWorld(1.3, 14.5).z, r: 1.05 },
     // O2 Botanical Tree chamber
@@ -532,6 +561,12 @@
   }
 
   const STATIC_BOXES = [
+    // Upper & Lower Engine Massive Horizontal Engine Assemblies + SW Fuel Consoles!
+    { id: 'ueng_engine', cx: 10.6, cz: 9.7, hx: 4.6, hz: 3.1 },
+    { id: 'ueng_console', cx: 7.9, cz: 12.7, hx: 1.8, hz: 1.1 },
+    { id: 'leng_engine', cx: 10.6, cz: 51.7, hx: 4.6, hz: 3.1 },
+    { id: 'leng_console', cx: 7.9, cz: 54.7, hx: 1.8, hz: 1.1 },
+
     // MedBay 4 Symmetrical Hospital Beds (2 Left + 2 Right — exact match to reference photo!)
     { id: 'med_bed_nw', cx: 19.15, cz: 21.65, hx: 1.05, hz: 0.62 },
     { id: 'med_bed_sw', cx: 19.15, cz: 24.35, hx: 1.05, hz: 0.62 },
@@ -686,6 +721,10 @@
     const shd = SHIELDS_SHAPE;
     const shdNwMin = shd.nwSumLimit + radius * Math.SQRT2;
     const shdSeMax = shd.seSumLimit - radius * Math.SQRT2;
+    const ueng = UPPER_ENGINE_SHAPE;
+    const uengNwMin = ueng.nwSumLimit + radius * Math.SQRT2;
+    const leng = LOWER_ENGINE_SHAPE;
+    const lengSwMax = leng.swDiffLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -803,6 +842,22 @@
         }
       }
 
+      // 4g. Upper Engine NW 45° Hull Wall & Lower Engine SW 45° Hull Wall
+      if (nx >= ueng.xMin && nx <= ueng.xMax && nz >= ueng.zMin && nz <= ueng.zMax) {
+        if (nx + nz < uengNwMin) {
+          const excess = (uengNwMin - (nx + nz)) * 0.5;
+          nx += excess;
+          nz += excess;
+        }
+      }
+      if (nx >= leng.xMin && nx <= leng.xMax && nz >= leng.zMin && nz <= leng.zMax) {
+        if (nz - nx > lengSwMax) {
+          const excess = ((nz - nx) - lengSwMax) * 0.5;
+          nx += excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -840,7 +895,8 @@
         isOutsideWeaponsShape(px, pz) ||
         isOutsideStorageShape(px, pz) ||
         isOutsideAdminShape(px, pz) ||
-        isOutsideShieldsShape(px, pz)
+        isOutsideShieldsShape(px, pz) ||
+        isOutsideEngineShapes(px, pz)
       ) {
         return false;
       }
@@ -878,7 +934,8 @@
           isOutsideWeaponsShape(wp.x, wp.z) ||
           isOutsideStorageShape(wp.x, wp.z) ||
           isOutsideAdminShape(wp.x, wp.z) ||
-          isOutsideShieldsShape(wp.x, wp.z)
+          isOutsideShieldsShape(wp.x, wp.z) ||
+          isOutsideEngineShapes(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -916,6 +973,8 @@
     STORAGE_SHAPE,
     ADMIN_SHAPE,
     SHIELDS_SHAPE,
+    UPPER_ENGINE_SHAPE,
+    LOWER_ENGINE_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -940,6 +999,7 @@
     isOutsideStorageShape,
     isOutsideAdminShape,
     isOutsideShieldsShape,
+    isOutsideEngineShapes,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

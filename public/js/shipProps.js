@@ -861,46 +861,266 @@ export function buildSkeldDetails(scene, MAP) {
     });
   }
 
-  // ================= 3 & 4. UPPER & LOWER ENGINE (상·하부 엔진) =================
-  ['ueng_core', 'leng_core'].forEach((id) => {
-    const c = getCircle(id);
-    if (!c) return;
-    const g = new THREE.Group();
-    g.position.set(c.x, 0, c.z);
+  // ================= 3 & 4. UPPER & LOWER ENGINE (상·하부 엔진실 — Photo-Accurate Giant Terracotta-Copper Engine + Glowing Cyan Dome + Gold Rails + Fuel Console!) =================
+  {
+    const matEngWallTan = new THREE.MeshStandardMaterial({ color: 0x878073, roughness: 0.62, metalness: 0.14 });
+    const matEngWallDark = new THREE.MeshStandardMaterial({ color: 0x3b3835, roughness: 0.6, metalness: 0.3 });
+    const matEngRust = new THREE.MeshStandardMaterial({ color: 0xa6625c, metalness: 0.35, roughness: 0.45 });
+    const matEngRustDark = new THREE.MeshStandardMaterial({ color: 0x6f3e3a, metalness: 0.4, roughness: 0.5 });
+    const matEngPipeBronze = new THREE.MeshStandardMaterial({ color: 0xc27c35, metalness: 0.52, roughness: 0.38 });
+    const matEngGoldRail = new THREE.MeshStandardMaterial({ color: 0xca9834, metalness: 0.55, roughness: 0.35 });
+    const matEngTealConsole = new THREE.MeshStandardMaterial({ color: 0x5c7678, metalness: 0.35, roughness: 0.48 });
+    const matEngTruss = new THREE.MeshStandardMaterial({ color: 0x6e5c45, metalness: 0.35, roughness: 0.55 });
+    const matCyanCore = new THREE.MeshBasicMaterial({ color: 0x7dd3fc });
+    const matCyanBright = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
 
-    const base = new THREE.Mesh(new THREE.CylinderGeometry(c.r - 0.04, c.r + 0.04, 1.0, 14), matDarkSteel);
-    base.position.y = 0.5;
-    g.add(base);
+    function buildEngineRoom(shape, isUpper) {
+      const zMin = shape.zMin;
+      const zMax = shape.zMax;
+      const xMin = shape.xMin;
+      const xMax = shape.xMax;
+      const engZ = isUpper ? 9.7 : 51.7;
 
-    const core = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.58, 0.58, 2.1, 16),
-      new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0xd97706, emissiveIntensity: 0.85, roughness: 0.2 })
-    );
-    core.position.y = 1.95;
-    g.add(core);
+      const addLiner = (x, z, len, rotY, mat = matEngWallTan) => {
+        const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+        p.position.set(x, H / 2, z);
+        p.rotation.y = rotY;
+        scene.add(p);
+      };
 
-    const cap = new THREE.Mesh(new THREE.CylinderGeometry(1.12, 0.96, 0.72, 14), matMidSteel);
-    cap.position.y = 3.2;
-    g.add(cap);
+      // Walls & 45° Diagonal Hull Slope
+      if (isUpper) {
+        // North wall right of NW diagonal (x = 10.2..20.0)
+        addLiner(15.1, zMin + 0.03, 9.84, 0);
+        // West wall below NW diagonal (z = 6.2..18.0)
+        addLiner(xMin + 0.03, 12.1, 11.84, Math.PI / 2, matEngWallDark);
+        // South wall left & right of South doorway (x = 6..12 & 16..20)
+        addLiner(9.0, zMax - 0.03, 6.04, Math.PI, matEngWallDark);
+        addLiner(18.0, zMax - 0.03, 4.04, Math.PI, matEngWallDark);
+        // East wall above & below East doorway (z = 2..12 & 16..18)
+        addLiner(xMax - 0.03, 7.0, 10.04, -Math.PI / 2, matEngWallDark);
+        addLiner(xMax - 0.03, 17.0, 2.04, -Math.PI / 2, matEngWallDark);
 
-    [1.45, 2.05, 2.6].forEach((ry, ri) => {
-      const torus = new THREE.Mesh(new THREE.TorusGeometry(0.88, 0.085, 8, 18), ri === 1 ? matGlowCyan : matGold);
-      torus.rotation.x = Math.PI / 2;
-      torus.position.y = ry;
-      g.add(torus);
-      animated.engineRings.push(torus);
-    });
+        // NW 45° Diagonal Hull Wall: (6.0, 6.2) -> (10.2, 2.0)
+        const nwWall = new THREE.Mesh(
+          new THREE.BoxGeometry(6.1, H, 0.28),
+          [matEngWallDark, matEngWallDark, matEngWallDark, matEngWallDark, matEngWallTan, matEngWallDark]
+        );
+        nwWall.position.set(8.1 - 0.1, H / 2, 4.1 - 0.1);
+        nwWall.rotation.y = Math.PI / 4;
+        scene.add(nwWall);
 
-    [-0.55, 0.55].forEach(pz => {
-      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 4.6, 10), matMidSteel);
-      pipe.rotation.z = Math.PI / 2;
-      pipe.position.set(-2.6, 2.4, pz);
-      g.add(pipe);
-    });
+        // Circular industrial vent grate on NW diagonal wall (from Upper Engine photo!)
+        const nwVent = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.12, 16), matEngTruss);
+        nwVent.rotation.z = Math.PI / 2;
+        nwVent.rotation.y = Math.PI / 4;
+        nwVent.position.set(8.65, 2.1, 3.65);
+        scene.add(nwVent);
+      } else {
+        // North wall left & right of North doorway (x = 6..12 & 16..20)
+        addLiner(9.0, zMin + 0.03, 6.04, 0);
+        addLiner(18.0, zMin + 0.03, 4.04, 0);
+        // West wall above SW diagonal (z = 44..55.8)
+        addLiner(xMin + 0.03, 49.9, 11.84, Math.PI / 2, matEngWallDark);
+        // South wall right of SW diagonal (x = 10.2..20.0)
+        addLiner(15.1, zMax - 0.03, 9.84, Math.PI, matEngWallDark);
+        // East wall above & below East doorway (z = 44..54 & 58..60)
+        addLiner(xMax - 0.03, 49.0, 10.04, -Math.PI / 2, matEngWallDark);
+        addLiner(xMax - 0.03, 59.0, 2.04, -Math.PI / 2, matEngWallDark);
 
-    scene.add(g);
-    addFuelCan(c.x - 1.9, c.z + 1.4, 0.4);
-  });
+        // SW 45° Diagonal Hull Wall: (6.0, 55.8) -> (10.2, 60.0)
+        const swWall = new THREE.Mesh(
+          new THREE.BoxGeometry(6.1, H, 0.28),
+          [matEngWallDark, matEngWallDark, matEngWallDark, matEngWallDark, matEngWallDark, matEngWallDark]
+        );
+        swWall.position.set(8.1 - 0.1, H / 2, 57.9 + 0.1);
+        swWall.rotation.y = (3 * Math.PI) / 4;
+        scene.add(swWall);
+      }
+
+      // North Wall Architectural Details: Brown Ribbed Truss Pillars + White Divert-Power Panel + Copper Conduit!
+      const trussXs = isUpper ? [11.2, 15.2] : [8.6, 17.6];
+      trussXs.forEach(tx => {
+        const pillar = new THREE.Mesh(new THREE.BoxGeometry(0.95, H, 0.26), matEngTruss);
+        pillar.position.set(tx, H / 2, zMin + 0.13);
+        scene.add(pillar);
+      });
+      const panelX = isUpper ? 13.2 : 10.4;
+      const dpFrame = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.62, 0.14), matDarkSteel);
+      dpFrame.position.set(panelX, 1.85, zMin + 0.09);
+      scene.add(dpFrame);
+      const dpFace = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.46, 0.16), matWhiteSheet);
+      dpFace.position.set(panelX, 1.85, zMin + 0.1);
+      scene.add(dpFace);
+      const dpPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.85, 8), matEngPipeBronze);
+      dpPipe.position.set(panelX + 0.6, 2.75, zMin + 0.12);
+      scene.add(dpPipe);
+
+      // ===== GIANT HORIZONTAL TERRACOTTA-COPPER STARSHIP ENGINE MONUMENT =====
+      const eg = new THREE.Group();
+      eg.position.set(xMin, 0, engZ);
+
+      // Rear heavy housing bolted into West wall
+      const rearBlock = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.5, 4.4), matEngRustDark);
+      rearBlock.position.set(1.05, 1.25, 0);
+      eg.add(rearBlock);
+
+      // Massive horizontal terracotta-rust main engine cylinder (fits cleanly under 3.8m ceiling!)
+      const mainCyl = new THREE.Mesh(new THREE.CylinderGeometry(1.85, 1.85, 5.4, 24), matEngRust);
+      mainCyl.rotation.z = Math.PI / 2;
+      mainCyl.position.set(4.5, 1.65, 0);
+      eg.add(mainCyl);
+
+      // Steel structural saddle cradles holding cylinder to floor
+      [2.6, 6.2].forEach(sx => {
+        const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.55, 1.1, 4.1), matDarkSteel);
+        cradle.position.set(sx, 0.55, 0);
+        eg.add(cradle);
+      });
+
+      // Top & Side Ribbed Metallic Cooling Radiator Hatch with Glowing Ice-Blue Edges!
+      const radFrame = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.24, 1.6), matDarkSteel);
+      radFrame.position.set(4.2, 3.46, -0.2);
+      eg.add(radFrame);
+      for (let i = -3; i <= 3; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 1.4), matLightSteel);
+        fin.position.set(4.2 + i * 0.26, 3.58, -0.2);
+        eg.add(fin);
+      }
+      [-0.82, 0.82].forEach(rz => {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(2.26, 0.1, 0.08), matCyanCore);
+        strip.position.set(4.2, 3.5, -0.2 + rz);
+        eg.add(strip);
+      });
+      const sideRad = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.9, 0.22), matDarkSteel);
+      sideRad.position.set(4.2, 1.75, 1.84);
+      eg.add(sideRad);
+      for (let i = -3; i <= 3; i++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 0.26), matLightSteel);
+        fin.position.set(4.2 + i * 0.26, 1.75, 1.86);
+        eg.add(fin);
+      }
+      [-0.46, 0.46].forEach(ry => {
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(2.16, 0.07, 0.24), matCyanCore);
+        strip.position.set(4.2, 1.75 + ry, 1.85);
+        eg.add(strip);
+      });
+
+      // Glowing Cyan-Blue Dome Thruster Nose Cone facing East (+X) with 8 Radial Ice-Blue Light Spokes!
+      const domeGroup = new THREE.Group();
+      domeGroup.position.set(7.2, 1.65, 0);
+
+      const collarRing = new THREE.Mesh(new THREE.TorusGeometry(1.86, 0.12, 10, 26), matDarkSteel);
+      collarRing.rotation.y = Math.PI / 2;
+      domeGroup.add(collarRing);
+
+      const noseDome = new THREE.Mesh(
+        new THREE.SphereGeometry(1.82, 22, 14, 0, Math.PI * 2, 0, Math.PI / 2),
+        matEngRust
+      );
+      noseDome.rotation.z = -Math.PI / 2;
+      noseDome.scale.set(1, 0.68, 1);
+      domeGroup.add(noseDome);
+
+      // Glowing central cyan plasma iris at nose tip
+      const centerCore = new THREE.Mesh(new THREE.SphereGeometry(0.56, 16, 12), matCyanBright);
+      centerCore.scale.set(0.55, 1, 1);
+      centerCore.position.x = 1.22;
+      domeGroup.add(centerCore);
+
+      // 8 Radial Glowing Ice-Blue Energy Fins wrapping the engine nose dome (exact photo signature!)
+      const spokesGroup = new THREE.Group();
+      for (let i = 0; i < 8; i++) {
+        const a = (i / 8) * Math.PI * 2;
+        const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.82, 0.18, 0.14), matCyanCore);
+        spoke.position.set(0.75, Math.sin(a) * 1.12, Math.cos(a) * 1.12);
+        spoke.rotation.x = -a;
+        spoke.rotation.z = -0.45;
+        spokesGroup.add(spoke);
+      }
+      domeGroup.add(spokesGroup);
+      animated.engineRings.push(spokesGroup);
+      eg.add(domeGroup);
+
+      // Golden-Yellow Industrial Safety Handrail wrapping South Flank & East Nose of Engine!
+      const addGoldRail = (x1, z1, x2, z2) => {
+        const len = Math.hypot(x2 - x1, z2 - z1);
+        const rg = new THREE.Group();
+        rg.position.set((x1 + x2) / 2, 0, (z1 + z2) / 2);
+        rg.rotation.y = -Math.atan2(z2 - z1, x2 - x1);
+        [0.95, 0.52].forEach(ry => {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, len + 0.06, 8), matEngGoldRail);
+          bar.rotation.z = Math.PI / 2;
+          bar.position.y = ry;
+          rg.add(bar);
+        });
+        const posts = Math.max(2, Math.round(len / 1.1) + 1);
+        for (let i = 0; i < posts; i++) {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.96, 8), matEngGoldRail);
+          p.position.set(-len / 2 + (len * i) / (posts - 1), 0.48, 0);
+          rg.add(p);
+        }
+        eg.add(rg);
+      };
+      addGoldRail(3.7, 2.95, 9.05, 2.95);
+      addGoldRail(9.05, 2.95, 9.05, -2.65);
+
+      // 2 Horizontal Ribbed Bronze Power Pipes running into the East Wall (low floor conduits + high ceiling pipes!)
+      [-2.75, 2.75].forEach(pz => {
+        // Low walkable floor trench pipe running from engine to East wall (x = 7.0..14.0)
+        const floorPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 7.2, 10), matEngPipeBronze);
+        floorPipe.rotation.z = Math.PI / 2;
+        floorPipe.scale.set(1, 1, 1.35);
+        floorPipe.position.set(10.4, 0.03, pz);
+        eg.add(floorPipe);
+        // Ribbed collars along pipe
+        for (let rx = 7.6; rx <= 13.6; rx += 1.2) {
+          const ring = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.16, 0.42), matDarkSteel);
+          ring.position.set(rx, 0.05, pz);
+          eg.add(ring);
+        }
+        // Matching heavy overhead bronze pipe running into East wall at y = 3.2m
+        const highPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 9.4, 12), matEngPipeBronze);
+        highPipe.rotation.z = Math.PI / 2;
+        highPipe.position.set(9.3, 3.22, pz);
+        eg.add(highPipe);
+      });
+
+      // SW Slate-Teal Engine Fuel Control Console + Glowing Alignment Screen + Fuel Intake Hopper & Red Nozzle!
+      const cg = new THREE.Group();
+      cg.position.set(1.9, 0, 3.0);
+      const cBody = new THREE.Mesh(new THREE.BoxGeometry(3.5, 1.38, 2.05), matEngTealConsole);
+      cBody.position.y = 0.69;
+      cg.add(cBody);
+      const cTop = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.12, 2.15), matMidSteel);
+      cTop.position.y = 1.42;
+      cg.add(cTop);
+      // Glowing alignment/fuel screen on South-facing front of console
+      const scFrame = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.68, 0.12), matDarkSteel);
+      scFrame.position.set(-0.35, 1.02, 1.04);
+      cg.add(scFrame);
+      const scFace = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.52, 0.14), matWhiteSheet);
+      scFace.position.set(-0.35, 1.02, 1.05);
+      cg.add(scFace);
+      const scBar = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.1, 0.16), matGlowGreen);
+      scBar.position.set(-0.35, 1.02, 1.06);
+      cg.add(scBar);
+      // Dark fuel intake hopper + red nozzle on right side of console (exact photo detail!)
+      const hopper = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 0.56, 12), matDarkSteel);
+      hopper.position.set(1.45, 0.85, 0.72);
+      cg.add(hopper);
+      const nozzle = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.22, 0.45), matFuelRed);
+      nozzle.position.set(1.62, 1.25, 0.48);
+      nozzle.rotation.y = 0.4;
+      cg.add(nozzle);
+      eg.add(cg);
+
+      scene.add(eg);
+    }
+
+    buildEngineRoom(MAP.UPPER_ENGINE_SHAPE, true);
+    buildEngineRoom(MAP.LOWER_ENGINE_SHAPE, false);
+  }
 
   // ================= 5. REACTOR (원자로) =================
   {
@@ -2491,7 +2711,7 @@ export function buildSkeldDetails(scene, MAP) {
     texStarsFast.offset.x = (texStarsFast.offset.x + dt * 0.115) % 1;
 
     for (let i = 0; i < animated.engineRings.length; i++) {
-      animated.engineRings[i].rotation.z += dt * (i % 2 === 0 ? 1.8 : -2.4);
+      animated.engineRings[i].rotation.x += dt * (i % 2 === 0 ? 0.9 : -0.9);
     }
 
     if (animated.reactorCore) {

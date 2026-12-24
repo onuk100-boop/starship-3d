@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261224h';
+import { buildSkeldDetails } from './shipProps.js?v=20261224i';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -63,6 +63,7 @@ export class SpaceshipEngine3D {
     this.storFloorTex = this.createStorageFloorTexture();
     this.adminFloorTex = this.createAdminCarpetTexture();
     this.shieldsSubfloorTex = this.createShieldsCircuitFloorTexture();
+    this.engineFloorTex = this.createEngineFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -372,6 +373,40 @@ export class SpaceshipEngine3D {
     ctx.moveTo(0, 48); ctx.lineTo(96, 48); ctx.lineTo(128, 80); ctx.lineTo(256, 80);
     ctx.moveTo(64, 0); ctx.lineTo(64, 152); ctx.lineTo(148, 152); ctx.lineTo(148, 256);
     ctx.stroke();
+
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createEngineFloorTexture() {
+    // Signature Skeld Engine Room floor: warm industrial taupe-grey heavy steel deck tiles with seams & bolts!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#6f6c68';
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.fillStyle = '#797570';
+    ctx.fillRect(8, 8, 240, 240);
+
+    ctx.strokeStyle = '#4a4744';
+    ctx.lineWidth = 6;
+    ctx.strokeRect(3, 3, 250, 250);
+
+    // Inner industrial panel divider & rivet dots
+    ctx.strokeStyle = '#5c5854';
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(128, 8); ctx.lineTo(128, 248);
+    ctx.stroke();
+
+    ctx.fillStyle = '#474440';
+    [22, 114, 142, 234].forEach(x => [24, 232].forEach(y => {
+      ctx.beginPath(); ctx.arc(x, y, 4, 0, Math.PI * 2); ctx.fill();
+    }));
 
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
@@ -962,6 +997,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.65,
                 metalness: 0.25
               });
+            } else if (ch === 'U' || ch === 'D') {
+              // Signature Skeld Upper & Lower Engine warm industrial steel deck floor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.engineFloorTex,
+                roughness: 0.72,
+                metalness: 0.22
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1147,8 +1189,15 @@ export class SpaceshipEngine3D {
           prong.rotation.y = -ang;
           g.add(prong);
         }
-      } else if (t.id === 'weap_ast' || t.id === 'stor_fuel' || t.id === 'admin_card' || t.id === 'shields_prime') {
-        // Custom props built in shipProps.js (Weapons Chair, Storage Fuel Can, Admin Card Reader, Shields Console)!
+      } else if (
+        t.id === 'weap_ast' ||
+        t.id === 'stor_fuel' ||
+        t.id === 'admin_card' ||
+        t.id === 'shields_prime' ||
+        t.id === 'upper_fuel' ||
+        t.id === 'lower_fuel'
+      ) {
+        // Custom props built in shipProps.js!
       } else {
         const stand = new THREE.Mesh(
           new THREE.BoxGeometry(0.72, 1.25, 0.52),
