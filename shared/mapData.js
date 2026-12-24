@@ -18,23 +18,23 @@
   const EYE_HEIGHT = 1.48;
 
   // Exact 44 cols x 34 rows "The Skeld" (88m x 68m)
-  // # = solid bulkhead wall, G = real see-through Glass Window wall (solid for collision!)
+  // # = solid bulkhead wall, G = real see-through Glass Window wall, ' ' = open outer space (solid for collision, no wall/ceiling!)
   // . = corridor
   // C = Cafeteria (True Regular Octagon cols 16..27, rows 1..12!)
-  // U = Upper Engine, M = MedBay, W = Weapons, R = Reactor, S = Security
-  // A = Admin, O = O2, N = Navigation, D = Lower Engine, L = Electrical, T = Storage, K = Comms, H = Shields
+  // U = Upper Engine, M = MedBay, W = Weapons (45-deg NE panoramic window + sunken pipe pits!)
+  // R = Reactor, S = Security, A = Admin, O = O2, N = Navigation, D = Lower Engine, L = Electrical, T = Storage, K = Comms, H = Shields
   const GRID = [
-    '###################GGGGGG##########GGG######', // 0  (Cafeteria 6-pane North Window + Weapons Window!)
-    '#####UUUUUU#####CCCCCCCCCCCC#####WWWWWW#####', // 1
-    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWWW####', // 2
-    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWWW####', // 3
-    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWW#####', // 4
-    '######..########CCCCCCCCCCCC########..######', // 5  (Upper Engine & Weapons 2-tile south exits)
-    '######..........CCCCCCCCCCCC..........######', // 6  (West & East halls connect straight to Octagon!)
-    '######..........CCCCCCCCCCCC..........######', // 7
-    '######..###..###CCCCCCCCCCCC########..######', // 8  (MedBay branch centered on cols 11..12!)
-    '######..###..###CCCCCCCCCCCC########..######', // 9  (MedBay door gate cols 11..12!)
-    '######..#MMMMMM#CCCCCCCCCCCC########..######', // 10 (MedBay 4-bed ward cols 9..14, solid '#' at col 15!)
+    '###################GGGGGG############       ', // 0  (Cafeteria 6-pane North Window + Open Space NE!)
+    '#####UUUUUU#####CCCCCCCCCCCC#####WWWWW      ', // 1
+    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWW     ', // 2
+    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWWW    ', // 3
+    '####UUUUUUU#####CCCCCCCCCCCC#####WWWWWWWW   ', // 4
+    '######..########CCCCCCCCCCCC#####WWWWWWWW###', // 5  (Upper Engine exit + Weapons East wall starts)
+    '######..........CCCCCCCCCCCC.....WWWWWWWW###', // 6  (Cafeteria East hall enters Weapons West!)
+    '######..........CCCCCCCCCCCC.....WWWWWWWW###', // 7
+    '######..###..###CCCCCCCCCCCC#####WWWWWWWW###', // 8  (MedBay branch + Weapons lower deck)
+    '######..###..###CCCCCCCCCCCC#####WWWWWWWW###', // 9
+    '######..#MMMMMM#CCCCCCCCCCCC########..######', // 10 (MedBay 4-bed ward + Weapons South exit -> East Hall!)
     '#RRRR#..#MMMMMM#CCCCCCCCCCCC########..######', // 11
     '#RRRR#..#MMMMMM###CCCCCCCCCC###OOOO#..######', // 12 (Solid '###' seals Cafeteria SW from MedBay!)
     '#RRRR#..#MMMMMMMM####..########OOOO#..######', // 13 (MedBay SE 45-deg scanner alcove cols 9..16!)
@@ -80,7 +80,7 @@
   function isWall(col, row) {
     if (row < 0 || row >= ROWS || col < 0 || col >= COLS) return true;
     const ch = GRID[row][col];
-    return ch === '#' || ch === 'G';
+    return ch === '#' || ch === 'G' || ch === ' ';
   }
 
   function getTileCode(col, row) {
@@ -130,11 +130,35 @@
     return false;
   }
 
+  // Exact Photo-Accurate Weapons Polygon (NE 45° panoramic glass window + SW 45° bevel!)
+  // Bounding box: x in [66, 82], z in [2, 20] (cols 33..40, rows 1..9)
+  // NE 45° panoramic glass wall: (74, 2) -> (82, 10) => interior satisfies x - z <= 72.0
+  // SW 45° corner bevel:         (66, 17.6) -> (68.4, 20) => interior satisfies z - x <= -48.4
+  const WEAPONS_SHAPE = {
+    xMin: 33.0 * TILE_SIZE,      // 66.0
+    xMax: 41.0 * TILE_SIZE,      // 82.0
+    zMin: 1.0 * TILE_SIZE,       // 2.0
+    zMax: 10.0 * TILE_SIZE,      // 20.0
+    neWinStartX: 74.0,
+    neWinEndZ: 10.0,
+    neDiagLimit: 72.0,           // x - z <= 72.0
+    swBevelLimit: -48.4          // z - x <= -48.4
+  };
+
+  function isOutsideWeaponsShape(x, z) {
+    const w = WEAPONS_SHAPE;
+    if (x >= w.xMin && x <= w.xMax && z >= w.zMin && z <= w.zMax) {
+      if (x - z > w.neDiagLimit) return true;
+      if (z - x > w.swBevelLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#4c4135', accent: '#fbbf24', center: tileToWorld(7.0, 2.5) },
     M: { id: 'M', name: '의무실', eng: 'MEDBAY', floorColor: '#8ba0ac', accent: '#34d399', center: { x: 24.0, z: 24.8 } },
-    W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#4a383d', accent: '#f87171', center: tileToWorld(36.0, 2.5) },
+    W: { id: 'W', name: '무기고', eng: 'WEAPONS', floorColor: '#cfc9b8', accent: '#4ade80', center: { x: 73.8, z: 11.2 } },
     R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#353e59', accent: '#38bdf8', center: tileToWorld(2.5, 14.5) },
     S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#37384f', accent: '#818cf8', center: tileToWorld(10.5, 17.5) },
     A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#30494f', accent: '#22d3ee', center: tileToWorld(28.5, 17.5) },
@@ -314,7 +338,7 @@
     { id: 'cafe_wire', type: 'wiring', room: 'C', title: '배선 수리 (식당)', pos: { x: CAFETERIA_OCTAGON.cx + 7.2, z: CAFETERIA_OCTAGON.cz - 8.2 } },
     { id: 'upper_fuel', type: 'download', room: 'U', title: '엔진 연료 공급 (상부 엔진)', pos: tileToWorld(5.3, 1.4) },
     { id: 'med_scan', type: 'scan', room: 'M', title: '의료 스캔 제출 (의무실)', pos: { x: 28.6, z: 28.3 } },
-    { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: tileToWorld(38.0, 2.5) },
+    { id: 'weap_ast', type: 'sequence', room: 'W', title: '소행성 파괴 (무기고)', pos: { x: 73.5, z: 12.2 } },
     { id: 'react_seq', type: 'sequence', room: 'R', title: '원자로 가동 (원자로)', pos: tileToWorld(3.6, 11.4) },
     { id: 'elec_wire', type: 'wiring', room: 'L', title: '전선 연결 (전기실)', pos: tileToWorld(13.2, 22.4) },
     { id: 'elec_dl', type: 'download', room: 'L', title: '데이터 다운로드 (전기실)', pos: tileToWorld(16.6, 22.4) },
@@ -341,7 +365,7 @@
 
     { id: 'v_cafe', network: 'D', room: 'C', label: '식당 벤트', pos: { x: CAFETERIA_OCTAGON.cx + 9.2, z: CAFETERIA_OCTAGON.cz + 3.2 } },
     { id: 'v_admin', network: 'D', room: 'A', label: '관리실 벤트', pos: tileToWorld(26.6, 16.4) },
-    { id: 'v_weap', network: 'D', room: 'W', label: '무기고 벤트', pos: tileToWorld(37.6, 3.8) },
+    { id: 'v_weap', network: 'D', room: 'W', label: '무기고 벤트', pos: { x: 72.1, z: 5.0 } },
     { id: 'v_nav', network: 'D', room: 'N', label: '항해실 벤트', pos: tileToWorld(40.4, 17.8) },
     { id: 'v_shield', network: 'D', room: 'H', label: '실드 벤트', pos: tileToWorld(35.0, 22.6) }
   ];
@@ -428,6 +452,8 @@
     { id: 'cafe_tbl_ne', x: CAFETERIA_OCTAGON.cx + 5.4, z: CAFETERIA_OCTAGON.cz - 4.9, r: 1.85 },
     { id: 'cafe_tbl_sw', x: CAFETERIA_OCTAGON.cx - 5.4, z: CAFETERIA_OCTAGON.cz + 4.9, r: 1.85 },
     { id: 'cafe_tbl_se', x: CAFETERIA_OCTAGON.cx + 5.4, z: CAFETERIA_OCTAGON.cz + 4.9, r: 1.85 },
+    // Weapons Central Circular Gunner Turret Platform (matching photo!)
+    { id: 'weap_turret', x: 73.8, z: 11.2, r: 1.72 },
     // Upper & Lower Engine turbine cores
     { id: 'ueng_core', x: tileToWorld(7.3, 2.5).x, z: tileToWorld(7.3, 2.5).z, r: 1.08 },
     { id: 'leng_core', x: tileToWorld(7.3, 25.0).x, z: tileToWorld(7.3, 25.0).z, r: 1.08 },
@@ -471,9 +497,10 @@
     boxAt('admin_table', 28.5, 17.8, 1.65, 1.15),
     boxAt('admin_card_desk', 31.1, 17.0, 0.85, 1.3),
 
-    // Weapons ammo crates + gunner station
-    boxAt('weap_ammo', 33.8, 1.5, 1.3, 0.9),
-    boxAt('weap_turret', 38.0, 2.5, 0.95, 1.1),
+    // Weapons 3 Recessed Pipe Pits bordered by Crimson Safety Handrails (walkway only!)
+    { id: 'weap_pit_nw', cx: 68.1, cz: 6.6, hx: 2.1, hz: 4.6 },
+    { id: 'weap_pit_sw', cx: 68.8, cz: 18.2, hx: 2.8, hz: 1.8 },
+    { id: 'weap_pit_se', cx: 79.3, cz: 16.4, hx: 2.7, hz: 3.6 },
 
     // O2 twin oxygen tanks
     boxAt('o2_tanks', 34.2, 12.2, 1.0, 0.65),
@@ -583,6 +610,9 @@
     const med = MEDBAY_SHAPE;
     const medSeMax = med.seDiagLimit - radius * Math.SQRT2;
     const medSwMax = med.swBevelLimit - radius * Math.SQRT2;
+    const weap = WEAPONS_SHAPE;
+    const weapNeMax = weap.neDiagLimit - radius * Math.SQRT2;
+    const weapSwMax = weap.swBevelLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -649,6 +679,20 @@
         }
       }
 
+      // 4c. Weapons NE 45° Panoramic Glass Window & SW 45° Corner Bevel Wall
+      if (nx >= weap.xMin && nx <= weap.xMax && nz >= weap.zMin && nz <= weap.zMax) {
+        if (nx - nz > weapNeMax) {
+          const excess = ((nx - nz) - weapNeMax) * 0.5;
+          nx -= excess;
+          nz += excess;
+        }
+        if (nz - nx > weapSwMax) {
+          const excess = ((nz - nx) - weapSwMax) * 0.5;
+          nx += excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -682,7 +726,8 @@
         isWall(col, row) ||
         isBlockedByLockedDoor(col, row, lockedDoors) ||
         isOutsideCafeteriaOctagon(px, pz) ||
-        isOutsideMedBayShape(px, pz)
+        isOutsideMedBayShape(px, pz) ||
+        isOutsideWeaponsShape(px, pz)
       ) {
         return false;
       }
@@ -714,7 +759,7 @@
         const nr = cur.row + dr;
         if (isWall(nc, nr) || isBlockedByLockedDoor(nc, nr, lockedDoors)) continue;
         const wp = tileToWorld(nc, nr);
-        if (isOutsideCafeteriaOctagon(wp.x, wp.z) || isOutsideMedBayShape(wp.x, wp.z)) continue;
+        if (isOutsideCafeteriaOctagon(wp.x, wp.z) || isOutsideMedBayShape(wp.x, wp.z) || isOutsideWeaponsShape(wp.x, wp.z)) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
         visited.add(k);
@@ -747,6 +792,7 @@
     COLS,
     CAFETERIA_OCTAGON,
     MEDBAY_SHAPE,
+    WEAPONS_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -767,6 +813,7 @@
     isBlockedByLockedDoor,
     isOutsideCafeteriaOctagon,
     isOutsideMedBayShape,
+    isOutsideWeaponsShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

@@ -71,11 +71,11 @@ export class MinimapRenderer {
       y: offY + (wz / MAP.TILE_SIZE) * cell
     });
 
-    // 1. Draw Skeld ship tiles (Cafeteria & MedBay rendered separately as crisp true polygons!)
+    // 1. Draw Skeld ship tiles (Cafeteria, MedBay & Weapons rendered separately as crisp true polygons!)
     for (let r = 0; r < MAP.ROWS; r++) {
       for (let c = 0; c < MAP.COLS; c++) {
         const ch = MAP.GRID[r][c];
-        if (ch === '#' || ch === 'G' || ch === 'C' || ch === 'M') continue;
+        if (ch === '#' || ch === 'G' || ch === ' ' || ch === 'C' || ch === 'M' || ch === 'W') continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
         const room = MAP.ROOMS[ch] || MAP.ROOMS['.'];
@@ -141,6 +141,36 @@ export class MinimapRenderer {
       ctx.fill();
       ctx.strokeStyle = '#5ea5c7';
       ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+    }
+
+    // 1d. Draw Weapons as its exact photo-accurate 6-vertex NE-window polygon!
+    if (MAP.WEAPONS_SHAPE) {
+      const wp = MAP.WEAPONS_SHAPE;
+      const wVerts = [
+        [wp.xMin, wp.zMin],
+        [wp.neWinStartX, wp.zMin],
+        [wp.xMax, wp.neWinEndZ],
+        [wp.xMax, wp.zMax],
+        [wp.zMax - wp.swBevelLimit, wp.zMax],
+        [wp.xMin, wp.xMin + wp.swBevelLimit]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+
+      ctx.beginPath();
+      wVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.W.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#a6323a';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+
+      // Highlight the 45-degree NE Panoramic Glass Window!
+      ctx.beginPath();
+      ctx.moveTo(wVerts[1].x, wVerts[1].y);
+      ctx.lineTo(wVerts[2].x, wVerts[2].y);
+      ctx.strokeStyle = '#7dd3fc';
+      ctx.lineWidth = this.compact ? 2.5 : 3.5;
       ctx.stroke();
     }
 

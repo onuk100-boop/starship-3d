@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261224d';
+import { buildSkeldDetails } from './shipProps.js?v=20261224e';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -402,6 +402,23 @@ export class SpaceshipEngine3D {
     backdrop.position.set(50, 8, -76);
     group.add(backdrop);
 
+    // 1b. North-East / East Deep Cosmos Backdrop for Weapons' 45° Panoramic Glass Window!
+    const neBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(200, 110),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bgCanvas), fog: false })
+    );
+    neBackdrop.position.set(126, 8, -28);
+    neBackdrop.rotation.y = -Math.PI / 4;
+    group.add(neBackdrop);
+
+    const eastBackdrop = new THREE.Mesh(
+      new THREE.PlaneGeometry(180, 110),
+      new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(bgCanvas), fog: false })
+    );
+    eastBackdrop.position.set(148, 8, 20);
+    eastBackdrop.rotation.y = -Math.PI / 2;
+    group.add(eastBackdrop);
+
     // 2. Round soft-glow star sprite texture (so stars look like crisp glowing stars, NEVER square pixels!)
     const starCanvas = document.createElement('canvas');
     starCanvas.width = 64;
@@ -455,6 +472,44 @@ export class SpaceshipEngine3D {
     const farStars = makeStarLayer(460, -70, -34, 0.72, 1.45);
     const nearStars = makeStarLayer(240, -32, -10, 0.95, 3.6);
 
+    // 2b. Dedicated NE / East Outer-Space Star Layer strictly outside Weapons' 45° NE Window!
+    const makeEastStarLayer = (count, size, speed) => {
+      const positions = new Float32Array(count * 3);
+      const colors = new Float32Array(count * 3);
+      const palette = [
+        new THREE.Color(0xffffff),
+        new THREE.Color(0xbae6fd),
+        new THREE.Color(0xfef08a),
+        new THREE.Color(0xc4b5fd)
+      ];
+      for (let i = 0; i < count; i++) {
+        positions[i * 3] = 92 + Math.random() * 52;
+        positions[i * 3 + 1] = -18 + Math.random() * 48;
+        positions[i * 3 + 2] = -46 + Math.random() * 88;
+        const col = palette[i % palette.length];
+        colors[i * 3] = col.r;
+        colors[i * 3 + 1] = col.g;
+        colors[i * 3 + 2] = col.b;
+      }
+      const geo = new THREE.BufferGeometry();
+      geo.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+      geo.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+      const mat = new THREE.PointsMaterial({
+        size,
+        map: starSpriteTex,
+        vertexColors: true,
+        transparent: true,
+        opacity: 0.96,
+        depthWrite: false,
+        blending: THREE.AdditiveBlending,
+        fog: false
+      });
+      const points = new THREE.Points(geo, mat);
+      group.add(points);
+      return { points, positions, count, speed, axis: 'z' };
+    };
+    const eastStars = makeEastStarLayer(320, 0.85, 2.2);
+
     // 3. Real 3D Blue Ringed Planet floating in outer space outside Cafeteria's window!
     const planetGroup = new THREE.Group();
     planetGroup.position.set(53, 5.2, -46);
@@ -496,35 +551,57 @@ export class SpaceshipEngine3D {
     planetGroup.add(ring);
     group.add(planetGroup);
 
-    // 4. Drifting 3D Asteroids outside Weapons' North window!
+    // 4. Drifting 3D Asteroids right outside Weapons' 45° NE Panoramic Glass Window!
     const asteroids = [];
-    const astMat = new THREE.MeshBasicMaterial({ color: 0x64748b, fog: false });
-    for (let i = 0; i < 6; i++) {
-      const ast = new THREE.Mesh(new THREE.DodecahedronGeometry(0.75 + (i % 3) * 0.45, 0), astMat);
-      ast.position.set(62 + i * 7, 1.0 + (i % 3) * 2.4, -18 - (i % 4) * 7);
+    const astMat = new THREE.MeshBasicMaterial({ color: 0x738294, fog: false });
+    const astDarkMat = new THREE.MeshBasicMaterial({ color: 0x475569, fog: false });
+    for (let i = 0; i < 10; i++) {
+      const ast = new THREE.Mesh(
+        new THREE.DodecahedronGeometry(0.85 + (i % 3) * 0.55, 0),
+        i % 2 === 0 ? astMat : astDarkMat
+      );
+      ast.position.set(88 + (i % 5) * 9, -1.5 + (i % 4) * 2.2, -18 + i * 3.8);
       group.add(ast);
-      asteroids.push({ mesh: ast, vx: -2.2 - (i % 3) * 0.9, rx: 0.5 + i * 0.15, ry: 0.4 + i * 0.12 });
+      asteroids.push({
+        mesh: ast,
+        vx: -1.6 - (i % 3) * 0.65,
+        vz: -1.6 - (i % 3) * 0.65,
+        rx: 0.45 + i * 0.12,
+        ry: 0.35 + i * 0.1
+      });
     }
 
     this.scene.add(group);
-    this.exteriorSpace = { layers: [farStars, nearStars], planet, planetGroup, asteroids };
+    this.exteriorSpace = { layers: [farStars, nearStars, eastStars], planet, planetGroup, asteroids };
   }
 
   updateExteriorSpace(dt) {
     if (!this.exteriorSpace) return;
     for (const layer of this.exteriorSpace.layers) {
       const pos = layer.positions;
-      for (let i = 0; i < layer.count; i++) {
-        let x = pos[i * 3] - layer.speed * dt;
-        if (x < -25) x += 165;
-        pos[i * 3] = x;
+      if (layer.axis === 'z') {
+        for (let i = 0; i < layer.count; i++) {
+          let z = pos[i * 3 + 2] - layer.speed * dt;
+          if (z < -46) z += 88;
+          pos[i * 3 + 2] = z;
+        }
+      } else {
+        for (let i = 0; i < layer.count; i++) {
+          let x = pos[i * 3] - layer.speed * dt;
+          if (x < -25) x += 165;
+          pos[i * 3] = x;
+        }
       }
       layer.points.geometry.attributes.position.needsUpdate = true;
     }
     this.exteriorSpace.planet.rotation.y += dt * 0.08;
     for (const a of this.exteriorSpace.asteroids) {
       a.mesh.position.x += a.vx * dt;
-      if (a.mesh.position.x < -15) a.mesh.position.x = 125;
+      a.mesh.position.z += a.vz * dt;
+      if (a.mesh.position.z < -26 || a.mesh.position.x < 78) {
+        a.mesh.position.x += 26;
+        a.mesh.position.z += 26;
+      }
       a.mesh.rotation.x += a.rx * dt;
       a.mesh.rotation.y += a.ry * dt;
     }
@@ -736,13 +813,13 @@ export class SpaceshipEngine3D {
       }
     }
 
-    // 2. Merged floors per room (Cafeteria uses custom 45° diamond beige checkerboard!)
+    // 2. Merged floors per room (skip '#', 'G', and ' ' open outer-space tiles!)
     const floorMats = {};
     for (let r = 0; r < MAP.ROWS; r++) {
       let c = 0;
       while (c < MAP.COLS) {
         const ch = MAP.GRID[r][c];
-        if (ch !== '#' && ch !== 'G') {
+        if (ch !== '#' && ch !== 'G' && ch !== ' ') {
           const startC = c;
           while (c < MAP.COLS && MAP.GRID[r][c] === ch) c++;
           const runLen = c - startC;
@@ -759,6 +836,14 @@ export class SpaceshipEngine3D {
                 map: this.medFloorTex,
                 roughness: 0.62,
                 metalness: 0.08
+              });
+            } else if (ch === 'W') {
+              // Sunken mechanical dark steel subfloor under Weapons' cream raised walkway deck!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                color: new THREE.Color('#536370'),
+                map: this.floorTex,
+                roughness: 0.75,
+                metalness: 0.25
               });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
@@ -784,13 +869,24 @@ export class SpaceshipEngine3D {
       }
     }
 
-    // Ceiling
-    const ceilGeo = new THREE.PlaneGeometry(MAP.COLS * T, MAP.ROWS * T);
+    // Ceiling merged per row (skipping ' ' open space tiles so NE Weapons window looks out to pure star sky!)
     const ceilMat = new THREE.MeshStandardMaterial({ color: 0x162033, roughness: 0.85 });
-    const ceil = new THREE.Mesh(ceilGeo, ceilMat);
-    ceil.rotation.x = Math.PI / 2;
-    ceil.position.set((MAP.COLS * T) / 2, H, (MAP.ROWS * T) / 2);
-    this.scene.add(ceil);
+    for (let r = 0; r < MAP.ROWS; r++) {
+      let c = 0;
+      while (c < MAP.COLS) {
+        if (MAP.GRID[r][c] !== ' ') {
+          const startC = c;
+          while (c < MAP.COLS && MAP.GRID[r][c] !== ' ') c++;
+          const runLen = c - startC;
+          const cMesh = new THREE.Mesh(new THREE.PlaneGeometry(runLen * T, T), ceilMat);
+          cMesh.rotation.x = Math.PI / 2;
+          cMesh.position.set((startC + runLen / 2) * T, H, (r + 0.5) * T);
+          this.scene.add(cMesh);
+        } else {
+          c++;
+        }
+      }
+    }
 
     // 3. Ceiling Light Panels (NO floating room name signs inside rooms — room names only on minimap!)
     for (const [code, room] of Object.entries(MAP.ROOMS)) {
@@ -934,6 +1030,8 @@ export class SpaceshipEngine3D {
           prong.rotation.y = -ang;
           g.add(prong);
         }
+      } else if (t.id === 'weap_ast') {
+        // Custom Gunner Chair + Translucent Green Hologram Screen built in shipProps.js!
       } else {
         const stand = new THREE.Mesh(
           new THREE.BoxGeometry(0.72, 1.25, 0.52),

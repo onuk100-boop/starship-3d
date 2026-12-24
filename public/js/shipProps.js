@@ -19,7 +19,8 @@ export function buildSkeldDetails(scene, MAP) {
     reactorRings: [],
     shieldHexes: [],
     blinkLeds: [],
-    adminHolo: null
+    adminHolo: null,
+    weaponsHolo: null
   };
 
   // ================= SHARED MATERIALS =================
@@ -1316,27 +1317,384 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 10. WEAPONS (무기고 — Real North Glass Window + East Space Window + Turret + Ammo) =================
+  // ================= 10. WEAPONS (무기고 — Photo-Accurate 45° Glass Space Window + Cream Deck + Red Rails + Pipes + Gunner Chair & Green Hologram!) =================
   {
-    addSpaceWindow(39.96 * T, 2.0, tw(39.5, 2.5).z, 4.4, 1.65, -Math.PI / 2, texSpaceWeapons);
+    const wp = MAP.WEAPONS_SHAPE;
+    const matWeapTan = new THREE.MeshStandardMaterial({ color: 0x918b7a, roughness: 0.6, metalness: 0.12 });
+    const matWeapRail = new THREE.MeshStandardMaterial({ color: 0xa6323a, metalness: 0.45, roughness: 0.36 });
+    const matPipePlum = new THREE.MeshStandardMaterial({ color: 0x5d2440, metalness: 0.35, roughness: 0.48 });
+    const matPipeRivet = new THREE.MeshStandardMaterial({ color: 0xb91c1c, metalness: 0.4, roughness: 0.35 });
+    const matSiloSlate = new THREE.MeshStandardMaterial({ color: 0x454c61, metalness: 0.55, roughness: 0.4 });
+    const matSiloVent = new THREE.MeshBasicMaterial({ color: 0xe06c58 });
+    const matTurretBase = new THREE.MeshStandardMaterial({ color: 0x778998, metalness: 0.48, roughness: 0.38 });
+    const matSeatNavy = new THREE.MeshStandardMaterial({ color: 0x263f63, roughness: 0.58, metalness: 0.15 });
+    const matWinGlass = new THREE.MeshStandardMaterial({
+      color: 0x93c5fd,
+      transparent: true,
+      opacity: 0.14,
+      roughness: 0.06,
+      metalness: 0.15,
+      depthWrite: false
+    });
 
-    const wt = getBox('weap_turret');
-    if (wt) {
-      const base = new THREE.Mesh(new THREE.BoxGeometry(wt.hx * 2, 1.0, wt.hz * 2), matDarkSteel);
-      base.position.set(wt.cx, 0.5, wt.cz);
-      scene.add(base);
-      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 0.9, 10), matGlowGreen);
-      barrel.rotation.z = Math.PI / 2;
-      barrel.position.set(wt.cx + 0.35, 1.15, wt.cz);
-      scene.add(barrel);
-      addChair(wt.cx - 0.95, wt.cz, Math.PI / 2);
+    // 10a. NE 45° REAL SEE-THROUGH PANORAMIC GLASS WINDOW: (74.0, 2.0) -> (82.0, 10.0)
+    {
+      const winGroup = new THREE.Group();
+      winGroup.position.set(78.0, 0, 6.0);
+      winGroup.rotation.y = -Math.PI / 4; // Local +Z faces SW into Weapons; Local +X runs NW->SE!
+
+      const span = 11.45;
+      const sillH = 0.96;
+      const topY = 3.16;
+      const paneH = topY - sillH;
+
+      // Lower sill & upper header
+      const sill = new THREE.Mesh(new THREE.BoxGeometry(span, sillH, 0.38), matDarkSteel);
+      sill.position.set(0, sillH / 2, -0.18);
+      winGroup.add(sill);
+
+      const sillLedge = new THREE.Mesh(new THREE.BoxGeometry(span, 0.1, 0.48), matMidSteel);
+      sillLedge.position.set(0, sillH, -0.16);
+      winGroup.add(sillLedge);
+
+      const header = new THREE.Mesh(new THREE.BoxGeometry(span, H - topY, 0.42), matDarkSteel);
+      header.position.set(0, topY + (H - topY) / 2, -0.18);
+      winGroup.add(header);
+
+      // End posts + center divider mullion (2 huge panoramic glass panes matching the photo!)
+      [-span / 2 + 0.15, -span / 2 + 4.2, span / 2 - 1.4, span / 2 - 0.15].forEach(mx => {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, paneH + 0.04, 0.34), matDarkSteel);
+        post.position.set(mx, sillH + paneH / 2, -0.18);
+        winGroup.add(post);
+      });
+
+      // Real see-through glass plane (stars & 3D asteroids drift live outside!)
+      const glass = new THREE.Mesh(new THREE.PlaneGeometry(span - 0.3, paneH), matWinGlass);
+      glass.position.set(0, sillH + paneH / 2, -0.16);
+      winGroup.add(glass);
+
+      // Far-East End White Divert-Power Panel right beside the right window post (from photo!)
+      const pStand = new THREE.Mesh(new THREE.BoxGeometry(0.14, 1.35, 0.14), matWeapTan);
+      pStand.position.set(span / 2 - 0.85, 0.675, 0.16);
+      winGroup.add(pStand);
+      const pFrame = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.62, 0.12), matDarkSteel);
+      pFrame.position.set(span / 2 - 0.85, 1.48, 0.16);
+      winGroup.add(pFrame);
+      const pScreen = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.46, 0.14), matWhiteSheet);
+      pScreen.position.set(span / 2 - 0.85, 1.48, 0.17);
+      winGroup.add(pScreen);
+
+      scene.add(winGroup);
     }
 
-    const ammo = getBox('weap_ammo');
-    if (ammo) {
-      const box = new THREE.Mesh(new THREE.BoxGeometry(ammo.hx * 2, 0.86, ammo.hz * 2), matMidSteel);
-      box.position.set(ammo.cx, 0.43, ammo.cz);
-      scene.add(box);
+    // 10b. SW 45° Corner Bevel Wall: (66.0, 17.6) -> (68.4, 20.0)
+    {
+      const bevel = new THREE.Mesh(new THREE.BoxGeometry(3.55, H, 0.28), matDarkSteel);
+      bevel.position.set(67.2 - 0.1, H / 2, 18.8 + 0.1);
+      bevel.rotation.y = 3 * Math.PI / 4;
+      scene.add(bevel);
+    }
+
+    // 10c. North Wall Warm Tan Cabinet Bulkhead + Wi-Fi Download Data Panel (above Floor Vent!)
+    {
+      const northLiner = new THREE.Mesh(new THREE.PlaneGeometry(8.0, H), matWeapTan);
+      northLiner.position.set(70.0, H / 2, wp.zMin + 0.04);
+      scene.add(northLiner);
+
+      // Wi-Fi Download Screen Texture
+      const wc = document.createElement('canvas');
+      wc.width = 160; wc.height = 128;
+      const wctx = wc.getContext('2d');
+      wctx.fillStyle = '#2b323c';
+      wctx.fillRect(0, 0, 160, 128);
+      wctx.strokeStyle = '#cbd5e1';
+      wctx.lineWidth = 5;
+      [18, 32, 46].forEach(r => {
+        wctx.beginPath();
+        wctx.arc(80, 86, r, Math.PI * 1.22, Math.PI * 1.78);
+        wctx.stroke();
+      });
+      wctx.fillStyle = '#e2e8f0';
+      wctx.beginPath(); wctx.arc(80, 88, 6, 0, Math.PI * 2); wctx.fill();
+      wctx.fillStyle = '#ef4444';
+      wctx.beginPath(); wctx.arc(136, 108, 6, 0, Math.PI * 2); wctx.fill();
+
+      const wifiBox = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.85, 0.14), matDarkSteel);
+      wifiBox.position.set(72.1, 1.85, wp.zMin + 0.08);
+      scene.add(wifiBox);
+      const wifiFace = new THREE.Mesh(
+        new THREE.PlaneGeometry(0.88, 0.7),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wc) })
+      );
+      wifiFace.position.set(72.1, 1.85, wp.zMin + 0.155);
+      scene.add(wifiFace);
+    }
+
+    // 10d. Raised Warm Cream/Beige Walkway Deck (leaves NW, SW, SE pits visibly sunken!)
+    {
+      const dc = document.createElement('canvas');
+      dc.width = 256; dc.height = 256;
+      const dctx = dc.getContext('2d');
+      dctx.fillStyle = '#cfc9b8';
+      dctx.fillRect(0, 0, 256, 256);
+      dctx.strokeStyle = 'rgba(120, 113, 98, 0.25)';
+      dctx.lineWidth = 3;
+      for (let y = 0; y <= 256; y += 32) {
+        dctx.beginPath(); dctx.moveTo(0, y); dctx.lineTo(256, y); dctx.stroke();
+      }
+      const deckTex = new THREE.CanvasTexture(dc);
+      deckTex.wrapS = THREE.RepeatWrapping;
+      deckTex.wrapT = THREE.RepeatWrapping;
+      deckTex.repeat.set(0.5, 0.5);
+      const matCreamDeck = new THREE.MeshStandardMaterial({ map: deckTex, roughness: 0.65, metalness: 0.08 });
+      const matDeckEdge = new THREE.MeshStandardMaterial({ color: 0x5c5749, roughness: 0.6, metalness: 0.3 });
+
+      // Single clean 2D polygon tracing the exact walkable cream walkway around the 3 pits!
+      // Remember: Shape (x, y) rotated X by +PI/2 maps (x, y) -> world (x, z)!
+      const deckShape = new THREE.Shape();
+      deckShape.moveTo(70.2, 2.0);
+      deckShape.lineTo(74.0, 2.0);
+      deckShape.lineTo(82.0, 10.0);
+      deckShape.lineTo(82.0, 12.8);
+      deckShape.lineTo(76.6, 12.8);
+      deckShape.lineTo(76.6, 20.0);
+      deckShape.lineTo(71.6, 20.0);
+      deckShape.lineTo(71.6, 16.4);
+      deckShape.lineTo(66.0, 16.4);
+      deckShape.lineTo(66.0, 11.2);
+      deckShape.lineTo(70.2, 11.2);
+      deckShape.closePath();
+
+      const deckGeo = new THREE.ExtrudeGeometry(deckShape, { depth: 0.028, bevelEnabled: false });
+      deckGeo.rotateX(Math.PI / 2);
+      const deckMesh = new THREE.Mesh(deckGeo, [matCreamDeck, matDeckEdge]);
+      deckMesh.position.y = 0.032;
+      scene.add(deckMesh);
+
+      // Subtle painted circular deck ring around the central Gunner Turret Platform (matching photo!)
+      const plazaRing = new THREE.Mesh(
+        new THREE.RingGeometry(2.85, 3.02, 42),
+        new THREE.MeshBasicMaterial({ color: 0x9c9583, side: THREE.DoubleSide })
+      );
+      plazaRing.rotation.x = -Math.PI / 2;
+      plazaRing.position.set(73.8, 0.036, 11.2);
+      scene.add(plazaRing);
+    }
+
+    // 10e. Iconic Crimson-Red Tubular Safety Handrails around NW, SW, and SE Pits!
+    function addCrimsonRail(x1, z1, x2, z2) {
+      const len = Math.hypot(x2 - x1, z2 - z1);
+      const mx = (x1 + x2) / 2;
+      const mz = (z1 + z2) / 2;
+      const ang = -Math.atan2(z2 - z1, x2 - x1);
+
+      const rg = new THREE.Group();
+      rg.position.set(mx, 0, mz);
+      rg.rotation.y = ang;
+
+      // Top & mid horizontal bars
+      [0.88, 0.48].forEach(ry => {
+        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, len + 0.06, 8), matWeapRail);
+        bar.rotation.z = Math.PI / 2;
+        bar.position.y = ry;
+        rg.add(bar);
+      });
+
+      // Vertical posts every ~1.2m
+      const posts = Math.max(2, Math.round(len / 1.2) + 1);
+      for (let i = 0; i < posts; i++) {
+        const px = -len / 2 + (len * i) / (posts - 1);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.9, 8), matWeapRail);
+        post.position.set(px, 0.45, 0);
+        rg.add(post);
+      }
+      scene.add(rg);
+    }
+    // NW pit rails
+    addCrimsonRail(66.15, 11.15, 70.15, 11.15);
+    addCrimsonRail(70.15, 11.15, 70.15, 2.15);
+    // SW pit rails
+    addCrimsonRail(66.15, 16.45, 71.55, 16.45);
+    addCrimsonRail(71.55, 16.45, 71.55, 19.85);
+    // SE pit rails
+    addCrimsonRail(76.65, 19.85, 76.65, 12.85);
+    addCrimsonRail(76.65, 12.85, 81.85, 12.85);
+
+    // 10f. Giant Burgundy Riveted Pipes & Ribbed Domed Weapon Silo in the 3 Sunken Pits!
+    {
+      // NW Pit Giant Ribbed Weapon Silo (top-left of photo!)
+      const siloG = new THREE.Group();
+      siloG.position.set(67.7, 0, 3.6);
+      const siloBase = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.24, 1.9, 16), matSiloSlate);
+      siloBase.position.y = 0.95;
+      siloG.add(siloBase);
+      const siloDome = new THREE.Mesh(new THREE.SphereGeometry(1.18, 16, 12, 0, Math.PI * 2, 0, Math.PI / 2), matSiloSlate);
+      siloDome.position.y = 1.9;
+      siloG.add(siloDome);
+      // Glowing warm coral-orange vertical vent slits on dome!
+      for (let s = 0; s < 8; s++) {
+        const a = (s / 8) * Math.PI * 2;
+        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.9, 0.14), matSiloVent);
+        slit.position.set(Math.cos(a) * 1.06, 2.22, Math.sin(a) * 1.06);
+        slit.rotation.y = -a;
+        siloG.add(slit);
+      }
+      scene.add(siloG);
+
+      // NW Pit Huge Burgundy Riveted Pipe Trunk running along West wall behind rail!
+      const nwPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 6.8, 14), matPipePlum);
+      nwPipe.rotation.x = Math.PI / 2;
+      nwPipe.position.set(67.5, 0.86, 7.6);
+      scene.add(nwPipe);
+      for (let rz = 4.9; rz <= 10.4; rz += 1.05) {
+        const riv = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), matPipeRivet);
+        riv.position.set(67.5, 1.66, rz);
+        scene.add(riv);
+        const rivSide = new THREE.Mesh(new THREE.SphereGeometry(0.11, 8, 8), matPipeRivet);
+        rivSide.position.set(68.26, 1.12, rz);
+        scene.add(rivSide);
+      }
+      // Elbow branch toward silo
+      const elbow = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 1.7, 12), matPipePlum);
+      elbow.rotation.z = Math.PI / 2;
+      elbow.position.set(68.8, 0.72, 5.2);
+      scene.add(elbow);
+
+      // SW Pit Pipe Continuation
+      const swPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 2.8, 12), matPipePlum);
+      swPipe.rotation.x = Math.PI / 2;
+      swPipe.position.set(67.4, 0.68, 17.8);
+      scene.add(swPipe);
+
+      // SE Pit Massive Curved Burgundy Riveted Conduit Pipe (bottom-right of photo!)
+      const seCurve = new THREE.CatmullRomCurve3([
+        new THREE.Vector3(81.5, 0.88, 14.3),
+        new THREE.Vector3(78.9, 0.88, 15.6),
+        new THREE.Vector3(78.3, 0.88, 17.8),
+        new THREE.Vector3(80.6, 0.88, 19.6)
+      ]);
+      const sePipe = new THREE.Mesh(new THREE.TubeGeometry(seCurve, 22, 0.78, 12, false), matPipePlum);
+      scene.add(sePipe);
+      for (let t = 0.08; t <= 0.92; t += 0.14) {
+        const pt = seCurve.getPoint(t);
+        const riv = new THREE.Mesh(new THREE.SphereGeometry(0.13, 8, 8), matPipeRivet);
+        riv.position.set(pt.x, pt.y + 0.76, pt.z);
+        scene.add(riv);
+      }
+    }
+
+    // 10g. Centerpiece: Circular Gunner Turret Platform + 3 Red Conduits + Swivel Seat + Dual Red Joysticks + Floating Green Hologram!
+    {
+      const tc = getCircle('weap_turret');
+      if (tc) {
+        const tg = new THREE.Group();
+        tg.position.set(tc.x, 0.05, tc.z);
+        // Face North-East (+X, -Z) directly toward the 45° panoramic space window!
+        tg.rotation.y = (3 * Math.PI) / 4;
+
+        // Stepped metallic circular platform
+        const lowerStep = new THREE.Mesh(new THREE.CylinderGeometry(1.72, 1.78, 0.14, 28), matMidSteel);
+        lowerStep.position.y = 0.07;
+        tg.add(lowerStep);
+
+        const upperDeck = new THREE.Mesh(new THREE.CylinderGeometry(1.52, 1.58, 0.14, 28), matTurretBase);
+        upperDeck.position.y = 0.2;
+        tg.add(upperDeck);
+
+        // Radial red indicator strips on circular platform top (matching photo!)
+        for (let r = 0; r < 8; r++) {
+          const ang = (r / 8) * Math.PI * 2;
+          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.1, 0.025, 0.42), matWeapRail);
+          strip.position.set(Math.sin(ang) * 1.12, 0.28, Math.cos(ang) * 1.12);
+          strip.rotation.y = ang;
+          tg.add(strip);
+        }
+
+        // 3 Curved Red/Burgundy Energy Conduits clamping onto the circular platform!
+        [0.45, 2.55, 4.65].forEach(ang => {
+          const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.13, 8, 12, Math.PI), matWeapRail);
+          clamp.position.set(Math.sin(ang) * 1.54, 0.14, Math.cos(ang) * 1.54);
+          clamp.rotation.y = ang + Math.PI / 2;
+          tg.add(clamp);
+        });
+
+        // Dark-Blue Armored Swivel Gunner Chair facing NE (+Z in local group)
+        const chairPed = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.34, 0.34, 12), matDarkSteel);
+        chairPed.position.set(0, 0.42, -0.18);
+        tg.add(chairPed);
+        const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.2, 0.78), matSeatNavy);
+        seatBase.position.set(0, 0.66, -0.14);
+        tg.add(seatBase);
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.96, 0.24), matSeatNavy);
+        seatBack.position.set(0, 1.14, -0.46);
+        seatBack.rotation.x = -0.14;
+        tg.add(seatBack);
+        [-0.44, 0.44].forEach(ax => {
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.32, 0.68), matSeatNavy);
+          arm.position.set(ax, 0.84, -0.16);
+          tg.add(arm);
+        });
+
+        // Two Upright Crimson Control Joysticks in front of the seat!
+        [-0.24, 0.24].forEach(jx => {
+          const jBase = new THREE.Mesh(new THREE.CylinderGeometry(0.1, 0.12, 0.12, 10), matDarkSteel);
+          jBase.position.set(jx, 0.34, 0.62);
+          tg.add(jBase);
+          const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.055, 0.62, 10), matWeapRail);
+          stick.position.set(jx, 0.68, 0.66);
+          stick.rotation.x = 0.12;
+          tg.add(stick);
+          const grip = new THREE.Mesh(new THREE.SphereGeometry(0.075, 10, 10), matFuelRed);
+          grip.position.set(jx, 1.0, 0.7);
+          tg.add(grip);
+        });
+
+        // Floating Translucent Neon-Green Holographic Asteroid Targeting Screen!
+        const hc = document.createElement('canvas');
+        hc.width = 256; hc.height = 200;
+        const hctx = hc.getContext('2d');
+        hctx.fillStyle = 'rgba(74, 222, 128, 0.26)';
+        hctx.fillRect(10, 10, 236, 180);
+        // Glowing corner brackets
+        hctx.strokeStyle = '#86efac';
+        hctx.lineWidth = 6;
+        [[10, 10, 1, 1], [246, 10, -1, 1], [10, 190, 1, -1], [246, 190, -1, -1]].forEach(([bx, by, dx, dy]) => {
+          hctx.beginPath();
+          hctx.moveTo(bx + dx * 28, by);
+          hctx.lineTo(bx, by);
+          hctx.lineTo(bx, by + dy * 28);
+          hctx.stroke();
+        });
+        // Center targeting crosshair & asteroid silhouette
+        hctx.strokeStyle = '#4ade80';
+        hctx.lineWidth = 4;
+        hctx.beginPath();
+        hctx.arc(128, 100, 38, 0, Math.PI * 2);
+        hctx.moveTo(72, 100); hctx.lineTo(184, 100);
+        hctx.moveTo(128, 46); hctx.lineTo(128, 154);
+        hctx.stroke();
+        // Horizontal hologram scanlines
+        hctx.fillStyle = 'rgba(187, 247, 208, 0.16)';
+        for (let sy = 16; sy < 188; sy += 10) {
+          hctx.fillRect(14, sy, 228, 3);
+        }
+
+        const holoScreen = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.95, 1.52),
+          new THREE.MeshBasicMaterial({
+            map: new THREE.CanvasTexture(hc),
+            transparent: true,
+            opacity: 0.85,
+            side: THREE.DoubleSide,
+            depthWrite: false
+          })
+        );
+        holoScreen.position.set(0, 1.78, 1.48);
+        tg.add(holoScreen);
+        animated.weaponsHolo = holoScreen;
+
+        scene.add(tg);
+      }
     }
   }
 
@@ -1455,8 +1813,8 @@ export function buildSkeldDetails(scene, MAP) {
   const archPositions = [
     { pos: tw(6.5, 9.0), rotY: 0 }, { pos: tw(6.5, 14.0), rotY: 0 }, { pos: tw(6.5, 19.0), rotY: 0 },
     { pos: tw(21.5, 14.5), rotY: 0 }, { pos: tw(21.5, 17.5), rotY: 0 }, { pos: tw(21.5, 20.5), rotY: 0 },
-    { pos: tw(36.5, 9.5), rotY: 0 }, { pos: tw(36.5, 14.0), rotY: 0 }, { pos: tw(36.5, 19.0), rotY: 0 },
-    { pos: tw(11.0, 6.5), rotY: Math.PI / 2 }, { pos: tw(31.5, 6.5), rotY: Math.PI / 2 },
+    { pos: tw(36.5, 11.2), rotY: 0 }, { pos: tw(36.5, 14.5), rotY: 0 }, { pos: tw(36.5, 19.0), rotY: 0 },
+    { pos: tw(11.0, 6.5), rotY: Math.PI / 2 }, { pos: tw(30.5, 6.5), rotY: Math.PI / 2 },
     { pos: tw(14.5, 27.5), rotY: Math.PI / 2 }, { pos: tw(31.5, 25.5), rotY: Math.PI / 2 }
   ];
 
@@ -1501,6 +1859,10 @@ export function buildSkeldDetails(scene, MAP) {
 
     if (animated.adminHolo) {
       animated.adminHolo.rotation.y += dt * 0.8;
+    }
+
+    if (animated.weaponsHolo) {
+      animated.weaponsHolo.position.y = 1.78 + Math.sin(nowMs * 0.0035) * 0.06;
     }
 
     animated.shieldHexes.forEach((h, i) => {
