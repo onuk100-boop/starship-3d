@@ -313,9 +313,9 @@ export function buildSkeldDetails(scene, MAP) {
     scene.add(g);
   });
 
-  // Cafeteria North panoramic space windows
-  addSpaceWindow(tw(18.5, 0.5).x, 2.05, 1.02 * T, 5.4, 1.65, 0, texSpace);
-  addSpaceWindow(tw(24.5, 0.5).x, 2.05, 1.02 * T, 5.4, 1.65, 0, texSpacePlanet);
+  // Cafeteria North panoramic space windows (aligned to expanded 16x8 Cafeteria!)
+  addSpaceWindow(tw(19.5, 0.5).x, 2.05, 1.02 * T, 5.8, 1.7, 0, texSpace);
+  addSpaceWindow(tw(25.5, 0.5).x, 2.05, 1.02 * T, 5.8, 1.7, 0, texSpacePlanet);
 
   // Cafeteria Trash Chute (aligned with cafe_trash collider)
   {
@@ -477,14 +477,14 @@ export function buildSkeldDetails(scene, MAP) {
     }
 
     // Simon Says 3x3 LED grid on North wall of Reactor
-    const sp = tw(3.2, 8.0);
+    const sp = tw(3.2, 9.0);
     const simon = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 0.16), matDarkSteel);
-    simon.position.set(sp.x, 1.7, 8.04 * T);
+    simon.position.set(sp.x, 1.7, 9.04 * T);
     scene.add(simon);
     for (let gy = 0; gy < 3; gy++) {
       for (let gx = 0; gx < 3; gx++) {
         const led = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.22, 0.06), (gx + gy) % 2 === 0 ? matGlowCyan : matMidSteel);
-        led.position.set(sp.x - 0.3 + gx * 0.3, 1.4 + gy * 0.3, 8.1 * T);
+        led.position.set(sp.x - 0.3 + gx * 0.3, 1.4 + gy * 0.3, 9.1 * T);
         scene.add(led);
       }
     }
@@ -531,7 +531,7 @@ export function buildSkeldDetails(scene, MAP) {
 
     const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 11.0, 10), matGold);
     pipe.rotation.z = Math.PI / 2;
-    pipe.position.set(tw(15.0, 18.6).x, 3.25, tw(15.0, 18.6).z);
+    pipe.position.set(tw(15.0, 20.6).x, 3.25, tw(15.0, 20.6).z);
     scene.add(pipe);
 
     const dp = getBox('elec_dist');
@@ -548,38 +548,190 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 8. STORAGE (창고 — 3 Solid Cargo Crate Stacks + Fuel Cans) =================
+  // ================= 8. STORAGE (창고 — Exact Iconic Skeld Giant Container & Crate Monument!) =================
   {
-    const main = getBox('stor_crate_main');
-    if (main) {
-      const stack = [
-        [0, 0.55, 0, 1.4, 1.1, 1.4, 0.04],
-        [-0.38, 0.42, 0.32, 0.85, 0.84, 0.85, -0.18],
-        [0.14, 1.52, -0.05, 0.96, 0.88, 0.96, 0.35]
-      ];
-      stack.forEach(([ox, oy, oz, sx, sy, sz, ry]) => {
-        const cg = new THREE.Group();
-        cg.position.set(main.cx + ox, oy, main.cz + oz);
-        cg.rotation.y = ry;
-        cg.add(new THREE.Mesh(new THREE.BoxGeometry(sx, sy, sz), matWoodCrate));
-        cg.add(new THREE.Mesh(new THREE.BoxGeometry(sx + 0.04, 0.14, sz + 0.04), matCrateBand));
-        scene.add(cg);
-      });
+    const matContBlue = new THREE.MeshStandardMaterial({ color: 0x3b5b7a, metalness: 0.48, roughness: 0.42 });
+    const matContRed = new THREE.MeshStandardMaterial({ color: 0x7c4048, metalness: 0.42, roughness: 0.45 });
+    const matContGreen = new THREE.MeshStandardMaterial({ color: 0x4f7565, metalness: 0.42, roughness: 0.44 });
+    const matGreenCrate = new THREE.MeshStandardMaterial({ color: 0x3f695a, metalness: 0.35, roughness: 0.48 });
+    const matGreenCrateLid = new THREE.MeshStandardMaterial({ color: 0x2c4c41, metalness: 0.45, roughness: 0.42 });
+    const matBarrelBlue = new THREE.MeshStandardMaterial({ color: 0x4b708f, metalness: 0.45, roughness: 0.38 });
+    const matBarrelRed = new THREE.MeshStandardMaterial({ color: 0xc53030, roughness: 0.45 });
+
+    // Helper: detailed sage-green Among Us sci-fi crate with lid trim & clasp latch!
+    const createSciFiGreenCrate = (size = 1.05) => {
+      const g = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(size, size, size), matGreenCrate);
+      body.position.y = size / 2;
+      g.add(body);
+      const lid = new THREE.Mesh(new THREE.BoxGeometry(size + 0.05, size * 0.16, size + 0.05), matGreenCrateLid);
+      lid.position.y = size * 0.92;
+      g.add(lid);
+      const latch = new THREE.Mesh(new THREE.BoxGeometry(size * 0.28, size * 0.22, size + 0.08), matLightSteel);
+      latch.position.y = size * 0.72;
+      g.add(latch);
+      return g;
+    };
+
+    // Helper: blue industrial barrel with red stripe & dark top lid (exact screenshot style!)
+    const addBlueBarrel = (x, z) => {
+      const g = new THREE.Group();
+      g.position.set(x, 0, z);
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.4, 1.05, 14), matBarrelBlue);
+      cyl.position.y = 0.525;
+      g.add(cyl);
+      const stripe = new THREE.Mesh(new THREE.CylinderGeometry(0.415, 0.415, 0.22, 14), matBarrelRed);
+      stripe.position.y = 0.62;
+      g.add(stripe);
+      const topCap = new THREE.Mesh(new THREE.CylinderGeometry(0.37, 0.37, 0.08, 14), matDarkSteel);
+      topCap.position.y = 1.07;
+      g.add(topCap);
+      scene.add(g);
+    };
+
+    // 1. Left-Back Tall Blue Corrugated Container
+    const cb = getBox('stor_cont_blue');
+    if (cb) {
+      const g = new THREE.Group();
+      g.position.set(cb.cx, 0, cb.cz);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(cb.hx * 2, 2.25, cb.hz * 2), matContBlue);
+      body.position.y = 1.125;
+      g.add(body);
+      const topRim = new THREE.Mesh(new THREE.BoxGeometry(cb.hx * 2 + 0.06, 0.12, cb.hz * 2 + 0.06), matDarkSteel);
+      topRim.position.y = 2.26;
+      g.add(topRim);
+      // Corrugation vertical ribs on front & side
+      for (let rx = -0.8; rx <= 0.8; rx += 0.32) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.08, 2.0, cb.hz * 2 + 0.06), matDarkSteel);
+        rib.position.set(rx, 1.1, 0);
+        g.add(rib);
+      }
+      scene.add(g);
     }
 
-    ['stor_crate_side', 'stor_crate_south'].forEach((id, i) => {
-      const b = getBox(id);
-      if (!b) return;
-      const cg = new THREE.Group();
-      cg.position.set(b.cx, 0.52, b.cz);
-      cg.add(new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 1.04, b.hz * 2), matWoodCrate));
-      cg.add(new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2 + 0.04, 0.14, b.hz * 2 + 0.04), matCrateBand));
-      scene.add(cg);
-      if (i === 0) {
-        addFuelCan(b.cx - 0.8, b.cz + 0.85, 0.5);
-        addFuelCan(b.cx - 0.35, b.cz + 0.92, -0.3);
+    // 2. Right-Back Tall Burgundy Container
+    const cr = getBox('stor_cont_red');
+    if (cr) {
+      const g = new THREE.Group();
+      g.position.set(cr.cx, 0, cr.cz);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(cr.hx * 2, 2.4, cr.hz * 2), matContRed);
+      body.position.y = 1.2;
+      g.add(body);
+      const rim = new THREE.Mesh(new THREE.BoxGeometry(cr.hx * 2 + 0.06, 0.14, cr.hz * 2 + 0.06), matDarkSteel);
+      rim.position.y = 2.4;
+      g.add(rim);
+      // Angled green crate perched on top-right of burgundy container
+      const topR = createSciFiGreenCrate(0.92);
+      topR.position.set(0.32, 2.45, -0.35);
+      topR.rotation.y = 0.65;
+      g.add(topR);
+      scene.add(g);
+    }
+
+    // 3. Front-Center MASSIVE Sage-Green Container (centerpiece blocking sightlines!)
+    const cg = getBox('stor_cont_green');
+    if (cg) {
+      const g = new THREE.Group();
+      g.position.set(cg.cx, 0, cg.cz);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(cg.hx * 2, 2.1, cg.hz * 2), matContGreen);
+      body.position.y = 1.05;
+      g.add(body);
+      const band = new THREE.Mesh(new THREE.BoxGeometry(cg.hx * 2 + 0.06, 0.16, cg.hz * 2 + 0.06), matGreenCrateLid);
+      band.position.y = 2.08;
+      g.add(band);
+      // Two angled green crates perched on top (top-center big + top-left medium, matching screenshot!)
+      const topCenter = createSciFiGreenCrate(1.18);
+      topCenter.position.set(-0.15, 2.15, -0.2);
+      topCenter.rotation.y = 0.42;
+      g.add(topCenter);
+
+      const topLeft = createSciFiGreenCrate(0.95);
+      topLeft.position.set(-1.18, 2.15, -0.55);
+      topLeft.rotation.y = -0.35;
+      g.add(topLeft);
+      scene.add(g);
+
+      // Iconic Red Gasoline Can sitting right at front-left of giant green container!
+      addFuelCan(cg.cx - cg.hx - 0.35, cg.cz + 0.72, 0.25);
+      // Single Blue Barrel tucked on right side of giant green container!
+      addBlueBarrel(cg.cx + cg.hx + 0.48, cg.cz + 0.35);
+    }
+
+    // 4. Left-side & Front-floor angled green crates (matching screenshot!)
+    const cl = getBox('stor_crate_left');
+    if (cl) {
+      const c = createSciFiGreenCrate(1.08);
+      c.position.set(cl.cx, 0, cl.cz);
+      c.rotation.y = 0.28;
+      scene.add(c);
+    }
+    const cf = getBox('stor_crate_front');
+    if (cf) {
+      const c = createSciFiGreenCrate(1.16);
+      c.position.set(cf.cx, 0, cf.cz);
+      c.rotation.y = 0.55;
+      scene.add(c);
+    }
+
+    // 5. Top-Left Diagonal Wall: 3 Blue Barrels + 1 Green Crate (exact screenshot top-left!)
+    const nwb = getBox('stor_nw_barrels');
+    if (nwb) {
+      addBlueBarrel(nwb.cx - 0.15, nwb.cz + 0.75);
+      addBlueBarrel(nwb.cx + 0.05, nwb.cz);
+      addBlueBarrel(nwb.cx + 0.25, nwb.cz - 0.75);
+    }
+    const nwc = getBox('stor_nw_crate');
+    if (nwc) {
+      const c = createSciFiGreenCrate(1.08);
+      c.position.set(nwc.cx, 0, nwc.cz);
+      c.rotation.y = -0.22;
+      scene.add(c);
+    }
+
+    // 6. Bottom-Right Storage Trash Chute with Yellow-Black Hazard Floor Border & Wall Lever!
+    {
+      const hc = document.createElement('canvas');
+      hc.width = 256; hc.height = 256;
+      const hctx = hc.getContext('2d');
+      hctx.fillStyle = '#facc15';
+      hctx.fillRect(0, 0, 256, 256);
+      hctx.fillStyle = '#0f172a';
+      for (let i = -256; i < 512; i += 38) {
+        hctx.beginPath();
+        hctx.moveTo(i, 0); hctx.lineTo(i + 18, 0); hctx.lineTo(i - 238, 256); hctx.lineTo(i - 256, 256);
+        hctx.closePath(); hctx.fill();
       }
-    });
+      hctx.fillStyle = '#475569';
+      hctx.fillRect(32, 32, 192, 192);
+      hctx.strokeStyle = '#1e293b';
+      hctx.lineWidth = 8;
+      hctx.strokeRect(32, 32, 192, 192);
+      const chutePos = tw(27.6, 28.8);
+      const chuteFloor = new THREE.Mesh(
+        new THREE.PlaneGeometry(2.4, 2.0),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(hc) })
+      );
+      chuteFloor.rotation.x = -Math.PI / 2;
+      chuteFloor.position.set(chutePos.x, 0.025, chutePos.z);
+      scene.add(chuteFloor);
+
+      // Trash lever on right wall
+      const leverBase = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.55, 0.32), matDarkSteel);
+      leverBase.position.set(28.92 * T, 1.35, chutePos.z - 0.6);
+      scene.add(leverBase);
+    }
+
+    // 7. Top-Right Mop Bucket in NE corner (just like the screenshot!)
+    {
+      const mp = tw(28.2, 20.5);
+      const bucket = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.18, 0.42, 12), matLightSteel);
+      bucket.position.set(mp.x, 0.21, mp.z);
+      scene.add(bucket);
+      const mopStick = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 1.35, 8), matWoodCrate);
+      mopStick.position.set(mp.x + 0.06, 0.72, mp.z);
+      mopStick.rotation.z = -0.22;
+      scene.add(mopStick);
+    }
   }
 
   // ================= 9. ADMIN (관리실 — Holographic Map Table + Card Swipe Desk) =================
@@ -615,8 +767,8 @@ export function buildSkeldDetails(scene, MAP) {
 
   // ================= 10. WEAPONS (무기고 — Turret Console + Space Windows + Ammo) =================
   {
-    addSpaceWindow(tw(36.0, 0.5).x, 2.0, 1.02 * T, 5.4, 1.65, 0, texSpaceWeapons);
-    addSpaceWindow(39.98 * T, 2.0, tw(39.5, 3.0).z, 4.8, 1.65, -Math.PI / 2, texSpace);
+    addSpaceWindow(tw(38.0, 0.5).x, 2.0, 1.02 * T, 5.4, 1.65, 0, texSpaceWeapons);
+    addSpaceWindow(41.98 * T, 2.0, tw(41.5, 3.0).z, 4.8, 1.65, -Math.PI / 2, texSpace);
 
     const wt = getBox('weap_turret');
     if (wt) {
@@ -680,7 +832,7 @@ export function buildSkeldDetails(scene, MAP) {
 
   // ================= 12. NAVIGATION (항해실 — Panoramic Cockpit Window + Helm + Pilot Chairs) =================
   {
-    addSpaceWindow(40.96 * T, 2.0, tw(40.5, 12.0).z, 7.6, 2.1, -Math.PI / 2, texSpacePlanet);
+    addSpaceWindow(42.96 * T, 2.0, tw(42.5, 13.0).z, 7.6, 2.1, -Math.PI / 2, texSpacePlanet);
 
     const nh = getBox('nav_helm');
     if (nh) {
@@ -719,7 +871,7 @@ export function buildSkeldDetails(scene, MAP) {
         animated.shieldHexes.push(hex);
       });
     }
-    addSpaceWindow(tw(36.0, 22.5).x, 2.0, 22.98 * T, 5.2, 1.55, Math.PI, texSpace);
+    addSpaceWindow(tw(38.0, 24.5).x, 2.0, 24.98 * T, 5.2, 1.55, Math.PI, texSpace);
   }
 
   // ================= 14. COMMUNICATIONS (통신실 — Oscilloscope Desk + Dual Server Towers) =================
@@ -751,11 +903,11 @@ export function buildSkeldDetails(scene, MAP) {
 
   // ================= 15. CORRIDOR ARCHITECTURAL RIBS & CEILING ARCHES =================
   const archPositions = [
-    { pos: tw(6.5, 7.5), rotY: 0 }, { pos: tw(6.5, 12.0), rotY: 0 }, { pos: tw(6.5, 16.0), rotY: 0 },
-    { pos: tw(21.5, 8.5), rotY: 0 }, { pos: tw(21.5, 12.5), rotY: 0 }, { pos: tw(21.5, 16.0), rotY: 0 },
-    { pos: tw(34.5, 8.0), rotY: 0 }, { pos: tw(34.5, 12.5), rotY: 0 }, { pos: tw(34.5, 16.5), rotY: 0 },
-    { pos: tw(12.5, 2.5), rotY: Math.PI / 2 }, { pos: tw(30.5, 2.5), rotY: Math.PI / 2 },
-    { pos: tw(15.5, 23.5), rotY: Math.PI / 2 }, { pos: tw(30.5, 21.5), rotY: Math.PI / 2 }
+    { pos: tw(6.5, 8.0), rotY: 0 }, { pos: tw(6.5, 13.0), rotY: 0 }, { pos: tw(6.5, 17.5), rotY: 0 },
+    { pos: tw(22.5, 10.5), rotY: 0 }, { pos: tw(22.5, 14.5), rotY: 0 }, { pos: tw(22.5, 18.0), rotY: 0 },
+    { pos: tw(37.5, 8.5), rotY: 0 }, { pos: tw(37.5, 13.5), rotY: 0 }, { pos: tw(37.5, 17.5), rotY: 0 },
+    { pos: tw(12.5, 3.5), rotY: Math.PI / 2 }, { pos: tw(32.5, 3.5), rotY: Math.PI / 2 },
+    { pos: tw(15.0, 25.5), rotY: Math.PI / 2 }, { pos: tw(31.5, 23.5), rotY: Math.PI / 2 }
   ];
 
   archPositions.forEach(({ pos, rotY }) => {
