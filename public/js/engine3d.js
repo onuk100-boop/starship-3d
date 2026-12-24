@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261225i';
+import { buildSkeldDetails } from './shipProps.js?v=20261225j';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -69,6 +69,7 @@ export class SpaceshipEngine3D {
     this.navFloorTex = this.createNavigationFloorTexture();
     this.commsFloorTex = this.createCommsFloorTexture();
     this.reactorFloorTex = this.createReactorFloorTexture();
+    this.o2FloorTex = this.createO2FloorTexture();
     this.hallFloorTex = this.createHallwayFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
@@ -541,6 +542,28 @@ export class SpaceshipEngine3D {
     ctx.moveTo(128, 0); ctx.lineTo(128, 256);
     ctx.moveTo(0, 128); ctx.lineTo(256, 128);
     ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createO2FloorTexture() {
+    // Signature Skeld O2 floor: clean sage-grey horizontally ribbed botanical lab metal deck!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#7e8883';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(58, 66, 62, 0.32)';
+    ctx.lineWidth = 3;
+    for (let y = 12; y < 256; y += 22) {
+      ctx.beginPath();
+      ctx.moveTo(0, y);
+      ctx.lineTo(256, y);
+      ctx.stroke();
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -1216,6 +1239,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.68,
                 metalness: 0.16
               });
+            } else if (ch === 'O') {
+              // Signature Skeld O2 sage-grey ribbed botanical lab floor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.o2FloorTex,
+                roughness: 0.7,
+                metalness: 0.14
+              });
             } else if (ch === '.') {
               // Harmonized Skeld neutral steel-grey hallway floor!
               floorMats[ch] = new THREE.MeshStandardMaterial({
@@ -1419,7 +1449,8 @@ export class SpaceshipEngine3D {
         t.id === 'elec_dl' ||
         t.id === 'nav_chart' ||
         t.id === 'comms_dl' ||
-        t.id === 'react_seq'
+        t.id === 'react_seq' ||
+        t.id === 'o2_filter'
       ) {
         // Custom props built in shipProps.js!
       } else {
@@ -1510,8 +1541,14 @@ export class SpaceshipEngine3D {
         const sg = new THREE.Group();
         sg.position.set(pn.pos.x, 0, pn.pos.z);
 
-        if (pn.id !== 'o2_admin' && pn.id !== 'lights_elec' && pn.id !== 'reactor_top' && pn.id !== 'reactor_bot') {
-          // o2_admin, lights_elec, reactor_top & reactor_bot use custom photo-accurate wall consoles in shipProps.js!
+        if (
+          pn.id !== 'o2_admin' &&
+          pn.id !== 'o2_room' &&
+          pn.id !== 'lights_elec' &&
+          pn.id !== 'reactor_top' &&
+          pn.id !== 'reactor_bot'
+        ) {
+          // All Skeld sabotage consoles use custom photo-accurate wall/terrarium panels built in shipProps.js!
           const panelColor = sDef.id === 'lights' ? 0x854d0e : sDef.id === 'o2' ? 0x14532d : 0x7f1d1d;
           const panel = new THREE.Mesh(
             new THREE.BoxGeometry(0.8, 1.45, 0.5),

@@ -77,7 +77,7 @@ export class MinimapRenderer {
         const ch = MAP.GRID[r][c];
         if (
           ch === '#' || ch === 'G' || ch === ' ' ||
-          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S' || ch === 'N' || ch === 'K' || ch === 'R'
+          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S' || ch === 'N' || ch === 'K' || ch === 'R' || ch === 'O'
         ) continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
@@ -403,6 +403,26 @@ export class MinimapRenderer {
       ctx.fillStyle = MAP.ROOMS.R.floorColor;
       ctx.fill();
       ctx.strokeStyle = '#38bdf8';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
+      ctx.stroke();
+    }
+
+    // 1n. Draw O2 as its exact photo-accurate 5-vertex NW-diagonal polygon!
+    if (MAP.O2_SHAPE) {
+      const o2 = MAP.O2_SHAPE;
+      const oVerts = [
+        [o2.nwSumLimit - o2.zMin, o2.zMin],
+        [o2.xMax, o2.zMin],
+        [o2.xMax, o2.zMax],
+        [o2.xMin, o2.zMax],
+        [o2.xMin, o2.nwSumLimit - o2.xMin]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+      ctx.beginPath();
+      oVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.O.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#4ade80';
       ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
     }

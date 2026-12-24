@@ -37,9 +37,9 @@
     '######..#MMMMMM#CCCCCCCCCCCC########..######', // 10 (MedBay 4-bed ward + Weapons South exit -> East Hall!)
     '#RRRR#..#MMMMMM#CCCCCCCCCCCC########..######', // 11
     '#RRRR#..#MMMMMM###CCCCCCCCCC###OOOO#..###   ', // 12 (Solid '##' above Nav North wall + Open Space NE!)
-    '#RRRR#..#MMMMMMMM####..########OOOO#..#NNN  ', // 13 (Navigation NE 45-deg glass cockpit starts!)
-    '#RRRR...#MMMMMMMM####..########OOOO...#NNNN ', // 14 (O2 East exit + Navigation upper cockpit!)
-    '#RRRR...#############..########OOOO....NNNN ', // 15 (Navigation West entrance col 38 rows 15..16!)
+    '#RRRR#..#MMMMMMMM####..########OOOO...#NNN  ', // 13 (O2 East doorway col 35 rows 13..14!)
+    '#RRRR...#MMMMMMMM####..########OOOO...#NNNN ', // 14
+    '#RRRR...#############..########OOOO#...NNNN ', // 15 (Solid '#' col 35 behind O2 South oxygen tanks!)
     '#RRRR#..#SS##########....AAAAAA#####...NNNN ', // 16 (Navigation East front panoramic glass window!)
     '#RRRR#...SS##########....AAAAAA#####..#NNNN ', // 17 (Navigation lower cockpit!)
     '#RRRR#...SS##########..##AAAAAA#####..#NNN  ', // 18 (Navigation SE 45-deg glass cockpit!)
@@ -368,6 +368,25 @@
     return false;
   }
 
+  // Exact Photo-Accurate O2 Room Polygon (NW 45° fan/filter wall + East doorway!)
+  // Bounding box: x in [62, 70], z in [24, 32] (cols 31..34, rows 12..15)
+  // NW 45° wall: (62.0, 27.6) -> (65.6, 24.0) => x + z >= 89.6
+  const O2_SHAPE = {
+    xMin: 31.0 * TILE_SIZE,      // 62.0
+    xMax: 35.0 * TILE_SIZE,      // 70.0
+    zMin: 12.0 * TILE_SIZE,      // 24.0
+    zMax: 16.0 * TILE_SIZE,      // 32.0
+    nwSumLimit: 89.6             // x + z >= 89.6
+  };
+
+  function isOutsideO2Shape(x, z) {
+    const o = O2_SHAPE;
+    if (x >= o.xMin && x <= o.xMax && z >= o.zMin && z <= o.zMax) {
+      if (x + z < o.nwSumLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
@@ -376,7 +395,7 @@
     R: { id: 'R', name: '원자로', eng: 'REACTOR', floorColor: '#5e5a7c', accent: '#38bdf8', center: { x: 6.4, z: 30.0 } },
     S: { id: 'S', name: '보안실', eng: 'SECURITY', floorColor: '#326b5e', accent: '#6ee7b7', center: { x: 20.0, z: 37.0 } },
     A: { id: 'A', name: '관리실', eng: 'ADMIN', floorColor: '#7c5460', accent: '#34d399', center: { x: 56.0, z: 37.2 } },
-    O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#2d4a39', accent: '#4ade80', center: tileToWorld(32.5, 13.5) },
+    O: { id: 'O', name: '산소실', eng: 'O2', floorColor: '#7b8480', accent: '#4ade80', center: { x: 66.2, z: 28.2 } },
     N: { id: 'N', name: '항해실', eng: 'NAVIGATION', floorColor: '#5b6f7e', accent: '#60a5fa', center: { x: 81.8, z: 32.0 } },
     D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 52.0 } },
     L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#777564', accent: '#facc15', center: { x: 28.4, z: 47.2 } },
@@ -560,7 +579,7 @@
     { id: 'lower_fuel', type: 'download', room: 'D', title: '엔진 연료 공급 (하부 엔진)', pos: { x: 8.6, z: 56.3 } },
     { id: 'stor_fuel', type: 'download', room: 'T', title: '연료통 채우기 (창고)', pos: { x: 45.2, z: 58.4 } },
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: { x: 57.6, z: 37.8 } },
-    { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(31.5, 12.4) },
+    { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: { x: 65.1, z: 25.8 } },
     { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: { x: 83.6, z: 32.0 } },
     { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: { x: 67.3, z: 61.4 } },
     { id: 'shields_prime', type: 'sequence', room: 'H', title: '방어막 가동 (실드)', pos: { x: 70.5, z: 56.9 } }
@@ -650,12 +669,12 @@
       id: 'o2',
       name: '산소 고갈 경보',
       icon: '🫧',
-      mapPos: tileToWorld(32.5, 13.5),
+      mapPos: { x: 66.2, z: 28.2 },
       mode: 'both_fix',
       duration: 45,
       desc: '산소실과 관리실 2곳 모두에서 산소 공급을 복구하세요!',
       panels: [
-        { id: 'o2_room', room: 'O', label: '산소실 제어판', pos: tileToWorld(33.6, 12.6) },
+        { id: 'o2_room', room: 'O', label: '산소실 제어판', pos: { x: 67.4, z: 26.2 } },
         { id: 'o2_admin', room: 'A', label: '관리실 산소 제어판', pos: { x: 60.8, z: 33.1 } }
       ]
     }
@@ -672,8 +691,8 @@
     { id: 'weap_turret', x: 73.8, z: 11.2, r: 1.72 },
     // Reactor giant containment cylinder (photo-accurate vertical glowing cyan-tube tower!)
     { id: 'reactor_core', x: 3.55, z: 30.0, r: 1.55 },
-    // O2 Botanical Tree chamber
-    { id: 'o2_tree', x: tileToWorld(31.5, 15.0).x, z: tileToWorld(31.5, 15.0).z, r: 0.78 }
+    // O2 Botanical Glass Tree Terrarium (centered on North hydroponic ledge!)
+    { id: 'o2_tree', x: 67.4, z: 25.05, r: 0.92 }
   ];
 
   function boxAt(id, col, row, width, depth) {
@@ -721,8 +740,8 @@
     { id: 'weap_pit_sw', cx: 68.8, cz: 18.2, hx: 2.8, hz: 1.8 },
     { id: 'weap_pit_se', cx: 79.3, cz: 16.4, hx: 2.7, hz: 3.6 },
 
-    // O2 twin oxygen tanks
-    boxAt('o2_tanks', 34.2, 12.2, 1.0, 0.65),
+    // O2 South wall 3 pairs of twin oxygen canisters over glowing green hydroponic trough!
+    { id: 'o2_tanks', cx: 66.0, cz: 31.35, hx: 3.85, hz: 0.6 },
 
     // Navigation Main Helm Console + 2 Symmetrical Crew Benches (exact photo layout!)
     { id: 'nav_helm', cx: 85.1, cz: 32.0, hx: 0.72, hz: 1.45 },
@@ -865,6 +884,8 @@
     const rct = REACTOR_SHAPE;
     const rctNwMin = rct.nwSumLimit + radius * Math.SQRT2;
     const rctSwMax = rct.swDiffLimit - radius * Math.SQRT2;
+    const o2s = O2_SHAPE;
+    const o2NwMin = o2s.nwSumLimit + radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -1071,6 +1092,15 @@
         }
       }
 
+      // 4m. O2 NW 45° Fan & Leaf-Filter Wall
+      if (nx >= o2s.xMin && nx <= o2s.xMax && nz >= o2s.zMin && nz <= o2s.zMax) {
+        if (nx + nz < o2NwMin) {
+          const excess = (o2NwMin - (nx + nz)) * 0.5;
+          nx += excess;
+          nz += excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -1114,7 +1144,8 @@
         isOutsideSecurityShape(px, pz) ||
         isOutsideNavigationShape(px, pz) ||
         isOutsideCommsShape(px, pz) ||
-        isOutsideReactorShape(px, pz)
+        isOutsideReactorShape(px, pz) ||
+        isOutsideO2Shape(px, pz)
       ) {
         return false;
       }
@@ -1158,7 +1189,8 @@
           isOutsideSecurityShape(wp.x, wp.z) ||
           isOutsideNavigationShape(wp.x, wp.z) ||
           isOutsideCommsShape(wp.x, wp.z) ||
-          isOutsideReactorShape(wp.x, wp.z)
+          isOutsideReactorShape(wp.x, wp.z) ||
+          isOutsideO2Shape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -1203,6 +1235,7 @@
     NAVIGATION_SHAPE,
     COMMS_SHAPE,
     REACTOR_SHAPE,
+    O2_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -1233,6 +1266,7 @@
     isOutsideNavigationShape,
     isOutsideCommsShape,
     isOutsideReactorShape,
+    isOutsideO2Shape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,

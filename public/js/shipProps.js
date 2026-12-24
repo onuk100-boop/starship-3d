@@ -21,7 +21,8 @@ export function buildSkeldDetails(scene, MAP) {
     blinkLeds: [],
     adminHolo: null,
     weaponsHolo: null,
-    tapeReels: []
+    tapeReels: [],
+    o2Fans: []
   };
 
   // ================= SHARED MATERIALS =================
@@ -1275,27 +1276,27 @@ export function buildSkeldDetails(scene, MAP) {
         }
 
         // Glowing white-cyan curved coolant elbow nozzle on South side of core base (zero overlap with Simon Says!)
-        const elbow = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.18, 10, 14, Math.PI * 0.6), matRctGlow);
-        elbow.position.set(0.2, 0.68, 1.46);
+        const elbow = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.16, 10, 14, Math.PI * 0.55), matRctGlow);
+        elbow.position.set(0.15, 0.62, 1.48);
         elbow.rotation.y = Math.PI / 2;
         rg.add(elbow);
 
-        // Start Reactor (Simon Says 3x3 LED Pad) cleanly on East face of Reactor Core (all 9 LEDs centered inside bezel!)
+        // Start Reactor (Simon Says 3x3 LED Pad) cleanly on East face of Reactor Core (strictly below plasma tubes!)
         const simonG = new THREE.Group();
-        simonG.position.set(1.56, 0.92, 0.12);
+        simonG.position.set(1.66, 0.82, 0.0);
         simonG.rotation.y = Math.PI / 2;
-        const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.96, 0.48), matRctPipe);
+        const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.86, 0.44), matRctPipe);
         simonG.add(sBox);
-        const sBezel = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.78, 0.06), matRctDark);
-        sBezel.position.set(0, 0, 0.24);
+        const sBezel = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.72, 0.06), matRctDark);
+        sBezel.position.set(0, 0, 0.22);
         simonG.add(sBezel);
         for (let gy = 0; gy < 3; gy++) {
           for (let gx = 0; gx < 3; gx++) {
             const led = new THREE.Mesh(
-              new THREE.BoxGeometry(0.16, 0.16, 0.05),
+              new THREE.BoxGeometry(0.15, 0.15, 0.05),
               (gx + gy) % 2 === 0 ? matRctGlow : matDarkSteel
             );
-            led.position.set(-0.22 + gx * 0.22, -0.22 + gy * 0.22, 0.28);
+            led.position.set(-0.2 + gx * 0.2, -0.2 + gy * 0.2, 0.26);
             simonG.add(led);
           }
         }
@@ -2975,42 +2976,238 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 11. O2 (산소실 — Glass Tree Terrarium + Twin O2 Tanks) =================
+  // ================= 11. O2 (산소 공급실 — Photo-Accurate Glass Tree Terrarium + O2 Keypad + 6 Spinning Green Fans + Leaf Chute + 3 Twin Oxygen Tanks over Glowing Green Hydroponic Trough!) =================
   {
-    const tc = getCircle('o2_tree');
-    if (tc) {
-      const g = new THREE.Group();
-      g.position.set(tc.x, 0, tc.z);
-      const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.75, 0.55, 14), matMidSteel);
-      pot.position.y = 0.275;
-      g.add(pot);
-      const trunk = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.14, 0.2, 1.2, 10),
-        new THREE.MeshStandardMaterial({ color: 0x78350f, roughness: 0.9 })
+    const o2 = MAP.O2_SHAPE;
+    const matO2Wall = new THREE.MeshStandardMaterial({ color: 0xb7c7c2, roughness: 0.5, metalness: 0.14 });
+    const matO2Dark = new THREE.MeshStandardMaterial({ color: 0x354240, roughness: 0.55, metalness: 0.3 });
+    const matO2Metal = new THREE.MeshStandardMaterial({ color: 0x8da6ab, metalness: 0.4, roughness: 0.38 });
+    const matO2FanBlade = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x15803d, emissiveIntensity: 0.35, roughness: 0.4 });
+    const matO2Glass = new THREE.MeshStandardMaterial({
+      color: 0x7dd3fc,
+      transparent: true,
+      opacity: 0.32,
+      roughness: 0.1,
+      metalness: 0.18,
+      depthWrite: false
+    });
+
+    // Glowing Emerald Hydroponic Algae/Plant Floor Window Texture!
+    function createHydroponicTex() {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 128;
+      const ctx = c.getContext('2d');
+      const g = ctx.createLinearGradient(0, 0, 0, 128);
+      g.addColorStop(0, '#14533c');
+      g.addColorStop(0.55, '#2b8a62');
+      g.addColorStop(1, '#1d6b4d');
+      ctx.fillStyle = g;
+      ctx.fillRect(0, 0, 256, 128);
+      // Leafy glowing botanical flecks inside glass planter
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = i % 2 === 0 ? 'rgba(134, 239, 172, 0.55)' : 'rgba(74, 222, 128, 0.38)';
+        ctx.beginPath();
+        ctx.arc(16 + ((i * 53) % 224), 18 + ((i * 29) % 92), 5 + (i % 6), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.strokeStyle = '#1e293b';
+      ctx.lineWidth = 10;
+      ctx.strokeRect(5, 5, 246, 118);
+      return new THREE.CanvasTexture(c);
+    }
+    const matHydroFloor = new THREE.MeshBasicMaterial({ map: createHydroponicTex() });
+
+    const addO2Liner = (x, z, len, rotY, mat = matO2Wall) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
+
+    // 11a. Perimeter Clean Lab Walls + NW 45° Fan & Leaf-Filter Wall!
+    addO2Liner(67.8, o2.zMin + 0.03, 4.44, 0);                    // North wall (x = 65.6..70.0)
+    addO2Liner(o2.xMin + 0.03, 29.8, 4.44, Math.PI / 2);          // West wall below NW diag (z = 27.6..32.0)
+    addO2Liner(66.0, o2.zMax - 0.03, 8.04, Math.PI, matO2Dark);   // South wall (x = 62..70)
+    addO2Liner(o2.xMax - 0.03, 25.0, 2.04, -Math.PI / 2);         // East wall above doorway (z = 24..26)
+    addO2Liner(o2.xMax - 0.03, 31.0, 2.04, -Math.PI / 2, matO2Dark); // East wall below doorway (z = 30..32)
+
+    // NW 45° Diagonal Wall: (62.0, 27.6) -> (65.6, 24.0) (midpoint 63.8, 25.8; length 5.09m; rotY = +PI/4)
+    {
+      const nwGroup = new THREE.Group();
+      nwGroup.position.set(63.8, 0, 25.8);
+      nwGroup.rotation.y = Math.PI / 4; // Local +Z faces SE into O2; Local +X runs SW -> NE!
+
+      const wall = new THREE.Mesh(
+        new THREE.BoxGeometry(5.22, H, 0.28),
+        [matO2Dark, matO2Dark, matO2Dark, matO2Dark, matO2Wall, matO2Dark]
       );
-      trunk.position.y = 1.05;
-      g.add(trunk);
-      const canopyMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.75 });
-      [[0, 1.85, 0, 0.55], [0.28, 1.65, 0.18, 0.36], [-0.26, 1.7, -0.15, 0.38]].forEach(([x, y, z, r]) => {
-        const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), canopyMat);
-        leaf.position.set(x, y, z);
-        g.add(leaf);
-      });
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.76, 2.8, 16, 1, true), matGlass);
-      cyl.position.y = 1.9;
-      g.add(cyl);
-      scene.add(g);
+      wall.position.set(0, H / 2, -0.14);
+      nwGroup.add(wall);
+
+      // Helper: Spinning Green Circular Ventilation Fan!
+      const addFan = (fx, fy) => {
+        const fg = new THREE.Group();
+        fg.position.set(fx, fy, 0.06);
+        const housing = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.08, 16), matDarkSteel);
+        housing.rotation.x = Math.PI / 2;
+        fg.add(housing);
+        const rotor = new THREE.Group();
+        rotor.position.z = 0.05;
+        for (let b = 0; b < 3; b++) {
+          const blade = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.46, 0.03), matO2FanBlade);
+          blade.rotation.z = (b * Math.PI) / 3;
+          rotor.add(blade);
+        }
+        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.06, 10), matDarkSteel);
+        hub.rotation.x = Math.PI / 2;
+        rotor.add(hub);
+        fg.add(rotor);
+        animated.o2Fans.push(rotor);
+        nwGroup.add(fg);
+      };
+
+      // 4 Lower-Left Fans (2x2 cluster) + 2 Upper-Right Fans (exact photo layout!)
+      [[-2.05, 1.35], [-1.35, 1.35], [-2.05, 2.08], [-1.35, 2.08], [1.15, 2.08], [1.85, 2.08]].forEach(([fx, fy]) => addFan(fx, fy));
+
+      // Wall Pull-Lever between the fan clusters!
+      const lBase = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.56, 0.14), matDarkSteel);
+      lBase.position.set(-0.25, 1.65, 0.07);
+      nwGroup.add(lBase);
+      const lHandle = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.48, 8), matLightSteel);
+      lHandle.rotation.z = Math.PI / 2;
+      lHandle.position.set(-0.25, 1.85, 0.24);
+      nwGroup.add(lHandle);
+
+      // Iconic O2 Leaf Filter Chute & Curved Duct Box ('o2_filter' Clean O2 Filter task!)
+      const duct = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.42, 0.95, 14), matO2Metal);
+      duct.rotation.z = Math.PI / 2;
+      duct.position.set(1.05, 0.52, 0.36);
+      nwGroup.add(duct);
+      const chuteBox = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.92, 0.68), matDarkSteel);
+      chuteBox.position.set(1.75, 0.52, 0.38);
+      nwGroup.add(chuteBox);
+      const chuteGrate = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.68, 0.06), matMidSteel);
+      chuteGrate.position.set(1.75, 0.52, 0.73);
+      nwGroup.add(chuteGrate);
+
+      // Glowing green floor planter strip right below the lower-left 4 fans!
+      const nwPlanter = new THREE.Mesh(new THREE.PlaneGeometry(1.7, 0.85), matHydroFloor);
+      nwPlanter.rotation.x = -Math.PI / 2;
+      nwPlanter.position.set(-1.65, 0.02, 0.52);
+      nwGroup.add(nwPlanter);
+
+      scene.add(nwGroup);
     }
 
-    const tb = getBox('o2_tanks');
-    if (tb) {
-      [-0.26, 0.26].forEach(ox => {
-        const tank = new THREE.Mesh(
-          new THREE.CapsuleGeometry(0.23, 1.3, 8, 12),
-          new THREE.MeshStandardMaterial({ color: 0x06b6d4, metalness: 0.45, roughness: 0.3 })
+    // 11b. North Wall Centerpiece: Large Glass Botanical Tree Terrarium + O2 Keypad ('o2_room') + Silver Trash Bin!
+    {
+      // Recessed glowing green hydroponic strip along North wall
+      const nHydro = new THREE.Mesh(new THREE.PlaneGeometry(4.3, 0.95), matHydroFloor);
+      nHydro.rotation.x = -Math.PI / 2;
+      nHydro.position.set(67.8, 0.02, o2.zMin + 0.55);
+      scene.add(nHydro);
+
+      const tc = getCircle('o2_tree');
+      if (tc) {
+        const g = new THREE.Group();
+        g.position.set(tc.x, 0, tc.z);
+
+        // Pale cyan-grey metallic circular terrarium pedestal
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.92, 0.95, 22), matO2Metal);
+        ped.position.y = 0.475;
+        g.add(ped);
+
+        // Interactive O2 Sabotage Keypad mounted right on the front (+Z) of the terrarium pedestal (exact photo match!)
+        const kc = document.createElement('canvas');
+        kc.width = 96; kc.height = 96;
+        const kctx = kc.getContext('2d');
+        kctx.fillStyle = '#1e293b'; kctx.fillRect(0, 0, 96, 96);
+        kctx.fillStyle = '#cbd5e1'; kctx.fillRect(10, 10, 76, 76);
+        kctx.fillStyle = '#334155';
+        for (let r = 0; r < 3; r++) {
+          for (let c = 0; c < 3; c++) {
+            kctx.fillRect(18 + c * 22, 18 + r * 22, 14, 14);
+          }
+        }
+        const keypad = new THREE.Mesh(
+          new THREE.BoxGeometry(0.46, 0.5, 0.12),
+          [matDarkSteel, matDarkSteel, matDarkSteel, matDarkSteel, new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(kc) }), matDarkSteel]
         );
-        tank.position.set(tb.cx + ox, 1.0, tb.cz);
-        scene.add(tank);
+        keypad.position.set(0, 0.58, 0.88);
+        g.add(keypad);
+
+        // Soil bed + Lush 3D Botanical Tree inside the Glass Cylinder!
+        const soil = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.8, 0.8, 0.1, 18),
+          new THREE.MeshStandardMaterial({ color: 0x5c4738, roughness: 0.9 })
+        );
+        soil.position.y = 0.98;
+        g.add(soil);
+
+        const trunk = new THREE.Mesh(
+          new THREE.CylinderGeometry(0.12, 0.18, 0.9, 10),
+          new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.9 })
+        );
+        trunk.position.y = 1.4;
+        g.add(trunk);
+
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x22c55e, roughness: 0.72 });
+        const leafMat2 = new THREE.MeshStandardMaterial({ color: 0x4ade80, roughness: 0.68 });
+        [[0, 2.02, 0, 0.56, leafMat], [0.3, 1.78, 0.2, 0.38, leafMat2], [-0.32, 1.82, -0.14, 0.4, leafMat], [0.05, 1.72, -0.32, 0.34, leafMat2]].forEach(([x, y, z, r, m]) => {
+          const leaf = new THREE.Mesh(new THREE.DodecahedronGeometry(r, 1), m);
+          leaf.position.set(x, y, z);
+          g.add(leaf);
+        });
+
+        // Translucent Sky-Blue Cylindrical Glass Terrarium Dome!
+        const glassCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 1.85, 22, 1, true), matO2Glass);
+        glassCyl.position.y = 1.88;
+        g.add(glassCyl);
+        const glassTop = new THREE.Mesh(new THREE.CircleGeometry(0.88, 22), matO2Glass);
+        glassTop.rotation.x = -Math.PI / 2;
+        glassTop.position.y = 2.8;
+        g.add(glassTop);
+
+        scene.add(g);
+      }
+
+      // NE Corner Round Silver Waste Bin right next to the Glass Tree (exact photo detail!)
+      const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.36, 0.9, 16), matO2Metal);
+      bin.position.set(69.25, 0.45, 24.75);
+      scene.add(bin);
+      const binHole = new THREE.Mesh(new THREE.CircleGeometry(0.34, 16), matTrimDark);
+      binHole.rotation.x = -Math.PI / 2;
+      binHole.position.set(69.25, 0.91, 24.75);
+      scene.add(binHole);
+    }
+
+    // 11c. South Wall: Full-Width Glowing Green Hydroponic Floor Trough + 3 Iconic Pairs of Twin Oxygen Canisters!
+    {
+      const sHydro = new THREE.Mesh(new THREE.PlaneGeometry(7.7, 1.15), matHydroFloor);
+      sHydro.rotation.x = -Math.PI / 2;
+      sHydro.position.set(66.0, 0.02, 31.35);
+      scene.add(sHydro);
+
+      // 3 Pairs of Pale-Cyan Metallic Twin Oxygen Canisters spanning over the glowing hydroponic floor!
+      [63.1, 66.0, 68.9].forEach(tx => {
+        const tg = new THREE.Group();
+        tg.position.set(tx, 0, 31.32);
+
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.85, 1.18), matO2Metal);
+        rack.position.y = 0.425;
+        tg.add(rack);
+
+        // Twin upright circular canister caps (front & back on each pod, matching bottom of photo!)
+        [-0.3, 0.3].forEach(oz => {
+          const capRim = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.14, 16), matDarkSteel);
+          capRim.position.set(0, 0.9, oz);
+          tg.add(capRim);
+          const capInner = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 16), matLightSteel);
+          capInner.position.set(0, 0.91, oz);
+          tg.add(capInner);
+        });
+
+        scene.add(tg);
       });
     }
   }
@@ -3850,6 +4047,10 @@ export function buildSkeldDetails(scene, MAP) {
 
     for (let i = 0; i < animated.tapeReels.length; i++) {
       animated.tapeReels[i].rotation.z -= dt * 1.4;
+    }
+
+    for (let i = 0; i < animated.o2Fans.length; i++) {
+      animated.o2Fans[i].rotation.z += dt * (4.2 + (i % 2) * 1.1);
     }
 
     animated.shieldHexes.forEach((h, i) => {
