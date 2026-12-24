@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261225h';
+import { buildSkeldDetails } from './shipProps.js?v=20261225i';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine

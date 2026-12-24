@@ -1274,25 +1274,28 @@ export function buildSkeldDetails(scene, MAP) {
           rg.add(tube);
         }
 
-        // Glowing white-cyan curved coolant elbow nozzle sticking out of front-South-East base (exact photo detail!)
-        const elbow = new THREE.Mesh(new THREE.TorusGeometry(0.45, 0.22, 10, 14, Math.PI * 0.65), matRctGlow);
-        elbow.position.set(0.85, 0.85, 0.92);
-        elbow.rotation.y = -0.6;
+        // Glowing white-cyan curved coolant elbow nozzle on South side of core base (zero overlap with Simon Says!)
+        const elbow = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.18, 10, 14, Math.PI * 0.6), matRctGlow);
+        elbow.position.set(0.2, 0.68, 1.46);
+        elbow.rotation.y = Math.PI / 2;
         rg.add(elbow);
 
-        // Start Reactor (Simon Says 3x3 LED Pad) mounted on lower-East side of Reactor Core!
+        // Start Reactor (Simon Says 3x3 LED Pad) cleanly on East face of Reactor Core (all 9 LEDs centered inside bezel!)
         const simonG = new THREE.Group();
-        simonG.position.set(1.38, 0.95, 0.82);
-        simonG.rotation.y = 0.6;
-        const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.9, 0.52), matRctPipe);
+        simonG.position.set(1.56, 0.92, 0.12);
+        simonG.rotation.y = Math.PI / 2;
+        const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.96, 0.48), matRctPipe);
         simonG.add(sBox);
+        const sBezel = new THREE.Mesh(new THREE.BoxGeometry(0.74, 0.78, 0.06), matRctDark);
+        sBezel.position.set(0, 0, 0.24);
+        simonG.add(sBezel);
         for (let gy = 0; gy < 3; gy++) {
           for (let gx = 0; gx < 3; gx++) {
             const led = new THREE.Mesh(
-              new THREE.BoxGeometry(0.14, 0.14, 0.05),
+              new THREE.BoxGeometry(0.16, 0.16, 0.05),
               (gx + gy) % 2 === 0 ? matRctGlow : matDarkSteel
             );
-            led.position.set(-0.2 + gx * 0.2, 0.05 + gy * 0.18, 0.27);
+            led.position.set(-0.22 + gx * 0.22, -0.22 + gy * 0.22, 0.28);
             simonG.add(led);
           }
         }

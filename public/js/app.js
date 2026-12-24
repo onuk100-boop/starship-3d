@@ -1,6 +1,6 @@
-import { SpaceshipEngine3D } from './engine3d.js?v=20261225h';
+import { SpaceshipEngine3D } from './engine3d.js?v=20261225i';
 import { PlayerControls } from './controls.js';
-import { MinimapRenderer } from './minimap.js?v=20261225h';
+import { MinimapRenderer } from './minimap.js?v=20261225i';
 import { TaskMiniGame } from './tasks.js';
 import { SoundFX } from './audio.js';
 
