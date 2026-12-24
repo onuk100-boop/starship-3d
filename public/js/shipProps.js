@@ -20,7 +20,8 @@ export function buildSkeldDetails(scene, MAP) {
     shieldHexes: [],
     blinkLeds: [],
     adminHolo: null,
-    weaponsHolo: null
+    weaponsHolo: null,
+    tapeReels: []
   };
 
   // ================= SHARED MATERIALS =================
@@ -3293,31 +3294,271 @@ export function buildSkeldDetails(scene, MAP) {
     }
   }
 
-  // ================= 14. COMMUNICATIONS (통신실 — Oscilloscope Desk + Dual Server Towers) =================
+  // ================= 14. COMMUNICATIONS (통신실 — Photo-Accurate Acoustic Studio + Spinning Reel-to-Reel Tape Rack + Radio Desk + Side Green Monitors + Teal Chair!) =================
   {
-    const cd = getBox('comms_desk');
-    if (cd) {
-      const desk = new THREE.Mesh(new THREE.BoxGeometry(cd.hx * 2, 0.96, cd.hz * 2), matDarkSteel);
-      desk.position.set(cd.cx, 0.48, cd.cz);
-      scene.add(desk);
-      const mon = new THREE.Mesh(new THREE.PlaneGeometry(1.3, 0.72), new THREE.MeshBasicMaterial({ map: texMonComms }));
-      mon.position.set(cd.cx, 1.48, cd.cz - 0.04);
-      mon.rotation.y = Math.PI;
-      scene.add(mon);
-      addChair(cd.cx, cd.cz - 1.0, 0);
+    const com = MAP.COMMS_SHAPE;
+    const matComDark = new THREE.MeshStandardMaterial({ color: 0x262f36, metalness: 0.45, roughness: 0.48 });
+    const matComWood = new THREE.MeshStandardMaterial({ color: 0x856a50, roughness: 0.68, metalness: 0.06 });
+    const matComWoodDark = new THREE.MeshStandardMaterial({ color: 0x594533, roughness: 0.74 });
+    const matTealChair = new THREE.MeshStandardMaterial({ color: 0x3ea09d, roughness: 0.56, metalness: 0.1 });
+    const matHeadGreen = new THREE.MeshStandardMaterial({ color: 0x2f855a, roughness: 0.45 });
+    const matScreenGreen = new THREE.MeshBasicMaterial({ color: 0x22c55e });
+
+    // Pale mint-grey vertically slatted acoustic studio wall texture (matching North wall of Comms photo!)
+    function createAcousticWallTex(repeatX = 1) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 256;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = '#899f97';
+      ctx.fillRect(0, 0, 256, 256);
+      ctx.strokeStyle = 'rgba(42, 58, 54, 0.32)';
+      ctx.lineWidth = 4;
+      for (let x = 16; x < 256; x += 24) {
+        ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke();
+      }
+      ctx.fillStyle = '#1e293b';
+      ctx.fillRect(0, 0, 256, 20);
+      ctx.fillRect(0, 232, 256, 24);
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.repeat.set(repeatX, 1);
+      return tex;
+    }
+    const matAcoustic1 = new THREE.MeshStandardMaterial({ map: createAcousticWallTex(1), roughness: 0.65 });
+    const matAcoustic2 = new THREE.MeshStandardMaterial({ map: createAcousticWallTex(2), roughness: 0.65 });
+
+    // 14a. Perimeter Studio Walls + Symmetrical SW & SE 45° Bottom Bevel Walls!
+    const addComLiner = (x, z, len, rotY, mat) => {
+      const p = new THREE.Mesh(new THREE.PlaneGeometry(len, H), mat);
+      p.position.set(x, H / 2, z);
+      p.rotation.y = rotY;
+      scene.add(p);
+    };
+    addComLiner(61.0, com.zMin + 0.03, 2.04, 0, matAcoustic1);               // North left of doorway (x = 60..62)
+    addComLiner(69.0, com.zMin + 0.03, 6.04, 0, matAcoustic2);               // North right of doorway (x = 66..72)
+    addComLiner(com.xMin + 0.03, 62.1, 4.24, Math.PI / 2, matComDark);       // West wall above SW bevel
+    addComLiner(com.xMax - 0.03, 62.1, 4.24, -Math.PI / 2, matComDark);      // East wall above SE bevel
+    addComLiner(66.0, com.zMax - 0.03, 8.44, Math.PI, matComDark);           // South wall between bevels
+
+    // SW 45° Bevel: (60.0, 64.2) -> (61.8, 66.0) (midpoint 60.9, 65.1; rotY = +3*PI/4)
+    {
+      const sw = new THREE.Mesh(new THREE.BoxGeometry(2.7, H, 0.28), matComDark);
+      sw.position.set(60.9 - 0.1, H / 2, 65.1 + 0.1);
+      sw.rotation.y = (3 * Math.PI) / 4;
+      scene.add(sw);
+    }
+    // SE 45° Bevel: (72.0, 64.2) -> (70.2, 66.0) (midpoint 71.1, 65.1; rotY = -3*PI/4)
+    {
+      const se = new THREE.Mesh(new THREE.BoxGeometry(2.7, H, 0.28), matComDark);
+      se.position.set(71.1 + 0.1, H / 2, 65.1 + 0.1);
+      se.rotation.y = -(3 * Math.PI) / 4;
+      scene.add(se);
     }
 
-    ['comms_tower_w', 'comms_tower_e'].forEach(id => {
+    // 14b. Soft Overhead Studio Floor Spotlight Glow (exact cozy studio mood from photo!)
+    {
+      const sc = document.createElement('canvas');
+      sc.width = 256; sc.height = 256;
+      const sctx = sc.getContext('2d');
+      const g = sctx.createRadialGradient(128, 165, 16, 128, 155, 124);
+      g.addColorStop(0, 'rgba(186, 220, 235, 0.28)');
+      g.addColorStop(0.65, 'rgba(148, 188, 208, 0.14)');
+      g.addColorStop(1, 'rgba(148, 188, 208, 0.0)');
+      sctx.fillStyle = g;
+      sctx.fillRect(0, 0, 256, 256);
+      const glow = new THREE.Mesh(
+        new THREE.PlaneGeometry(10.5, 5.4),
+        new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(sc), transparent: true, depthWrite: false })
+      );
+      glow.rotation.x = -Math.PI / 2;
+      glow.position.set(66.0, 0.018, 63.4);
+      scene.add(glow);
+    }
+
+    // Helper: Studio Headphones (black band + twin green earcups!)
+    const addHeadphones = (parent, x, y, z, rotY = 0) => {
+      const hg = new THREE.Group();
+      hg.position.set(x, y, z);
+      hg.rotation.y = rotY;
+      const band = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.025, 8, 14, Math.PI), matTrimDark);
+      band.position.y = 0.08;
+      hg.add(band);
+      [-0.16, 0.16].forEach(ex => {
+        const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.07, 10), matHeadGreen);
+        cup.rotation.z = Math.PI / 2;
+        cup.position.set(ex, 0.08, 0);
+        hg.add(cup);
+      });
+      parent.add(hg);
+    };
+
+    // 14c. North Wall Left of Doorway: White Divert-Power Panel + Vertical Copper Pipe!
+    {
+      const dpF = new THREE.Mesh(new THREE.BoxGeometry(0.78, 0.56, 0.12), matDarkSteel);
+      dpF.position.set(61.0, 1.78, com.zMin + 0.08);
+      scene.add(dpF);
+      const dpS = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.42, 0.14), matWhiteSheet);
+      dpS.position.set(61.0, 1.78, com.zMin + 0.09);
+      scene.add(dpS);
+      const copper = new THREE.MeshStandardMaterial({ color: 0xb4693a, metalness: 0.65, roughness: 0.35 });
+      const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.9, 8), copper);
+      pipe.position.set(61.0, 2.95, com.zMin + 0.1);
+      scene.add(pipe);
+    }
+
+    // 14d. North Wall Right of Doorway: Wooden Radio Table + Wi-Fi Screen + Spinning Reel-to-Reel Tape Recorder + Audio Amp Rack!
+    {
+      // Wooden Radio Table (comms_dl Download Data station!)
+      const rt = getBox('comms_radio_tbl');
+      if (rt) {
+        const rg = new THREE.Group();
+        rg.position.set(rt.cx, 0, rt.cz);
+        const top = new THREE.Mesh(new THREE.BoxGeometry(rt.hx * 2, 0.12, rt.hz * 2), matComWood);
+        top.position.y = 0.86; rg.add(top);
+        const base = new THREE.Mesh(new THREE.BoxGeometry(rt.hx * 1.8, 0.8, rt.hz * 1.7), matComWoodDark);
+        base.position.y = 0.4; rg.add(base);
+        // Vintage silver/grey radio tuner box with circular tuning dial
+        const radio = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.42, 0.36), matLightSteel);
+        radio.position.set(-0.56, 1.12, -0.08); rg.add(radio);
+        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.05, 14), matDarkSteel);
+        dial.rotation.x = Math.PI / 2;
+        dial.position.set(-0.56, 1.08, 0.12); rg.add(dial);
+        // Scattered radio frequency notes + green headphones
+        const sheet = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.02, 0.35), matWhiteSheet);
+        sheet.position.set(0.22, 0.93, 0.06); sheet.rotation.y = 0.35; rg.add(sheet);
+        addHeadphones(rg, 0.36, 0.94, 0.06, -0.4);
+        scene.add(rg);
+
+        // Dark Wi-Fi Download Data Screen mounted above table
+        const wc = document.createElement('canvas');
+        wc.width = 140; wc.height = 112;
+        const wctx = wc.getContext('2d');
+        wctx.fillStyle = '#252b33'; wctx.fillRect(0, 0, 140, 112);
+        wctx.strokeStyle = '#cbd5e1'; wctx.lineWidth = 4;
+        [14, 26, 38].forEach(r => { wctx.beginPath(); wctx.arc(70, 76, r, Math.PI * 1.22, Math.PI * 1.78); wctx.stroke(); });
+        wctx.fillStyle = '#e2e8f0'; wctx.beginPath(); wctx.arc(70, 78, 5, 0, Math.PI * 2); wctx.fill();
+        wctx.fillStyle = '#ef4444'; wctx.beginPath(); wctx.arc(118, 94, 5, 0, Math.PI * 2); wctx.fill();
+        const wf = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.66, 0.12), matDarkSteel);
+        wf.position.set(rt.cx + 0.18, 1.88, com.zMin + 0.08);
+        scene.add(wf);
+        const ws = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 0.52), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wc) }));
+        ws.position.set(rt.cx + 0.18, 1.88, com.zMin + 0.145);
+        scene.add(ws);
+      }
+
+      // Twin Tall Studio Equipment Cabinets (Spinning Reel-to-Reel Tape Deck + Multi-Deck Audio Amp!)
+      const rk = getBox('comms_racks');
+      if (rk) {
+        const kg = new THREE.Group();
+        kg.position.set(rk.cx, 0, rk.cz);
+
+        // Left Cabinet: Iconic Twin Spinning Reel-to-Reel Tape Recorder!
+        const reelCab = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.35, 0.92), matDarkSteel);
+        reelCab.position.set(-0.76, 1.175, 0); kg.add(reelCab);
+        const reelWindow = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.88, 0.08), matLightSteel);
+        reelWindow.position.set(-0.76, 1.62, 0.45); kg.add(reelWindow);
+        [-1.08, -0.44].forEach(rx => {
+          const reel = new THREE.Group();
+          reel.position.set(rx, 1.64, 0.51);
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 0.05, 16), matMidSteel);
+          disc.rotation.x = Math.PI / 2; reel.add(disc);
+          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.06, 0.06), matDarkSteel);
+          reel.add(bar);
+          const bar2 = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.42, 0.06), matDarkSteel);
+          reel.add(bar2);
+          kg.add(reel);
+          animated.tapeReels.push(reel);
+        });
+
+        // Right Cabinet: Multi-Deck Audio Equalizer & Radio Amplifier Rack!
+        const ampCab = new THREE.Mesh(new THREE.BoxGeometry(1.48, 2.35, 0.92), matComDark);
+        ampCab.position.set(0.76, 1.175, 0); kg.add(ampCab);
+        [0.72, 1.12, 1.52, 1.92].forEach((ay, i) => {
+          const deck = new THREE.Mesh(new THREE.BoxGeometry(1.26, 0.28, 0.06), matMidSteel);
+          deck.position.set(0.76, ay, 0.46); kg.add(deck);
+          const led = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.06, 0.08), i % 2 === 0 ? matGlowGreen : matGlowAmber);
+          led.position.set(0.76, ay, 0.47); kg.add(led);
+          animated.blinkLeds.push(led);
+        });
+
+        scene.add(kg);
+      }
+    }
+
+    // 14e. West & East Side Wooden Computer Desks with Tall Glowing Green Monitors!
+    [
+      { id: 'comms_desk_w', faceDir: 1 },
+      { id: 'comms_desk_e', faceDir: -1 }
+    ].forEach(({ id, faceDir }) => {
       const b = getBox(id);
       if (!b) return;
-      const tower = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 2.7, b.hz * 2), matDarkSteel);
-      tower.position.set(b.cx, 1.35, b.cz);
-      scene.add(tower);
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.08, b.hz * 2 + 0.04), matGlowRed);
-      led.position.set(b.cx, 2.35, b.cz);
-      scene.add(led);
-      animated.blinkLeds.push(led);
+      const sg = new THREE.Group();
+      sg.position.set(b.cx, 0, b.cz);
+      const top = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 2, 0.1, b.hz * 2), matComWood);
+      top.position.y = 0.86; sg.add(top);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(b.hx * 1.7, 0.8, b.hz * 1.8), matComWoodDark);
+      base.position.y = 0.4; sg.add(base);
+      // Tall monitor facing into center of room
+      const mFrame = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.72, 1.05), matDarkSteel);
+      mFrame.position.set(-faceDir * 0.24, 1.32, 0); sg.add(mFrame);
+      const mScreen = new THREE.Mesh(new THREE.PlaneGeometry(0.92, 0.58), matScreenGreen);
+      mScreen.position.set(-faceDir * 0.16, 1.32, 0);
+      mScreen.rotation.y = faceDir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      sg.add(mScreen);
+      const kbd = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.62), matDarkSteel);
+      kbd.position.set(faceDir * 0.14, 0.93, 0.05); sg.add(kbd);
+      scene.add(sg);
     });
+
+    // 14f. South Centerpiece: Curved Tan Radio Desk + Teal Swivel Chair + Headphones + Oscilloscope Monitor!
+    {
+      const cd = getBox('comms_desk');
+      if (cd) {
+        const dg = new THREE.Group();
+        dg.position.set(cd.cx, 0, cd.cz);
+
+        const deskTop = new THREE.Mesh(new THREE.BoxGeometry(cd.hx * 2, 0.12, cd.hz * 2), matComWood);
+        deskTop.position.y = 0.88; dg.add(deskTop);
+        const deskBase = new THREE.Mesh(new THREE.BoxGeometry(cd.hx * 1.85, 0.82, cd.hz * 1.75), matComWoodDark);
+        deskBase.position.y = 0.41; dg.add(deskBase);
+
+        // Left side of desk: Grey Radio Receiver Box + Green Studio Headphones resting on top!
+        const recBox = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.44, 0.54), matLightSteel);
+        recBox.position.set(-0.92, 1.16, 0.02); dg.add(recBox);
+        addHeadphones(dg, -0.92, 1.38, 0.02, 0.3);
+
+        // Right side of desk: Wide Angled Radio Oscilloscope Monitor!
+        const monG = new THREE.Group();
+        monG.position.set(0.75, 1.34, 0.04);
+        monG.rotation.y = -0.22;
+        const mBody = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.82, 0.28), matDarkSteel);
+        monG.add(mBody);
+        const mFace = new THREE.Mesh(
+          new THREE.PlaneGeometry(1.2, 0.68),
+          new THREE.MeshBasicMaterial({ map: texMonComms })
+        );
+        mFace.position.z = -0.15;
+        mFace.rotation.y = Math.PI;
+        monG.add(mFace);
+        dg.add(monG);
+
+        // Iconic Teal-Turquoise Swivel Studio Chair tucked right in front of the South desk!
+        const ch = new THREE.Group();
+        ch.position.set(-0.35, 0, -1.18);
+        ch.rotation.y = 0.35;
+        const cBase = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 0.08, 12), matDarkSteel);
+        cBase.position.y = 0.04; ch.add(cBase);
+        const cStem = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.4, 8), matMidSteel);
+        cStem.position.y = 0.24; ch.add(cStem);
+        const cSeat = new THREE.Mesh(new THREE.BoxGeometry(0.7, 0.14, 0.64), matTealChair);
+        cSeat.position.y = 0.48; ch.add(cSeat);
+        const cBack = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.78, 0.16), matTealChair);
+        cBack.position.set(0, 0.9, -0.26); ch.add(cBack);
+        dg.add(ch);
+
+        scene.add(dg);
+      }
+    }
   }
 
   // ================= 15. CORRIDOR ARCHITECTURAL RIBS & CEILING ARCHES =================
@@ -3374,6 +3615,10 @@ export function buildSkeldDetails(scene, MAP) {
 
     if (animated.weaponsHolo) {
       animated.weaponsHolo.position.y = 1.78 + Math.sin(nowMs * 0.0035) * 0.06;
+    }
+
+    for (let i = 0; i < animated.tapeReels.length; i++) {
+      animated.tapeReels[i].rotation.z -= dt * 1.4;
     }
 
     animated.shieldHexes.forEach((h, i) => {

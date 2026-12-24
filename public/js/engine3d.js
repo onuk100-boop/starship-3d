@@ -1,5 +1,5 @@
 import * as THREE from '/vendor/three/three.module.min.js';
-import { buildSkeldDetails } from './shipProps.js?v=20261225f';
+import { buildSkeldDetails } from './shipProps.js?v=20261225g';
 
 /**
  * STARSHIP 3D - Authentic 14-Room Skeld First-Person Engine
@@ -67,6 +67,7 @@ export class SpaceshipEngine3D {
     this.elecFloorTex = this.createElectricalFloorTexture();
     this.secFloorTex = this.createSecurityFloorTexture();
     this.navFloorTex = this.createNavigationFloorTexture();
+    this.commsFloorTex = this.createCommsFloorTexture();
     this.doorTex = this.createBlastDoorTexture();
 
     this.exteriorSpace = null;
@@ -480,6 +481,28 @@ export class SpaceshipEngine3D {
     ctx.moveTo(128, 0); ctx.lineTo(128, 256);
     ctx.moveTo(0, 128); ctx.lineTo(256, 128);
     ctx.stroke();
+    const tex = new THREE.CanvasTexture(c);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  createCommsFloorTexture() {
+    // Signature Skeld Comms floor: slate-blue-grey diagonally ribbed acoustic studio floor!
+    const c = document.createElement('canvas');
+    c.width = 256;
+    c.height = 256;
+    const ctx = c.getContext('2d');
+    ctx.fillStyle = '#4c5f6b';
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = 'rgba(30, 44, 54, 0.45)';
+    ctx.lineWidth = 4;
+    for (let i = -256; i <= 512; i += 24) {
+      ctx.beginPath();
+      ctx.moveTo(i, 0);
+      ctx.lineTo(i - 256, 256);
+      ctx.stroke();
+    }
     const tex = new THREE.CanvasTexture(c);
     tex.wrapS = THREE.RepeatWrapping;
     tex.wrapT = THREE.RepeatWrapping;
@@ -1112,6 +1135,13 @@ export class SpaceshipEngine3D {
                 roughness: 0.68,
                 metalness: 0.15
               });
+            } else if (ch === 'K') {
+              // Signature Skeld Comms diagonal blue-grey studio floor!
+              floorMats[ch] = new THREE.MeshStandardMaterial({
+                map: this.commsFloorTex,
+                roughness: 0.72,
+                metalness: 0.12
+              });
             } else {
               floorMats[ch] = new THREE.MeshStandardMaterial({
                 color: new THREE.Color(room.floorColor),
@@ -1306,7 +1336,8 @@ export class SpaceshipEngine3D {
         t.id === 'lower_fuel' ||
         t.id === 'elec_wire' ||
         t.id === 'elec_dl' ||
-        t.id === 'nav_chart'
+        t.id === 'nav_chart' ||
+        t.id === 'comms_dl'
       ) {
         // Custom props built in shipProps.js!
       } else {

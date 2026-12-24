@@ -77,7 +77,7 @@ export class MinimapRenderer {
         const ch = MAP.GRID[r][c];
         if (
           ch === '#' || ch === 'G' || ch === ' ' ||
-          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S' || ch === 'N'
+          ch === 'C' || ch === 'M' || ch === 'W' || ch === 'T' || ch === 'A' || ch === 'H' || ch === 'U' || ch === 'D' || ch === 'L' || ch === 'S' || ch === 'N' || ch === 'K'
         ) continue;
         const x = offX + c * cell;
         const y = offY + r * cell;
@@ -362,6 +362,27 @@ export class MinimapRenderer {
       ctx.lineTo(nVerts[4].x, nVerts[4].y);
       ctx.strokeStyle = '#7dd3fc';
       ctx.lineWidth = this.compact ? 2.2 : 3.2;
+      ctx.stroke();
+    }
+
+    // 1l. Draw Communications as its exact photo-accurate 6-vertex SW + SE bottom-bevel studio polygon!
+    if (MAP.COMMS_SHAPE) {
+      const km = MAP.COMMS_SHAPE;
+      const kVerts = [
+        [km.xMin, km.zMin],
+        [km.xMax, km.zMin],
+        [km.xMax, km.seSumLimit - km.xMax],
+        [km.seSumLimit - km.zMax, km.zMax],
+        [km.zMax - km.swDiffLimit, km.zMax],
+        [km.xMin, km.xMin + km.swDiffLimit]
+      ].map(([wx, wz]) => worldToMap(wx, wz));
+      ctx.beginPath();
+      kVerts.forEach((v, idx) => (idx === 0 ? ctx.moveTo(v.x, v.y) : ctx.lineTo(v.x, v.y)));
+      ctx.closePath();
+      ctx.fillStyle = MAP.ROOMS.K.floorColor;
+      ctx.fill();
+      ctx.strokeStyle = '#4ade80';
+      ctx.lineWidth = this.compact ? 1.5 : 2.0;
       ctx.stroke();
     }
 

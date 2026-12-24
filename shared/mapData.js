@@ -54,9 +54,9 @@
     '###DDDDDDD.........TTTTTTTTTT##..#HHHHHHH###', // 27 (Lower Engine East -> Electrical & Storage!)
     '###DDDDDDD.........TTTTTTTTTT##..#HHHHHHH###', // 28
     '###DDDDDDD#########TTTTTTTTTT##..###########', // 29 (Lower Engine lower bay with SW 45-deg hull wall!)
-    '###################TTTTTTTTTT##KKKKK########', // 30 (Comms cols 31..35, rows 30..32!)
-    '###################TTTTTTTTTT##KKKKK########', // 31
-    '###################TTTTTTTTTT##KKKKK########', // 32
+    '###################TTTTTTTTTT#KKKKKK########', // 30 (Comms cols 30..35, 12m x 6m with SW/SE 45-deg corners!)
+    '###################TTTTTTTTTT#KKKKKK########', // 31
+    '###################TTTTTTTTTT#KKKKKK########', // 32
     '############################################'  // 33
   ];
 
@@ -324,6 +324,28 @@
     return false;
   }
 
+  // Exact Photo-Accurate Communications Studio Polygon (symmetrical SW & SE 45° bottom bevels!)
+  // Bounding box: x in [60, 72], z in [60, 66] (cols 30..35, rows 30..32)
+  // SW 45° bevel: (60.0, 64.2) -> (61.8, 66.0) => z - x <= 4.2
+  // SE 45° bevel: (72.0, 64.2) -> (70.2, 66.0) => x + z <= 136.2
+  const COMMS_SHAPE = {
+    xMin: 30.0 * TILE_SIZE,      // 60.0
+    xMax: 36.0 * TILE_SIZE,      // 72.0
+    zMin: 30.0 * TILE_SIZE,      // 60.0
+    zMax: 33.0 * TILE_SIZE,      // 66.0
+    swDiffLimit: 4.2,            // z - x <= 4.2
+    seSumLimit: 136.2            // x + z <= 136.2
+  };
+
+  function isOutsideCommsShape(x, z) {
+    const k = COMMS_SHAPE;
+    if (x >= k.xMin && x <= k.xMax && z >= k.zMin && z <= k.zMax) {
+      if (z - x > k.swDiffLimit) return true;
+      if (x + z > k.seSumLimit) return true;
+    }
+    return false;
+  }
+
   const ROOMS = {
     C: { id: 'C', name: '식당', eng: 'CAFETERIA', floorColor: '#c2bfb5', accent: '#60a5fa', center: { x: CAFETERIA_OCTAGON.cx, z: CAFETERIA_OCTAGON.cz } },
     U: { id: 'U', name: '상부 엔진', eng: 'UPPER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 10.0 } },
@@ -337,7 +359,7 @@
     D: { id: 'D', name: '하부 엔진', eng: 'LOWER ENGINE', floorColor: '#6c6966', accent: '#38bdf8', center: { x: 13.0, z: 52.0 } },
     L: { id: 'L', name: '전기실', eng: 'ELECTRICAL', floorColor: '#777564', accent: '#facc15', center: { x: 28.4, z: 47.2 } },
     T: { id: 'T', name: '창고', eng: 'STORAGE', floorColor: '#525866', accent: '#eab308', center: tileToWorld(23.5, 27.0) },
-    K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#3d394c', accent: '#c084fc', center: tileToWorld(33.0, 31.0) },
+    K: { id: 'K', name: '통신실', eng: 'COMMS', floorColor: '#4a5c68', accent: '#4ade80', center: { x: 66.0, z: 63.0 } },
     H: { id: 'H', name: '실드', eng: 'SHIELDS', floorColor: '#cfc9b8', accent: '#facc15', center: { x: 74.8, z: 51.4 } },
     '.': { id: '.', name: '복도', eng: 'HALLWAY', floorColor: '#2c3444', accent: '#94a3b8', center: tileToWorld(21.5, 16.0) }
   };
@@ -518,7 +540,7 @@
     { id: 'admin_card', type: 'card', room: 'A', title: '카드 긁기 (관리실)', pos: { x: 57.6, z: 37.8 } },
     { id: 'o2_filter', type: 'wiring', room: 'O', title: '산소 필터 청소 (산소실)', pos: tileToWorld(31.5, 12.4) },
     { id: 'nav_chart', type: 'sequence', room: 'N', title: '항로 설정 (항해실)', pos: { x: 83.6, z: 32.0 } },
-    { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: tileToWorld(33.0, 32.0) },
+    { id: 'comms_dl', type: 'download', room: 'K', title: '통신 데이터 전송 (통신실)', pos: { x: 67.3, z: 61.4 } },
     { id: 'shields_prime', type: 'sequence', room: 'H', title: '방어막 가동 (실드)', pos: { x: 70.5, z: 56.9 } }
   ];
 
@@ -690,10 +712,12 @@
     { id: 'shields_pit_sw', cx: 70.1, cz: 54.7, hx: 2.1, hz: 1.1 },
     { id: 'shields_pit_e', cx: 79.8, cz: 51.9, hx: 2.2, hz: 5.7 },
 
-    // Comms radio desk + dual server towers
-    boxAt('comms_desk', 33.0, 32.0, 1.6, 0.75),
-    boxAt('comms_tower_w', 31.4, 31.9, 0.95, 0.9),
-    boxAt('comms_tower_e', 34.8, 31.9, 0.95, 0.9)
+    // Comms North radio table & audio/reel-to-reel racks + West/East desks + South curved console!
+    { id: 'comms_radio_tbl', cx: 67.3, cz: 60.55, hx: 1.05, hz: 0.48 },
+    { id: 'comms_racks', cx: 70.3, cz: 60.55, hx: 1.55, hz: 0.5 },
+    { id: 'comms_desk_w', cx: 60.45, cz: 62.9, hx: 0.45, hz: 0.85 },
+    { id: 'comms_desk_e', cx: 71.55, cz: 62.9, hx: 0.45, hz: 0.85 },
+    { id: 'comms_desk', cx: 66.0, cz: 65.4, hx: 1.75, hz: 0.52 }
   ];
 
   const COLORS = [
@@ -813,6 +837,9 @@
     const nav = NAVIGATION_SHAPE;
     const navNeMax = nav.neDiffLimit - radius * Math.SQRT2;
     const navSeMax = nav.seSumLimit - radius * Math.SQRT2;
+    const com = COMMS_SHAPE;
+    const comSwMax = com.swDiffLimit - radius * Math.SQRT2;
+    const comSeMax = com.seSumLimit - radius * Math.SQRT2;
 
     for (let pass = 0; pass < 4; pass++) {
       // 1. Cafeteria central Emergency Booth Table (incl. curved benches!)
@@ -991,6 +1018,20 @@
         }
       }
 
+      // 4k. Communications Symmetrical SW & SE 45° Corner Bevel Walls
+      if (nx >= com.xMin && nx <= com.xMax && nz >= com.zMin && nz <= com.zMax) {
+        if (nz - nx > comSwMax) {
+          const excess = ((nz - nx) - comSwMax) * 0.5;
+          nx += excess;
+          nz -= excess;
+        }
+        if (nx + nz > comSeMax) {
+          const excess = ((nx + nz) - comSeMax) * 0.5;
+          nx -= excess;
+          nz -= excess;
+        }
+      }
+
       // 5. Solid Grid Walls ('#' & 'G') & Locked Blast Doors
       const minCol = Math.floor((nx - radius) / TILE_SIZE);
       const maxCol = Math.floor((nx + radius) / TILE_SIZE);
@@ -1032,7 +1073,8 @@
         isOutsideEngineShapes(px, pz) ||
         isOutsideElectricalShape(px, pz) ||
         isOutsideSecurityShape(px, pz) ||
-        isOutsideNavigationShape(px, pz)
+        isOutsideNavigationShape(px, pz) ||
+        isOutsideCommsShape(px, pz)
       ) {
         return false;
       }
@@ -1074,7 +1116,8 @@
           isOutsideEngineShapes(wp.x, wp.z) ||
           isOutsideElectricalShape(wp.x, wp.z) ||
           isOutsideSecurityShape(wp.x, wp.z) ||
-          isOutsideNavigationShape(wp.x, wp.z)
+          isOutsideNavigationShape(wp.x, wp.z) ||
+          isOutsideCommsShape(wp.x, wp.z)
         ) continue;
         const k = key(nc, nr);
         if (visited.has(k)) continue;
@@ -1117,6 +1160,7 @@
     ELECTRICAL_SHAPE,
     SECURITY_SHAPE,
     NAVIGATION_SHAPE,
+    COMMS_SHAPE,
     ROOMS,
     DOOR_ROOMS,
     EMERGENCY_BUTTON,
@@ -1145,6 +1189,7 @@
     isOutsideElectricalShape,
     isOutsideSecurityShape,
     isOutsideNavigationShape,
+    isOutsideCommsShape,
     ejectFromDoor,
     getTileCode,
     getRoomAtWorld,
