@@ -337,7 +337,7 @@ class GameRoom {
       p.yaw = sp.yaw;
       p.pitch = 0;
       p.inVent = null;
-      p.ventUsesLeft = hideMode && p.role === 'crewmate' ? 3 : 0;
+      p.ventUsesLeft = hideMode && p.role === 'crewmate' ? 1 : 0;
       p.ventExitAt = 0;
       p.watchingCCTV = false;
       p.scanning = false;
@@ -636,7 +636,7 @@ class GameRoom {
         }
       } else {
         if (hideMode && (p.ventUsesLeft || 0) <= 0) {
-          if (!p.isAI) this.io.to(p.id).emit('toast', { text: '벤트 숨기 횟수(3회)를 모두 사용했습니다!', tone: 'warn' });
+          if (!p.isAI) this.io.to(p.id).emit('toast', { text: '벤트 숨기(1회)를 이미 사용했습니다!', tone: 'warn' });
           return;
         }
         let nearest = null;

@@ -1233,7 +1233,7 @@ socket.on('role_reveal', ({ role, gameMode, impostors, impostorCount, tasks }) =
     } else {
       title.textContent = '🏃 생존자 (숨기)';
       title.className = 'reveal-title crewmate';
-      sub.textContent = '10초 안에 숨으세요! 미션 1개 완료 시 남은 시간 -10초! (벤트 3회 · 회당 8초 숨기 가능)';
+      sub.textContent = '10초 안에 숨으세요! 미션 1개 완료 시 남은 시간 -10초! (벤트 1회 · 최대 8초 숨기 가능)';
       partners.textContent = impostors.length > 0 ? `🔪 술래 정체: ${impostors.map(i => i.name).join(', ')}` : '';
     }
   } else if (role === 'impostor') {
@@ -1638,7 +1638,7 @@ function renderLobby() {
   const note = $('lobbyModeNote');
   if (note) {
     note.innerHTML = hideMode
-      ? '🏃 <strong>숨바꼭질 모드</strong>: 회의·사보타지 없음! 술래는 10초 뒤 출발(킬 쿨 3초), 생존자는 벤트 3회(8초) 숨기 &amp; 미션 완료 시 남은 시간 -10초! 마지막 45초엔 <strong>파이널 하이드</strong> 발동!'
+      ? '🏃 <strong>숨바꼭질 모드</strong>: 회의·사보타지 없음! 술래는 10초 뒤 출발(킬 쿨 3초), 생존자는 벤트 1회(8초) 숨기 &amp; 미션 완료 시 남은 시간 -10초! 마지막 45초엔 <strong>파이널 하이드</strong> 발동!'
       : '💬 회의/투표는 <strong>시간제한 없이</strong> 방장이 <strong>진행</strong>을 누르고 전원 투표하면 종료됩니다.';
   }
 
