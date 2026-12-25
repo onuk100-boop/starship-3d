@@ -76,6 +76,8 @@ export class TaskMiniGame {
       this.renderO2Keypad(finish);
     } else if (sabotageType === 'reactor') {
       this.renderReactorHandScan(panelDef.id);
+    } else if (sabotageType === 'comms') {
+      this.renderCommsFix(finish);
     }
   }
 
@@ -408,5 +410,97 @@ export class TaskMiniGame {
       };
       grid.appendChild(btn);
     });
+  }
+
+  // Sabotage Fix: Communications Radio Frequency Tuner (Authentic Skeld Wave Matching!)
+  renderCommsFix(finish) {
+    const targetFreq = 18 + Math.floor(Math.random() * 64); // 18..81
+    let currentFreq = targetFreq < 50 ? 85 : 15;
+    let matchedSince = 0;
+    let done = false;
+
+    this.bodyEl.innerHTML = `
+      <p class="task-hint">다이얼을 좌우로 움직여 <strong>초록색 목표 주파수 파형</strong>에 맞추세요!</p>
+      <div style="background:#020617;border:2px solid #334155;border-radius:12px;padding:10px;display:flex;flex-direction:column;gap:8px;">
+        <canvas id="commsWaveCanvas" width="320" height="96" style="width:100%;height:96px;border-radius:8px;background:#031510;"></canvas>
+        <div id="commsStatusText" style="text-align:center;font-size:13px;font-weight:800;color:#fca5a5;">📡 신호 불일치 — 다이얼을 돌려주세요</div>
+        <input id="commsDial" type="range" min="0" max="100" value="${currentFreq}" class="card-slider" />
+      </div>
+    `;
+
+    const canvas = this.bodyEl.querySelector('#commsWaveCanvas');
+    const ctx = canvas.getContext('2d');
+    const statusEl = this.bodyEl.querySelector('#commsStatusText');
+    const dial = this.bodyEl.querySelector('#commsDial');
+
+    dial.oninput = () => {
+      currentFreq = Number(dial.value);
+    };
+
+    const drawWaves = () => {
+      if (done) return;
+      const now = performance.now();
+      const diff = Math.abs(currentFreq - targetFreq);
+      const isClose = diff <= 4;
+
+      ctx.fillStyle = '#031510';
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      // Grid lines
+      ctx.strokeStyle = 'rgba(52, 211, 153, 0.14)';
+      ctx.lineWidth = 1;
+      for (let y = 16; y < canvas.height; y += 20) {
+        ctx.beginPath();
+        ctx.moveTo(0, y);
+        ctx.lineTo(canvas.width, y);
+        ctx.stroke();
+      }
+
+      // Target wave (bright emerald)
+      ctx.strokeStyle = '#34d399';
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      const tFreq = 0.03 + (targetFreq / 100) * 0.07;
+      for (let x = 0; x <= canvas.width; x += 3) {
+        const y = 48 + Math.sin(x * tFreq + now * 0.005) * 28;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      // Player tuning wave (red -> yellow -> bright green when aligned!)
+      ctx.strokeStyle = isClose ? '#4ade80' : (diff <= 14 ? '#facc15' : '#ef4444');
+      ctx.lineWidth = 2.5;
+      ctx.beginPath();
+      const cFreq = 0.03 + (currentFreq / 100) * 0.07;
+      const noise = isClose ? 0 : Math.min(14, diff * 0.35);
+      for (let x = 0; x <= canvas.width; x += 3) {
+        const y = 48 + Math.sin(x * cFreq + now * 0.005) * 28 + (Math.random() - 0.5) * noise;
+        if (x === 0) ctx.moveTo(x, y);
+        else ctx.lineTo(x, y);
+      }
+      ctx.stroke();
+
+      if (isClose) {
+        if (!matchedSince) matchedSince = now;
+        const holdMs = now - matchedSince;
+        const pct = Math.min(100, Math.round((holdMs / 650) * 100));
+        statusEl.style.color = '#4ade80';
+        statusEl.textContent = `🟢 신호 일치! 동기화 중... ${pct}%`;
+        if (holdMs >= 650) {
+          done = true;
+          clearInterval(this.activeTimer);
+          this.activeTimer = null;
+          finish();
+        }
+      } else {
+        matchedSince = 0;
+        statusEl.style.color = diff <= 14 ? '#facc15' : '#fca5a5';
+        statusEl.textContent = diff <= 14 ? '🟡 거의 맞았습니다! 조금만 더 미세 조정!' : '📡 신호 불일치 — 다이얼을 돌려주세요';
+      }
+    };
+
+    drawWaves();
+    this.activeTimer = setInterval(drawWaves, 50);
   }
 }

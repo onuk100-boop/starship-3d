@@ -1,7 +1,7 @@
 import { SpaceshipEngine3D } from './engine3d.js?v=20261225m';
 import { PlayerControls } from './controls.js?v=20261225p';
-import { MinimapRenderer } from './minimap.js?v=20261225p';
-import { TaskMiniGame } from './tasks.js?v=20261225k';
+import { MinimapRenderer } from './minimap.js?v=20261225q';
+import { TaskMiniGame } from './tasks.js?v=20261225q';
 import { SoundFX } from './audio.js';
 
 const MAP = window.MAP_DATA;
@@ -899,6 +899,7 @@ bindInstantTap($('btnCloseSabotage'), () => {
 bindInstantTap($('btnSabLights'), () => triggerSab('lights'));
 bindInstantTap($('btnSabReactor'), () => triggerSab('reactor'));
 bindInstantTap($('btnSabO2'), () => triggerSab('o2'));
+bindInstantTap($('btnSabComms'), () => triggerSab('comms'));
 
 function triggerSab(type) {
   sound.playClick();
@@ -1063,8 +1064,16 @@ function handleUseAction() {
   } else if (ctx.kind === 'emergency') {
     socket.emit('report_or_emergency', { mode: 'emergency' });
   } else if (ctx.kind === 'cctv') {
+    if (roomState?.sabotage?.type === 'comms') {
+      showToast('📡 통신 장애로 CCTV를 사용할 수 없습니다! 통신실에서 복구하세요.', 'warn');
+      return;
+    }
     openCCTV();
   } else if (ctx.kind === 'admin_map') {
+    if (roomState?.sabotage?.type === 'comms') {
+      showToast('📡 통신 장애로 인원 지도를 볼 수 없습니다! 통신실에서 복구하세요.', 'warn');
+      return;
+    }
     $('modalAdminMap').classList.remove('hidden');
     updateControlsEnabled();
   }
@@ -1328,9 +1337,24 @@ socket.on('sabotage_update', (payload) => {
   if (payload && payload.sabotageCooldownEnd !== undefined) {
     roomState.sabotageCooldownEnd = payload.sabotageCooldownEnd;
   }
+  const prevType = roomState.sabotage?.type || null;
   const wasNull = !roomState.sabotage;
   roomState.sabotage = sab;
   taskMiniGame.updateReactorStatus(sab);
+  // Communications sabotage immediately kicks viewer off CCTV & Admin Map and scrambles task list!
+  if (sab && sab.type === 'comms') {
+    if (isWatchingCCTV) {
+      closeCCTV();
+      showToast('📡 통신 장애 발생! CCTV 연결이 끊겼습니다.', 'danger');
+    }
+    if (!$('modalAdminMap').classList.contains('hidden')) {
+      $('modalAdminMap').classList.add('hidden');
+      updateControlsEnabled();
+    }
+  }
+  if (prevType === 'comms' || sab?.type === 'comms') {
+    renderTaskListHUD();
+  }
   if (sab && wasNull) {
     sound.playSabotageAlarm();
     const def = MAP.SABOTAGES[sab.type];
@@ -1615,6 +1639,13 @@ function renderTaskListHUD() {
   if (myRole === 'impostor') {
     const li = document.createElement('li');
     li.textContent = '임포스터: 시민을 처치하거나 사보타지를 발동하세요!';
+    ul.appendChild(li);
+    return;
+  }
+  if (roomState?.sabotage?.type === 'comms') {
+    const li = document.createElement('li');
+    li.style.color = '#fca5a5';
+    li.textContent = '📡 통신 장애! 통신실에서 주파수를 복구하세요.';
     ul.appendChild(li);
     return;
   }

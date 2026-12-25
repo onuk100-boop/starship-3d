@@ -719,6 +719,17 @@
         { id: 'o2_room', room: 'O', label: '산소실 제어판', pos: { x: 67.4, z: 26.2 } },
         { id: 'o2_admin', room: 'A', label: '관리실 산소 제어판', pos: { x: 60.8, z: 33.1 } }
       ]
+    },
+    comms: {
+      id: 'comms',
+      name: '통신 장애 (CCTV 차단)',
+      icon: '📡',
+      mapPos: { x: 66.0, z: 63.0 },
+      mode: 'single',
+      desc: '통신 장애 발생! CCTV·정보 차단 — 통신실에서 주파수를 복구하세요!',
+      panels: [
+        { id: 'comms_radio', room: 'K', label: '통신실 주파수 제어반', pos: { x: 67.3, z: 61.4 } }
+      ]
     }
   };
 

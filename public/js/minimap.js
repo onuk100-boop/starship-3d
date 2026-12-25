@@ -453,8 +453,19 @@ export class MinimapRenderer {
       ctx.fillText(room.name, p.x, p.y);
     }
 
-    // 4. ADMIN TABLE MODE: anonymous yellow crew icons per room!
+    // 4. ADMIN TABLE MODE: anonymous yellow crew icons per room (offline during Comms sabotage!)
     if (adminCounts) {
+      if (sabotage && sabotage.type === 'comms') {
+        ctx.fillStyle = 'rgba(2, 6, 23, 0.78)';
+        ctx.fillRect(0, 0, w, h);
+        ctx.fillStyle = '#fca5a5';
+        ctx.font = '900 22px sans-serif';
+        ctx.fillText('📡 통신 장애 — 인원 지도 연결 끊김', w / 2, h / 2 - 12);
+        ctx.fillStyle = '#cbd5e1';
+        ctx.font = '700 14px sans-serif';
+        ctx.fillText('통신실에서 주파수를 복구하면 다시 표시됩니다.', w / 2, h / 2 + 18);
+        return;
+      }
       for (const [code, count] of Object.entries(adminCounts)) {
         if (!count || !MAP.ROOMS[code]) continue;
         const p = worldToMap(MAP.ROOMS[code].center.x, MAP.ROOMS[code].center.z);
@@ -474,9 +485,10 @@ export class MinimapRenderer {
       return;
     }
 
-    // 5. Crewmate uncompleted tasks -> yellow `!` badge
+    // 5. Crewmate uncompleted tasks -> yellow `!` badge (hidden during Comms sabotage!)
     const pulse = 0.88 + Math.sin(performance.now() * 0.008) * 0.12;
-    if (Array.isArray(myTasks) && role === 'crewmate') {
+    const isCommsDown = Boolean(sabotage && sabotage.type === 'comms');
+    if (Array.isArray(myTasks) && role === 'crewmate' && !isCommsDown) {
       const rBadge = this.compact ? 9.5 : 11;
       for (const t of myTasks) {
         if (t.completed) continue;

@@ -889,7 +889,7 @@ class AIBotManager {
     if (!this.room.sabotage && now >= this.room.sabotageCooldownEnd && now >= brain.nextSabotageCheck) {
       brain.nextSabotageCheck = now + 22000 + Math.random() * 14000;
       if (Math.random() < 0.35) {
-        this.room.triggerSabotage(bot.id, pick(['lights', 'reactor', 'o2']));
+        this.room.triggerSabotage(bot.id, pick(['lights', 'reactor', 'o2', 'comms']));
       }
     }
     if (now >= brain.nextDoorCheck) {
@@ -911,7 +911,7 @@ class AIBotManager {
     if (!this.room.sabotage && now >= this.room.sabotageCooldownEnd && now >= brain.nextSabotageCheck) {
       brain.nextSabotageCheck = now + 19000 + Math.random() * 14000;
       if (Math.random() < 0.48) {
-        const type = pick(['lights', 'reactor', 'o2']);
+        const type = pick(['lights', 'reactor', 'o2', 'comms']);
         this.room.triggerSabotage(bot.id, type);
       }
     }

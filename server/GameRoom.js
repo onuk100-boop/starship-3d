@@ -681,6 +681,11 @@ class GameRoom {
     if (!p || !p.alive || p.inVent) return;
 
     if (active) {
+      // Cannot use Security CCTV while Communications Sabotage is active!
+      if (this.sabotage && this.sabotage.type === 'comms') {
+        if (!p.isAI) this.io.to(p.id).emit('toast', { text: '📡 통신 장애로 CCTV를 사용할 수 없습니다! 통신실에서 복구하세요.', tone: 'warn' });
+        return;
+      }
       const d = Math.hypot(MAP.CCTV_CONSOLE.pos.x - p.x, MAP.CCTV_CONSOLE.pos.z - p.z);
       if (d > 2.8) return;
       p.watchingCCTV = true;
@@ -763,6 +768,13 @@ class GameRoom {
       endTime: sabDef.duration ? now + sabDef.duration * 1000 : null,
       fixedPanels: []
     };
+    // Communications sabotage immediately kicks everyone off CCTV and turns off hallway camera LEDs!
+    if (type === 'comms') {
+      for (const pl of this.players.values()) {
+        if (pl.watchingCCTV) pl.watchingCCTV = false;
+      }
+      this.broadcastCCTVStatus();
+    }
     this.broadcastSabotageUpdate();
     return true;
   }
@@ -788,7 +800,7 @@ class GameRoom {
     const d = Math.hypot(panel.pos.x - p.x, panel.pos.z - p.z);
     if (d > 3.5) return false;
 
-    if (this.sabotage.type === 'lights') {
+    if (this.sabotage.type === 'lights' || this.sabotage.type === 'comms') {
       this.resolveSabotage(p.name, sabDef.name);
       return true;
     }
