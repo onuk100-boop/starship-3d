@@ -452,8 +452,8 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 .hud-top-right > * { pointer-events: auto; }
 .hud-minimap-wrap {
   position: relative;
-  width: 210px;
-  height: 152px;
+  width: 240px;
+  height: 174px;
   background: rgba(7, 13, 26, 0.9);
   border: 2px solid rgba(56, 189, 248, 0.65);
   border-radius: 12px;
@@ -932,7 +932,7 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
   .role-pill, .mini-pill-btn { padding: 3px 8px; font-size: 10.5px; }
   .task-list { padding: 6px 8px; font-size: 10.5px; gap: 3px; }
 
-  .hud-minimap-wrap { width: min(34vw, 158px); height: min(24.5vw, 114px); border-radius: 10px; }
+  .hud-minimap-wrap { width: min(40vw, 188px); height: min(29vw, 136px); border-radius: 10px; }
   .minimap-expand-btn { font-size: 10px; padding: 1px 5px; }
   .hud-icon-btn { padding: 3px 7px; font-size: 12px; }
   .hud-icon-btn span { font-size: 10px; }
@@ -963,7 +963,7 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 }
 
 @media (max-height: 430px) {
-  .hud-minimap-wrap { width: 142px; height: 102px; }
+  .hud-minimap-wrap { width: 170px; height: 122px; }
   .action-buttons { grid-template-columns: repeat(2, 44px); gap: 5px; }
   .act-btn { width: 44px; height: 44px; font-size: 15px; }
   .act-btn span { font-size: 8.5px; }
