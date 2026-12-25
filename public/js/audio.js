@@ -88,6 +88,13 @@ export class SoundFX {
     this.tone(620, 0.22, 'sawtooth', 0.14, 480, 0.32);
   }
 
+  playHeartbeat(intensity = 0.5) {
+    this.unlock();
+    const vol = Math.min(0.24, 0.08 + intensity * 0.15);
+    this.tone(72, 0.11, 'sine', vol, 40, 0);
+    this.tone(60, 0.14, 'sine', vol * 0.85, 34, 0.13);
+  }
+
   playRoleReveal(isImpostor) {
     this.unlock();
     if (isImpostor) {

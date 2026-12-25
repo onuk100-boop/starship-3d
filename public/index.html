@@ -9,14 +9,17 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <title>STARSHIP 3D - 1인칭 어몽어스 (The Skeld)</title>
-  <link rel="stylesheet" href="/css/style.css?v=20261225p" />
+  <link rel="stylesheet" href="/css/style.css?v=20261225r" />
 </head>
 <body>
   <!-- Toast notification -->
   <div id="toastContainer" class="toast-container"></div>
 
-  <!-- Impostor slash flash -->
+    <!-- Impostor slash flash -->
   <div id="killSlashFlash" class="kill-slash-flash hidden"></div>
+
+  <!-- Hide & Seek Seeker Proximity Heartbeat Red Vignette -->
+  <div id="hideDangerVignette" class="hide-danger-vignette hidden"></div>
 
   <!-- ================= 0. AUTH (LOGIN / SIGNUP) SCREEN ================= -->
   <section id="screenAuth" class="screen active">
@@ -188,27 +191,42 @@
           </div>
           <div class="settings-list">
             <div class="setting-row">
-              <span>🤖 AI 임포스터 허용</span>
+              <span>🎮 게임 모드</span>
+              <select id="setGameMode">
+                <option value="classic">클래식 (추리 모드)</option>
+                <option value="hide_and_seek">🏃 숨바꼭질 모드</option>
+              </select>
+            </div>
+            <div class="setting-row hidden" id="rowHideDuration">
+              <span>⏱️ 숨바꼭질 제한 시간</span>
+              <select id="setHideDuration">
+                <option value="120">2분 (빠른 게임)</option>
+                <option value="180" selected>3분 (기본)</option>
+                <option value="240">4분 (긴장감)</option>
+              </select>
+            </div>
+            <div class="setting-row">
+              <span>🤖 AI 임포스터(술래) 허용</span>
               <label class="switch">
                 <input type="checkbox" id="setAiImpostor" checked />
                 <span class="slider"></span>
               </label>
             </div>
-            <div class="setting-row">
+            <div class="setting-row" id="rowVisualTasks">
               <span>🔬 확시 (스캔 이펙트) 허용</span>
               <label class="switch">
                 <input type="checkbox" id="setVisualTasks" checked />
                 <span class="slider"></span>
               </label>
             </div>
-            <div class="setting-row">
+            <div class="setting-row" id="rowImpostorCount">
               <span>🔪 임포스터 수</span>
               <select id="setImpostorCount">
                 <option value="1">1명</option>
                 <option value="2">2명 (5~8명일 때)</option>
               </select>
             </div>
-            <div class="setting-row">
+            <div class="setting-row" id="rowKillCooldown">
               <span>⏱️ 킬 쿨타임</span>
               <select id="setKillCooldown">
                 <option value="15">15초</option>
@@ -234,7 +252,7 @@
                 <option value="5">5개</option>
               </select>
             </div>
-            <div class="setting-note">
+            <div class="setting-note" id="lobbyModeNote">
               💬 회의/투표는 <strong>시간제한 없이</strong> 방장이 <strong>진행</strong>을 누르고 전원 투표하면 종료됩니다.
             </div>
           </div>
@@ -276,8 +294,10 @@
       <ul id="hudTaskList" class="task-list"></ul>
     </div>
 
-    <!-- Top-Center Banner (Sabotage / Ghost / PC Look Hint) -->
+    <!-- Top-Center Banner (Hide & Seek Timer / Danger / Sabotage / Ghost / PC Look Hint) -->
     <div class="hud-top-center">
+      <div id="hideTimerBanner" class="hide-timer-banner hidden"></div>
+      <div id="hideDangerMeter" class="hide-danger-meter hidden"></div>
       <div id="sabotageBanner" class="sabotage-banner hidden"></div>
       <div id="ghostBanner" class="ghost-banner hidden"></div>
       <div id="pcLookHint" class="pc-hint hidden">화면을 클릭하면 마우스로 시점 회전 (ESC로 해제)</div>
@@ -313,7 +333,7 @@
     <!-- Bottom-Right: Action Buttons -->
     <div class="action-buttons">
       <button id="btnSabotage" class="act-btn sabotage hidden">⚡<span id="btnSabotageLabel">사보타지</span></button>
-      <button id="btnVent" class="act-btn vent hidden">🕳️<span>벤트</span></button>
+      <button id="btnVent" class="act-btn vent hidden">🕳️<span id="btnVentLabel">벤트</span></button>
       <button id="btnKill" class="act-btn kill hidden">🔪<span id="btnKillLabel">킬</span></button>
       <button id="btnReport" class="act-btn report disabled">📢<span>신고</span></button>
       <button id="btnUse" class="act-btn use disabled">🖐️<span id="btnUseLabel">사용</span></button>
@@ -599,6 +619,6 @@
   <!-- Scripts -->
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/mapData.js?v=20261225q"></script>
-  <script type="module" src="/js/app.js?v=20261225q"></script>
+  <script type="module" src="/js/app.js?v=20261225r"></script>
 </body>
 </html>

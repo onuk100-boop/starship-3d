@@ -435,6 +435,46 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
   background: rgba(30, 41, 59, 0.92); border: 1px solid #f87171; color: #f8fafc;
   padding: 6px 14px; border-radius: 12px; font-size: 12px; font-weight: 700; text-align: center;
 }
+.hide-timer-banner {
+  background: rgba(15, 23, 42, 0.92);
+  border: 2px solid #38bdf8;
+  color: #f8fafc;
+  padding: 6px 14px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 900;
+  text-align: center;
+  box-shadow: 0 6px 18px rgba(0, 0, 0, 0.5);
+}
+.hide-timer-banner.countdown {
+  background: rgba(161, 98, 7, 0.94);
+  border-color: #fde047;
+  color: #fef9c3;
+}
+.hide-timer-banner.final-hide {
+  background: rgba(185, 28, 28, 0.96);
+  border-color: #fca5a5;
+  color: #fff;
+  animation: pulseAlarm 0.55s infinite alternate;
+}
+.hide-danger-meter {
+  background: rgba(127, 29, 29, 0.92);
+  border: 1.5px solid #f87171;
+  color: #fecaca;
+  padding: 4px 12px;
+  border-radius: 999px;
+  font-size: 12px;
+  font-weight: 900;
+  animation: pulseAlarm 0.4s infinite alternate;
+}
+.hide-danger-vignette {
+  position: fixed;
+  inset: 0;
+  z-index: 22;
+  pointer-events: none;
+  background: radial-gradient(ellipse at center, transparent 42%, rgba(220, 38, 38, 0.72) 100%);
+  transition: opacity 0.14s linear;
+}
 .pc-hint { background: rgba(15, 23, 42, 0.72); padding: 4px 12px; border-radius: 999px; font-size: 11px; color: #cbd5e1; }
 
 /* Top-Right Compact Interactive Minimap + Fullscreen & Settings */

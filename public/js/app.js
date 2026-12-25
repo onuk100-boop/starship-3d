@@ -1,8 +1,8 @@
-import { SpaceshipEngine3D } from './engine3d.js?v=20261225m';
+import { SpaceshipEngine3D } from './engine3d.js?v=20261225r';
 import { PlayerControls } from './controls.js?v=20261225p';
-import { MinimapRenderer } from './minimap.js?v=20261225q';
+import { MinimapRenderer } from './minimap.js?v=20261225r';
 import { TaskMiniGame } from './tasks.js?v=20261225q';
-import { SoundFX } from './audio.js';
+import { SoundFX } from './audio.js?v=20261225r';
 
 const MAP = window.MAP_DATA;
 const socket = io({ reconnection: true, reconnectionDelay: 800 });
@@ -24,7 +24,14 @@ let myRole = null;
 let myTasks = [];
 let myKillCooldownEnd = 0;
 let myInVent = null;
+let myVentUsesLeft = 0;
+let myVentExitAt = 0;
+let lastHeartbeatAt = 0;
 let myPos = { x: MAP.SPAWN_POINTS[0].x, z: MAP.SPAWN_POINTS[0].z, yaw: 0, pitch: 0, moving: false };
+
+function isHideAndSeek() {
+  return roomState?.settings?.gameMode === 'hide_and_seek';
+}
 let selectedVoteTarget = null;
 let hasVoted = false;
 let serverInfo = null;
@@ -678,18 +685,20 @@ function openQrModal() {
   $('modalQr').classList.remove('hidden');
 }
 
-const bindSetting = (id, key, isCheckbox = false) => {
+const bindSetting = (id, key, mode = 'number') => {
   $(id).addEventListener('change', (e) => {
-    const val = isCheckbox ? e.target.checked : Number(e.target.value);
+    const val = mode === 'checkbox' ? e.target.checked : (mode === 'string' ? e.target.value : Number(e.target.value));
     socket.emit('update_settings', { [key]: val });
   });
 };
-bindSetting('setAiImpostor', 'allowAiImpostor', true);
-bindSetting('setVisualTasks', 'visualTasks', true);
-bindSetting('setImpostorCount', 'impostorCount');
-bindSetting('setKillCooldown', 'killCooldown');
-bindSetting('setMoveSpeed', 'moveSpeed');
-bindSetting('setTasksPerCrew', 'tasksPerCrew');
+bindSetting('setGameMode', 'gameMode', 'string');
+bindSetting('setHideDuration', 'hideDuration', 'number');
+bindSetting('setAiImpostor', 'allowAiImpostor', 'checkbox');
+bindSetting('setVisualTasks', 'visualTasks', 'checkbox');
+bindSetting('setImpostorCount', 'impostorCount', 'number');
+bindSetting('setKillCooldown', 'killCooldown', 'number');
+bindSetting('setMoveSpeed', 'moveSpeed', 'number');
+bindSetting('setTasksPerCrew', 'tasksPerCrew', 'number');
 
 $('btnStartGame').onclick = () => {
   sound.unlock();
@@ -802,8 +811,8 @@ function handleMinimapInteraction(renderer, clientX, clientY, allowExpandFallbac
       }
       return;
     }
-    // For Impostors tapping the compact top-right minimap while running, never pop open a blocking modal on a slight miss!
-    return;
+    // For Impostors in Classic mode tapping the compact minimap while running, never pop open a blocking modal on a slight miss!
+    if (!isHideAndSeek()) return;
   }
   if (allowExpandFallback) {
     toggleMinimap();
@@ -994,8 +1003,8 @@ function findContextTarget() {
     }
   }
 
-  // 3. Emergency Button (alive only)
-  if (me.alive && Math.hypot(MAP.EMERGENCY_BUTTON.x - myPos.x, MAP.EMERGENCY_BUTTON.z - myPos.z) < 2.7) {
+  // 3. Emergency Button (alive only, Classic mode only — no meetings in Hide & Seek!)
+  if (me.alive && !isHideAndSeek() && Math.hypot(MAP.EMERGENCY_BUTTON.x - myPos.x, MAP.EMERGENCY_BUTTON.z - myPos.z) < 2.7) {
     return { kind: 'emergency', label: '긴급회의' };
   }
 
@@ -1014,7 +1023,7 @@ function findContextTarget() {
 
 function findReportableBody() {
   const me = getMe();
-  if (!me || !me.alive || myInVent || !roomState) return null;
+  if (!me || !me.alive || myInVent || !roomState || isHideAndSeek()) return null;
   for (const b of roomState.deadBodies || []) {
     if (Math.hypot(b.x - myPos.x, b.z - myPos.z) < 4.1 && MAP.hasLineOfSight(myPos.x, myPos.z, b.x, b.z, roomState.lockedDoors)) {
       return b;
@@ -1026,12 +1035,13 @@ function findReportableBody() {
 function findKillableTarget() {
   const me = getMe();
   if (!me || !me.alive || myRole !== 'impostor' || myInVent || !roomState) return null;
+  if (isHideAndSeek() && serverNow() < (roomState.hideState?.releaseAt || 0)) return null;
   if (serverNow() < myKillCooldownEnd) return null;
 
   let best = null;
   let bestD = 3.05;
   for (const p of roomState.players) {
-    if (p.id === myId || !p.alive || p.role === 'impostor') continue;
+    if (p.id === myId || !p.alive || p.inVent || p.role === 'impostor') continue;
     const d = Math.hypot(p.x - myPos.x, p.z - myPos.z);
     if (d < bestD && MAP.hasLineOfSight(myPos.x, myPos.z, p.x, p.z, roomState.lockedDoors)) {
       bestD = d;
@@ -1043,7 +1053,12 @@ function findKillableTarget() {
 
 function findNearestVent() {
   const me = getMe();
-  if (!me || !me.alive || myRole !== 'impostor') return null;
+  if (!me || !me.alive) return null;
+  if (isHideAndSeek()) {
+    if (myRole !== 'crewmate' || (!myInVent && myVentUsesLeft <= 0)) return null;
+  } else {
+    if (myRole !== 'impostor') return null;
+  }
   for (const v of MAP.VENTS) {
     if (Math.hypot(v.pos.x - myPos.x, v.pos.z - myPos.z) < 2.3) return v;
   }
@@ -1110,7 +1125,12 @@ function triggerSlashFlash() {
 }
 
 function handleVentAction() {
-  if (!roomState || roomState.phase !== 'playing' || myRole !== 'impostor') return;
+  if (!roomState || roomState.phase !== 'playing') return;
+  if (isHideAndSeek()) {
+    if (myRole !== 'crewmate') return;
+  } else {
+    if (myRole !== 'impostor') return;
+  }
   if (!myInVent && !findNearestVent()) return;
   sound.playVent();
   socket.emit('vent_action', { action: 'toggle' });
@@ -1124,7 +1144,7 @@ function triggerVentTravelFlash() {
 }
 
 function switchVent(dir) {
-  if (!myInVent) return;
+  if (!myInVent || isHideAndSeek()) return;
   const cur = MAP.VENTS.find(v => v.id === myInVent);
   if (!cur) return;
   const net = MAP.VENTS.filter(v => v.network === cur.network);
@@ -1194,7 +1214,7 @@ socket.on('connect', () => {
 
 socket.on('toast', ({ text, tone }) => showToast(text, tone));
 
-socket.on('role_reveal', ({ role, impostors, impostorCount, tasks }) => {
+socket.on('role_reveal', ({ role, gameMode, impostors, impostorCount, tasks }) => {
   myRole = role;
   myTasks = tasks || [];
   sound.playRoleReveal(role === 'impostor');
@@ -1203,7 +1223,19 @@ socket.on('role_reveal', ({ role, impostors, impostorCount, tasks }) => {
   const sub = $('revealSub');
   const partners = $('revealPartners');
 
-  if (role === 'impostor') {
+  if (gameMode === 'hide_and_seek') {
+    if (role === 'impostor') {
+      title.textContent = '🔪 술래 (추격자)';
+      title.className = 'reveal-title impostor';
+      sub.textContent = '10초 뒤 출발합니다! 제한 시간 안에 모든 생존자를 찾아내세요! (킬 쿨타임 3초)';
+      partners.textContent = '🔥 마지막 45초 파이널 하이드 시 속도 증가 + 생존자 레이더 발동!';
+    } else {
+      title.textContent = '🏃 생존자 (숨기)';
+      title.className = 'reveal-title crewmate';
+      sub.textContent = '10초 안에 숨으세요! 미션 1개 완료 시 남은 시간 -10초! (벤트 3회 · 회당 8초 숨기 가능)';
+      partners.textContent = impostors.length > 0 ? `🔪 술래 정체: ${impostors.map(i => i.name).join(', ')}` : '';
+    }
+  } else if (role === 'impostor') {
     title.textContent = '임포스터';
     title.className = 'reveal-title impostor';
     sub.textContent = '시민 몰래 모두 처치하거나 사보타지로 우주선을 장악하세요!';
@@ -1268,18 +1300,26 @@ socket.on('you_died', ({ killerName, killerColor, victimColor }) => {
   }, 2600);
 });
 
-socket.on('vent_state', ({ inVent, x, z, killCooldownEnd }) => {
+socket.on('vent_state', ({ inVent, x, z, killCooldownEnd, ventUsesLeft, ventExitAt }) => {
   const wasInVent = Boolean(myInVent);
   myInVent = inVent;
   myPos.x = x;
   myPos.z = z;
   if (killCooldownEnd) myKillCooldownEnd = killCooldownEnd;
+  if (ventUsesLeft !== undefined) myVentUsesLeft = ventUsesLeft;
+  myVentExitAt = ventExitAt || 0;
+
   const bar = $('ventNavBar');
   const peek = $('ventPeekOverlay');
+  const hideMode = isHideAndSeek();
+  $('btnVentPrev').classList.toggle('hidden', hideMode);
+  $('btnVentNext').classList.toggle('hidden', hideMode);
   $('screenGame').classList.toggle('in-vent', Boolean(inVent));
   if (inVent) {
     const v = MAP.VENTS.find(item => item.id === inVent);
-    $('ventCurrentLabel').textContent = v ? v.label : '벤트 내부';
+    $('ventCurrentLabel').textContent = hideMode
+      ? `벤트 숨기 중 (남은 횟수: ${myVentUsesLeft}회)`
+      : (v ? v.label : '벤트 내부');
     bar.classList.remove('hidden');
     peek.classList.remove('hidden');
     if (!wasInVent) {
@@ -1377,6 +1417,7 @@ socket.on('world_tick', (snap) => {
   roomState.sabotage = snap.sabotage;
   if (snap.lockedDoors) roomState.lockedDoors = snap.lockedDoors;
   if (snap.adminCounts) latestAdminCounts = snap.adminCounts;
+  if (snap.hideState !== undefined) roomState.hideState = snap.hideState;
   for (const sp of snap.players) {
     const p = roomState.players.find(pl => pl.id === sp.id);
     if (p) {
@@ -1390,7 +1431,7 @@ socket.on('world_tick', (snap) => {
     }
   }
   const me = getMe();
-  engine.syncPlayers(roomState.players, myId, myRole === 'impostor', me ? me.alive : true);
+  engine.syncPlayers(roomState.players, myId, myRole === 'impostor' || isHideAndSeek(), me ? me.alive : true);
 });
 
 socket.on('room_state', (state) => {
@@ -1405,6 +1446,8 @@ socket.on('room_state', (state) => {
     myTasks = state.myTasks || myTasks;
     myKillCooldownEnd = state.myKillCooldownEnd || 0;
     myInVent = state.myInVent || null;
+    myVentUsesLeft = state.myVentUsesLeft ?? myVentUsesLeft;
+    myVentExitAt = state.myVentExitAt || 0;
   }
 
   if (state.phase === 'lobby') {
@@ -1418,6 +1461,9 @@ socket.on('room_state', (state) => {
     $('modalSabotage').classList.add('hidden');
     $('ventNavBar').classList.add('hidden');
     $('ventPeekOverlay').classList.add('hidden');
+    $('hideTimerBanner').classList.add('hidden');
+    $('hideDangerMeter').classList.add('hidden');
+    $('hideDangerVignette').classList.add('hidden');
     $('screenGame').classList.remove('in-vent', 'in-cctv');
     myRole = null;
     myInVent = null;
@@ -1429,12 +1475,13 @@ socket.on('room_state', (state) => {
     showScreen('game');
     $('overlayMeeting').classList.add('hidden');
     $('overlayGameOver').classList.add('hidden');
+    $('hideDangerVignette').classList.add('hidden');
     if (me) {
       myPos.x = me.x;
       myPos.z = me.z;
       controls.setAngles(me.yaw + Math.PI, 0);
     }
-    engine.syncPlayers(state.players, myId, myRole === 'impostor', true);
+    engine.syncPlayers(state.players, myId, myRole === 'impostor' || isHideAndSeek(), true);
     engine.syncDeadBodies([]);
     controls.setEnabled(false);
   } else if (state.phase === 'playing') {
@@ -1450,7 +1497,7 @@ socket.on('room_state', (state) => {
     }
 
     setupGameHUD();
-    engine.syncPlayers(state.players, myId, myRole === 'impostor', me ? me.alive : true);
+    engine.syncPlayers(state.players, myId, myRole === 'impostor' || isHideAndSeek(), me ? me.alive : true);
     engine.syncDeadBodies(state.deadBodies);
     engine.updateTaskBeacons(myTasks, myRole);
     updateControlsEnabled();
@@ -1572,6 +1619,9 @@ function renderLobby() {
   });
 
   const s = roomState.settings;
+  const hideMode = s.gameMode === 'hide_and_seek';
+  $('setGameMode').value = hideMode ? 'hide_and_seek' : 'classic';
+  $('setHideDuration').value = String(s.hideDuration || 180);
   $('setAiImpostor').checked = Boolean(s.allowAiImpostor);
   $('setVisualTasks').checked = s.visualTasks !== false;
   $('setImpostorCount').value = String(s.impostorCount);
@@ -1579,7 +1629,19 @@ function renderLobby() {
   $('setMoveSpeed').value = String(s.moveSpeed);
   $('setTasksPerCrew').value = String(s.tasksPerCrew);
 
-  ['setAiImpostor', 'setVisualTasks', 'setImpostorCount', 'setKillCooldown', 'setMoveSpeed', 'setTasksPerCrew'].forEach(id => {
+  $('rowHideDuration').classList.toggle('hidden', !hideMode);
+  $('rowVisualTasks').classList.toggle('hidden', hideMode);
+  $('rowImpostorCount').classList.toggle('hidden', hideMode);
+  $('rowKillCooldown').classList.toggle('hidden', hideMode);
+
+  const note = $('lobbyModeNote');
+  if (note) {
+    note.innerHTML = hideMode
+      ? '🏃 <strong>숨바꼭질 모드</strong>: 회의·사보타지 없음! 술래는 10초 뒤 출발(킬 쿨 3초), 생존자는 벤트 3회(8초) 숨기 &amp; 미션 완료 시 남은 시간 -10초! 마지막 45초엔 <strong>파이널 하이드</strong> 발동!'
+      : '💬 회의/투표는 <strong>시간제한 없이</strong> 방장이 <strong>진행</strong>을 누르고 전원 투표하면 종료됩니다.';
+  }
+
+  ['setGameMode', 'setHideDuration', 'setAiImpostor', 'setVisualTasks', 'setImpostorCount', 'setKillCooldown', 'setMoveSpeed', 'setTasksPerCrew'].forEach(id => {
     $(id).disabled = !isHost;
   });
 }
@@ -1588,15 +1650,20 @@ function renderLobby() {
 function setupGameHUD() {
   const me = getMe();
   const isImp = myRole === 'impostor';
+  const hideMode = isHideAndSeek();
 
   const pill = $('hudRolePill');
-  pill.textContent = isImp ? '🔪 임포스터' : '🛠️ 시민 (크루원)';
+  if (hideMode) {
+    pill.textContent = isImp ? '🔪 술래 (추격자)' : '🏃 생존자';
+  } else {
+    pill.textContent = isImp ? '🔪 임포스터' : '🛠️ 시민 (크루원)';
+  }
   pill.className = 'role-pill ' + (isImp ? 'impostor' : 'crewmate');
 
   $('btnKill').classList.toggle('hidden', !isImp || !me?.alive);
-  $('btnVent').classList.toggle('hidden', !isImp || !me?.alive);
-  $('btnSabotage').classList.toggle('hidden', !isImp);
-  $('btnReport').classList.toggle('hidden', !me?.alive);
+  $('btnVent').classList.toggle('hidden', hideMode ? (isImp || !me?.alive) : (!isImp || !me?.alive));
+  $('btnSabotage').classList.toggle('hidden', !isImp || hideMode);
+  $('btnReport').classList.toggle('hidden', !me?.alive || hideMode);
 
   // Ghost banner reveals Impostor identities (and Ghost Impostors can still sabotage & lock doors on minimap!)
   const gb = $('ghostBanner');
@@ -1791,10 +1858,14 @@ function appendChatMessage(entry) {
 function renderGameOver() {
   const info = roomState?.gameOverInfo;
   if (!info) return;
+  const hideMode = isHideAndSeek();
   const title = $('gameOverTitle');
-  title.textContent = info.winner === 'crewmate' ? '🎉 시민 승리!' : '😈 임포스터 승리!';
+  title.textContent = hideMode
+    ? (info.winner === 'crewmate' ? '🎉 생존자 승리!' : '🔪 술래 승리!')
+    : (info.winner === 'crewmate' ? '🎉 시민 승리!' : '😈 임포스터 승리!');
   title.className = info.winner === 'crewmate' ? 'crew' : 'imp';
   $('gameOverReason').textContent = info.reason;
+  $('hideDangerVignette').classList.add('hidden');
 
   const row = $('gameOverImpostors');
   row.innerHTML = '';
@@ -1827,16 +1898,24 @@ function gameLoop(now) {
   if (roomState.phase !== 'playing' && roomState.phase !== 'intro') return;
 
   const me = getMe();
+  const srvNow = serverNow();
+  const hideMode = isHideAndSeek();
+  const hideState = roomState.hideState || null;
+  const seekerFrozen = hideMode && myRole === 'impostor' && hideState && srvNow < hideState.releaseAt;
 
   // 1. Apply local movement (BOTH living players AND ghosts collide with walls, passing only through other players!)
-  if (roomState.phase === 'playing' && isInActive3D() && !myInVent && me) {
+  if (roomState.phase === 'playing' && isInActive3D() && !myInVent && me && !seekerFrozen) {
     const { moveX, moveZ, moving } = controls.getMovementInput();
     myPos.moving = moving;
     myPos.yaw = controls.yaw;
     myPos.pitch = controls.pitch;
 
     if (moving) {
-      const speed = 5.0 * (roomState.settings?.moveSpeed || 1.0);
+      let speedMult = roomState.settings?.moveSpeed || 1.0;
+      if (hideMode && myRole === 'impostor') {
+        speedMult *= (hideState?.finalHide ? 1.28 : 1.12);
+      }
+      const speed = 5.0 * speedMult;
       const nx = myPos.x + moveX * speed * dt;
       const nz = myPos.z + moveZ * speed * dt;
       // BOTH living players AND ghosts collide with walls, locked doors & ALL furniture (pass through other players only!)
@@ -1865,20 +1944,24 @@ function gameLoop(now) {
     myPos.pitch = controls.pitch;
   }
 
-  const srvNow = serverNow();
-
-  // 2. Render 3D scene (with animated sliding blast doors!)
+  // 2. Render 3D scene (with animated sliding blast doors & Hide & Seek lighting!)
   engine.renderFrame({
     me: { ...myPos, alive: me ? me.alive : true, inVent: Boolean(myInVent), color: me?.color },
     sabotage: roomState.sabotage,
     lockedDoors: roomState.lockedDoors,
     role: myRole,
     dt,
-    nowMs: srvNow
+    nowMs: srvNow,
+    hideMode,
+    hideFinalHide: Boolean(hideState?.finalHide)
   });
 
-  // 3. Update live HUD, Larger Interactive Top-Right MiniMap & Action Buttons
+  // 3. Update live HUD, Interactive Top-Right MiniMap & Action Buttons
   if (roomState.phase === 'playing') {
+    const radarTargets = (hideMode && hideState?.finalHide && myRole === 'impostor')
+      ? roomState.players.filter(p => p.alive && !p.inVent && p.role !== 'impostor').map(p => ({ x: p.x, z: p.z }))
+      : null;
+
     const mapPayload = {
       me: { ...myPos, color: me?.color },
       myTasks,
@@ -1887,7 +1970,10 @@ function gameLoop(now) {
       lockedDoors: roomState.lockedDoors || {},
       doorCooldowns: roomState.doorCooldowns || {},
       role: myRole,
-      nowMs: srvNow
+      nowMs: srvNow,
+      hideMode,
+      hideFinalHide: Boolean(hideState?.finalHide),
+      radarTargets
     };
     hudMiniMap.render(mapPayload);
     if (!$('modalMinimap').classList.contains('hidden')) {
@@ -1902,32 +1988,99 @@ function gameLoop(now) {
     $('btnUse').classList.toggle('disabled', !ctx);
     $('btnUseLabel').textContent = ctx ? ctx.label : '사용';
 
-    // Manual REPORT button (glows when near a dead body — never auto-reports!)
+    // Manual REPORT button (Classic mode only)
     const body = findReportableBody();
     $('btnReport').classList.toggle('disabled', !body);
 
     // KILL, VENT & SABOTAGE buttons
     if (myRole === 'impostor') {
-      const sabCdLeft = Math.max(0, Math.ceil(((roomState.sabotageCooldownEnd || 0) - srvNow) / 1000));
-      const doorLockLeft = Math.max(0, Math.ceil((getMaxDoorLockEnd() - srvNow) / 1000));
-      const sabBlocked = Boolean(roomState.sabotage) || sabCdLeft > 0 || doorLockLeft > 0;
-      $('btnSabotage').classList.toggle('disabled', sabBlocked);
-      const sabLbl = $('btnSabotageLabel');
-      if (sabLbl) {
-        if (doorLockLeft > 0) sabLbl.textContent = `🔒${doorLockLeft}초`;
-        else if (sabCdLeft > 0) sabLbl.textContent = `${sabCdLeft}초`;
-        else sabLbl.textContent = '사보타지';
+      if (!hideMode) {
+        const sabCdLeft = Math.max(0, Math.ceil(((roomState.sabotageCooldownEnd || 0) - srvNow) / 1000));
+        const doorLockLeft = Math.max(0, Math.ceil((getMaxDoorLockEnd() - srvNow) / 1000));
+        const sabBlocked = Boolean(roomState.sabotage) || sabCdLeft > 0 || doorLockLeft > 0;
+        $('btnSabotage').classList.toggle('disabled', sabBlocked);
+        const sabLbl = $('btnSabotageLabel');
+        if (sabLbl) {
+          if (doorLockLeft > 0) sabLbl.textContent = `🔒${doorLockLeft}초`;
+          else if (sabCdLeft > 0) sabLbl.textContent = `${sabCdLeft}초`;
+          else sabLbl.textContent = '사보타지';
+        }
       }
 
       if (me?.alive) {
         const cdLeft = Math.max(0, Math.ceil((myKillCooldownEnd - srvNow) / 1000));
         const target = findKillableTarget();
-        $('btnKill').classList.toggle('disabled', cdLeft > 0 || !target);
-        $('btnKillLabel').textContent = cdLeft > 0 ? `${cdLeft}초` : '킬';
+        $('btnKill').classList.toggle('disabled', seekerFrozen || cdLeft > 0 || !target);
+        $('btnKillLabel').textContent = seekerFrozen ? '대기' : (cdLeft > 0 ? `${cdLeft}초` : '킬');
 
-        const nearVent = findNearestVent();
-        $('btnVent').classList.toggle('disabled', !myInVent && !nearVent);
+        if (!hideMode) {
+          const nearVent = findNearestVent();
+          $('btnVent').classList.toggle('disabled', !myInVent && !nearVent);
+          $('btnVentLabel').textContent = '벤트';
+        }
       }
+    } else if (hideMode && me?.alive) {
+      // Hide & Seek Survivor limited Vent Hiding (3 uses, 8s max)!
+      const nearVent = findNearestVent();
+      $('btnVent').classList.toggle('disabled', !myInVent && (!nearVent || myVentUsesLeft <= 0));
+      $('btnVentLabel').textContent = `숨기(${myVentUsesLeft})`;
+      if (myInVent && myVentExitAt > 0) {
+        const leftVent = Math.max(0, Math.ceil((myVentExitAt - srvNow) / 1000));
+        $('ventCurrentLabel').textContent = `벤트 숨기 중 · ${leftVent}초 후 자동 퇴장`;
+      }
+    }
+
+    // Hide & Seek Live Timer + Seeker Proximity Heartbeat Danger Radar!
+    const hideBanner = $('hideTimerBanner');
+    const dangerMeter = $('hideDangerMeter');
+    const dangerVig = $('hideDangerVignette');
+    if (hideMode && hideState && hideState.endTime > 0) {
+      const aliveSurvivors = roomState.players.filter(p => p.alive && p.role !== 'impostor').length;
+      if (srvNow < hideState.releaseAt) {
+        const cd = Math.max(1, Math.ceil((hideState.releaseAt - srvNow) / 1000));
+        hideBanner.textContent = myRole === 'impostor'
+          ? `⏳ 술래 출발까지 ${cd}초 대기 중...`
+          : `🏃 숨는 시간! ${cd}초 안에 술래에게서 멀어지세요!`;
+        hideBanner.className = 'hide-timer-banner countdown';
+      } else {
+        const leftSec = Math.max(0, Math.ceil((hideState.endTime - srvNow) / 1000));
+        const mm = Math.floor(leftSec / 60);
+        const ss = String(leftSec % 60).padStart(2, '0');
+        hideBanner.textContent = hideState.finalHide
+          ? `🔥 파이널 하이드 ${mm}:${ss} · 생존 ${aliveSurvivors}명`
+          : `⏱️ 남은 시간 ${mm}:${ss} · 생존 ${aliveSurvivors}명`;
+        hideBanner.className = 'hide-timer-banner' + (hideState.finalHide ? ' final-hide' : '');
+      }
+
+      // Heartbeat Proximity Danger Indicator for living Survivors!
+      if (myRole === 'crewmate' && me?.alive && srvNow >= hideState.releaseAt) {
+        const seeker = roomState.players.find(p => p.alive && p.role === 'impostor');
+        const distSeeker = seeker ? Math.hypot(seeker.x - myPos.x, seeker.z - myPos.z) : 999;
+        if (distSeeker < 15.0) {
+          const intensity = Math.max(0, Math.min(1, 1 - (distSeeker - 2.5) / 12.5));
+          const pulse = 0.55 + 0.45 * Math.sin(now * (0.008 + intensity * 0.016));
+          dangerVig.style.opacity = String((0.15 + intensity * 0.72) * pulse);
+          dangerVig.classList.remove('hidden');
+          dangerMeter.textContent = distSeeker < 6.5 ? '💓 술래 코앞!! 도망치세요!!' : '💓 술래가 가까워지고 있습니다!';
+          dangerMeter.classList.remove('hidden');
+
+          const beatInterval = 980 - intensity * 620; // 980ms far -> 360ms right behind you!
+          if (now - lastHeartbeatAt >= beatInterval) {
+            lastHeartbeatAt = now;
+            sound.playHeartbeat(intensity);
+          }
+        } else {
+          dangerVig.classList.add('hidden');
+          dangerMeter.classList.add('hidden');
+        }
+      } else {
+        dangerVig.classList.add('hidden');
+        dangerMeter.classList.add('hidden');
+      }
+    } else {
+      hideBanner.classList.add('hidden');
+      dangerMeter.classList.add('hidden');
+      dangerVig.classList.add('hidden');
     }
 
     // Sabotage alert banner

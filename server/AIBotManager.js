@@ -417,6 +417,16 @@ class AIBotManager {
       this.scanEnvironment(bot, brain, now);
     }
 
+    // 1b. HIDE & SEEK MODE AI BRANCH
+    if (this.room.isHideAndSeek()) {
+      if (bot.role === 'impostor') {
+        this.tickHideSeekSeeker(bot, brain, dt, now);
+      } else {
+        this.tickHideSeekSurvivor(bot, brain, dt, now);
+      }
+      return;
+    }
+
     // 2. Impostor AI branch
     if (bot.role === 'impostor') {
       this.tickImpostorBot(bot, brain, dt, now);
@@ -455,6 +465,104 @@ class AIBotManager {
     } else {
       this.tickTaskerBot(bot, brain, dt, now);
     }
+  }
+
+  // ================= HIDE & SEEK AI (SEEKER HUNT & SURVIVOR FLEE/HIDE!) =================
+  tickHideSeekSeeker(bot, brain, dt, now) {
+    // Frozen in Cafeteria during initial 10s hide countdown
+    if (now < (this.room.hideStartReleaseAt || 0)) {
+      bot.yaw += dt * 1.1;
+      return;
+    }
+
+    const isFinalHide = Boolean(this.room.finalHideAnnounced);
+    const speedMult = isFinalHide ? 1.24 : 1.10;
+
+    // Look for living visible survivors (or radar-track nearest survivor during Final Hide!)
+    let target = null;
+    let bestDist = Infinity;
+    for (const p of this.room.players.values()) {
+      if (p.id === bot.id || !p.alive || p.inVent || p.role === 'impostor') continue;
+      const d = Math.hypot(p.x - bot.x, p.z - bot.z);
+      const visible = d <= 16.5 && MAP.hasLineOfSight(bot.x, bot.z, p.x, p.z, this.room.lockedDoors);
+      if ((visible || isFinalHide) && d < bestDist) {
+        bestDist = d;
+        target = p;
+      }
+    }
+
+    if (target) {
+      if (bestDist <= 2.6 && now >= bot.killCooldownEnd) {
+        this.room.attemptKill(bot.id, target.id);
+        return;
+      }
+      this.moveToward(bot, brain, target.x, target.z, dt, now, speedMult);
+      return;
+    }
+
+    // Sweep rooms briskly hunting for hidden survivors!
+    if (brain.state === 'hunt_patrol' && brain.path.length > 0) {
+      this.followPath(bot, brain, dt, now, speedMult);
+      return;
+    }
+    const curRoom = MAP.getRoomAtWorld(bot.x, bot.z);
+    const spots = PATROL_SPOTS.filter(s => s.room !== curRoom.id);
+    const spot = pick(spots.length > 0 ? spots : PATROL_SPOTS);
+    if (this.setPathTo(bot, brain, spot.pos.x, spot.pos.z)) {
+      brain.state = 'hunt_patrol';
+    }
+  }
+
+  tickHideSeekSurvivor(bot, brain, dt, now) {
+    // Currently hiding inside a vent -> wait safely (auto-exits at 8s or when seeker leaves)
+    if (bot.inVent) {
+      return;
+    }
+
+    const seeker = Array.from(this.room.players.values()).find(p => p.alive && p.role === 'impostor');
+    const inHeadStart = now < (this.room.hideStartReleaseAt || 0);
+
+    if (seeker) {
+      const distSeeker = Math.hypot(seeker.x - bot.x, seeker.z - bot.z);
+
+      // Emergency vent hide if seeker is right on our heels!
+      if (!inHeadStart && distSeeker < 7.5 && (bot.ventUsesLeft || 0) > 0 && Math.random() < 0.08) {
+        for (const v of MAP.VENTS) {
+          if (Math.hypot(v.pos.x - bot.x, v.pos.z - bot.z) < 2.2) {
+            this.room.handleVent(bot.id, 'toggle');
+            return;
+          }
+        }
+      }
+
+      // Flee urgently if Seeker is nearby OR scatter away from Cafeteria during initial 10s head start!
+      const dangerDist = inHeadStart ? 18.0 : 14.5;
+      if (distSeeker < dangerDist) {
+        if (bot.scanning) this.room.setScanning(bot.id, false);
+        if (brain.state !== 'flee_seeker' || brain.path.length === 0) {
+          // Pick a patrol spot far away from the Seeker!
+          const farSpots = PATROL_SPOTS
+            .map(s => ({ s, d: Math.hypot(s.pos.x - seeker.x, s.pos.z - seeker.z) }))
+            .sort((a, b) => b.d - a.d)
+            .slice(0, 5);
+          const chosen = pick(farSpots).s;
+          if (this.setPathTo(bot, brain, chosen.pos.x, chosen.pos.z)) {
+            brain.state = 'flee_seeker';
+            brain.targetTaskId = null;
+          }
+        }
+        if (brain.path.length > 0) {
+          this.followPath(bot, brain, dt, now, 1.0);
+          return;
+        }
+      } else if (brain.state === 'flee_seeker') {
+        brain.state = 'idle';
+        brain.path = [];
+      }
+    }
+
+    // Safe for now -> complete tasks to shave -10s off the survival timer!
+    this.handleCrewmateTasks(bot, brain, dt, now, false);
   }
 
   scanEnvironment(bot, brain, now) {

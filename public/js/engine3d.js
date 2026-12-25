@@ -2002,7 +2002,7 @@ export class SpaceshipEngine3D {
     this.activeCCTVIndex = idx;
   }
 
-  renderFrame({ me, sabotage, lockedDoors = {}, role, dt, nowMs = Date.now() }) {
+  renderFrame({ me, sabotage, lockedDoors = {}, role, dt, nowMs = Date.now(), hideMode = false, hideFinalHide = false }) {
     const now = performance.now();
 
     if (me) {
@@ -2164,10 +2164,10 @@ export class SpaceshipEngine3D {
       led.material.color.setHex(blinkOn ? 0xef4444 : 0x334155);
     }
 
-    // Dynamic Lighting for Vent Peek Vision / Lights Out / Reactor-O2 / Normal
+    // Dynamic Lighting for Vent Peek Vision / Lights Out / Final Hide / Hide & Seek / Reactor-O2 / Normal
     const isPeekingVent = Boolean(me?.inVent) && this.activeCCTVIndex < 0;
     const isLightsOut = sabotage && sabotage.type === 'lights' && role !== 'impostor' && me?.alive;
-    const isEmergency = sabotage && (sabotage.type === 'reactor' || sabotage.type === 'o2');
+    const isEmergency = (sabotage && (sabotage.type === 'reactor' || sabotage.type === 'o2')) || (hideMode && hideFinalHide);
 
     if (isPeekingVent) {
       // Restricted peeking range from inside the vent shaft!
@@ -2192,15 +2192,26 @@ export class SpaceshipEngine3D {
       this.scene.fog.color.setHex(0x020617);
     } else if (isEmergency) {
       const alarm = 0.5 + 0.5 * Math.sin(now * 0.008);
-      this.hemiLight.intensity = 0.9;
-      this.ambientLight.intensity = 0.55;
-      this.ambientLight.color.setRGB(1, 0.35 + 0.45 * (1 - alarm), 0.35 + 0.45 * (1 - alarm));
-      this.dirLight.intensity = 0.35;
-      this.headLight.intensity = 1.2;
-      this.headLight.distance = 16;
-      this.scene.fog.near = 16;
-      this.scene.fog.far = 46;
+      this.hemiLight.intensity = hideMode ? 0.72 : 0.9;
+      this.ambientLight.intensity = hideMode ? 0.42 : 0.55;
+      this.ambientLight.color.setRGB(1, 0.3 + 0.4 * (1 - alarm), 0.3 + 0.4 * (1 - alarm));
+      this.dirLight.intensity = 0.32;
+      this.headLight.intensity = 1.35;
+      this.headLight.distance = hideMode ? 15 : 16;
+      this.scene.fog.near = hideMode ? 6 : 16;
+      this.scene.fog.far = hideMode ? 22 : 46;
       this.scene.fog.color.setHex(0x280c12);
+    } else if (hideMode && me?.alive) {
+      // Suspenseful Hide & Seek lighting & tighter fog visibility!
+      this.hemiLight.intensity = role === 'impostor' ? 0.78 : 0.64;
+      this.ambientLight.intensity = role === 'impostor' ? 0.42 : 0.34;
+      this.ambientLight.color.setHex(role === 'impostor' ? 0xfecaca : 0xcbd5e1);
+      this.dirLight.intensity = 0.3;
+      this.headLight.intensity = 1.5;
+      this.headLight.distance = role === 'impostor' ? 18 : 15;
+      this.scene.fog.near = role === 'impostor' ? 8 : 5.5;
+      this.scene.fog.far = role === 'impostor' ? 27 : 21;
+      this.scene.fog.color.setHex(0x080d1a);
     } else {
       this.hemiLight.intensity = 1.15;
       this.ambientLight.intensity = 0.55;

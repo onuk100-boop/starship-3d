@@ -45,7 +45,10 @@ export class MinimapRenderer {
     doorCooldowns = {},
     role,
     nowMs = Date.now(),
-    adminCounts = null // when non-null, draws Admin Table anonymous room occupancy!
+    adminCounts = null, // when non-null, draws Admin Table anonymous room occupancy!
+    hideMode = false,
+    hideFinalHide = false,
+    radarTargets = null // Final Hide survivor ping coordinates for Seeker!
   }) {
     const MAP = window.MAP_DATA;
     if (!MAP || !this.ctx) return;
@@ -535,8 +538,8 @@ export class MinimapRenderer {
       }
     }
 
-    // 7. IMPOSTOR INTERACTIVE MINIMAP BUTTONS (Independent per-room door timers + Sabotage blocked while any door is locked!)
-    if (role === 'impostor') {
+    // 7. IMPOSTOR INTERACTIVE MINIMAP BUTTONS (Classic mode only — disabled in Hide & Seek!)
+    if (role === 'impostor' && !hideMode) {
       const sabCdLeft = Math.max(0, Math.ceil((sabotageCooldownEnd - nowMs) / 1000));
       let maxDoorUnlock = 0;
       for (const exp of Object.values(lockedDoors || {})) {
@@ -607,6 +610,24 @@ export class MinimapRenderer {
           ctx.fillText('🚪', bx, by + 1);
         }
         this.hitTargets.push({ kind: 'door', id: dDef.id, x: bx, y: by, r: doorR });
+      }
+    }
+
+    // 7c. HIDE & SEEK FINAL HIDE SEEK PING RADAR (Shows alive survivors to the Seeker during last 45s!)
+    if (hideMode && hideFinalHide && role === 'impostor' && Array.isArray(radarTargets)) {
+      const pingR = (this.compact ? 8 : 11) + Math.sin(performance.now() * 0.014) * 3.2;
+      for (const rt of radarTargets) {
+        const p = worldToMap(rt.x, rt.z);
+        ctx.strokeStyle = '#fde047';
+        ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, pingR, 0, Math.PI * 2);
+        ctx.stroke();
+
+        ctx.fillStyle = '#38bdf8';
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, this.compact ? 4.5 : 6, 0, Math.PI * 2);
+        ctx.fill();
       }
     }
 

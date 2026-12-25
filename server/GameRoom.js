@@ -16,6 +16,8 @@ class GameRoom {
     this.phase = 'lobby';
 
     this.settings = {
+      gameMode: 'classic', // 'classic' | 'hide_and_seek'
+      hideDuration: 180,   // Hide & Seek timer in seconds (120 / 180 / 240)
       impostorCount: 1,
       allowAiImpostor: true,
       visualTasks: true, // 확시 (의무실 스캔 3D 이펙트) ON/OFF!
@@ -23,6 +25,11 @@ class GameRoom {
       moveSpeed: 1.0,
       tasksPerCrew: 4
     };
+
+    this.hideStartReleaseAt = 0;
+    this.hideEndTime = 0;
+    this.finalHideAnnounced = false;
+    this.seekerReleasedAnnounced = false;
 
     this.deadBodies = [];
     this.sabotage = null; // { type: 'lights'|'reactor'|'o2', startTime, endTime, fixedPanels: [] }
@@ -49,6 +56,10 @@ class GameRoom {
   destroy() {
     clearInterval(this.tickInterval);
     if (this.phaseTimer) clearTimeout(this.phaseTimer);
+  }
+
+  isHideAndSeek() {
+    return this.settings.gameMode === 'hide_and_seek';
   }
 
   getMoveSpeed() {
@@ -247,6 +258,12 @@ class GameRoom {
 
   updateSettings(requesterId, partial) {
     if (requesterId !== this.hostId || this.phase !== 'lobby') return;
+    if (partial.gameMode === 'classic' || partial.gameMode === 'hide_and_seek') {
+      this.settings.gameMode = partial.gameMode;
+    }
+    if (partial.hideDuration !== undefined) {
+      this.settings.hideDuration = Math.max(90, Math.min(300, Number(partial.hideDuration) || 180));
+    }
     if (partial.impostorCount !== undefined) {
       this.settings.impostorCount = Math.max(1, Math.min(2, Number(partial.impostorCount) || 1));
     }
@@ -281,7 +298,8 @@ class GameRoom {
 
     if (candidates.length === 0) candidates = [...allPlayers];
 
-    const maxImpostors = allPlayers.length >= 5 ? this.settings.impostorCount : 1;
+    const hideMode = this.isHideAndSeek();
+    const maxImpostors = hideMode ? 1 : (allPlayers.length >= 5 ? this.settings.impostorCount : 1);
     const impCount = Math.min(maxImpostors, candidates.length);
 
     for (let i = candidates.length - 1; i > 0; i--) {
@@ -301,6 +319,10 @@ class GameRoom {
     }
     this.sabotageCooldownEnd = now + 15000;
     this.emergencyCooldownEnd = now + 15000;
+    this.hideStartReleaseAt = 0;
+    this.hideEndTime = 0;
+    this.finalHideAnnounced = false;
+    this.seekerReleasedAnnounced = false;
     this.chatLog = [];
     this.votes.clear();
     this.voteResult = null;
@@ -315,10 +337,14 @@ class GameRoom {
       p.yaw = sp.yaw;
       p.pitch = 0;
       p.inVent = null;
+      p.ventUsesLeft = hideMode && p.role === 'crewmate' ? 3 : 0;
+      p.ventExitAt = 0;
       p.watchingCCTV = false;
       p.scanning = false;
       p.emergencyUsed = false;
-      p.killCooldownEnd = now + this.settings.killCooldown * 1000 + 3500;
+      p.killCooldownEnd = hideMode
+        ? (now + 3800 + 10000)
+        : (now + this.settings.killCooldown * 1000 + 3500);
 
       const shuffledTasks = [...MAP.TASKS].sort(() => Math.random() - 0.5);
       p.tasks = shuffledTasks.slice(0, this.settings.tasksPerCrew).map(t => ({
@@ -339,7 +365,8 @@ class GameRoom {
       if (p.isAI) continue;
       this.io.to(p.id).emit('role_reveal', {
         role: p.role,
-        impostors: p.role === 'impostor' ? impostorList : [],
+        gameMode: this.settings.gameMode,
+        impostors: (p.role === 'impostor' || hideMode) ? impostorList : [],
         impostorCount: impostorList.length,
         tasks: p.tasks
       });
@@ -349,6 +376,17 @@ class GameRoom {
     this.phaseTimer = setTimeout(() => {
       if (this.phase !== 'intro') return;
       this.phase = 'playing';
+      if (this.isHideAndSeek()) {
+        const playNow = Date.now();
+        this.hideStartReleaseAt = playNow + 10000;
+        this.hideEndTime = playNow + 10000 + (this.settings.hideDuration || 180) * 1000;
+        this.finalHideAnnounced = false;
+        this.seekerReleasedAnnounced = false;
+        for (const pl of this.players.values()) {
+          if (pl.role === 'impostor') pl.killCooldownEnd = this.hideStartReleaseAt;
+        }
+        this.io.to(this.code).emit('toast', { text: '🏃 숨바꼭질 시작! 10초 동안 빨리 숨으세요!', tone: 'warn' });
+      }
       this.broadcastRoomState();
     }, 3800);
 
@@ -364,6 +402,10 @@ class GameRoom {
     this.clearAllReactorHolds();
     this.lockedDoors = {};
     this.doorCooldowns = {};
+    this.hideStartReleaseAt = 0;
+    this.hideEndTime = 0;
+    this.finalHideAnnounced = false;
+    this.seekerReleasedAnnounced = false;
     this.meetingInfo = null;
     this.voteResult = null;
     this.gameOverInfo = null;
@@ -384,6 +426,11 @@ class GameRoom {
     const p = this.players.get(playerId);
     if (!p || p.isAI || p.inVent || p.watchingCCTV) return;
 
+    // In Hide & Seek, Seeker is frozen in Cafeteria during the initial 10s hide countdown!
+    if (this.isHideAndSeek() && p.role === 'impostor' && Date.now() < this.hideStartReleaseAt) {
+      return;
+    }
+
     const x = Number(data.x);
     const z = Number(data.z);
     if (!Number.isFinite(x) || !Number.isFinite(z)) return;
@@ -391,7 +438,7 @@ class GameRoom {
     const dx = x - p.x;
     const dz = z - p.z;
     const dist = Math.hypot(dx, dz);
-    const maxStep = 2.6;
+    const maxStep = this.isHideAndSeek() ? 3.2 : 2.6;
     let nx = x;
     let nz = z;
     if (dist > maxStep) {
@@ -441,7 +488,11 @@ class GameRoom {
     if (!p.isAI) {
       this.io.to(p.id).emit('task_completed', { taskId, tasks: p.tasks, allDone: nowAllDone });
     }
-    if (!wasAllDone && nowAllDone) {
+    if (this.isHideAndSeek() && this.hideEndTime > 0) {
+      // Authentic Hide & Seek: completing a task reduces remaining survival timer by 10 seconds!
+      this.hideEndTime = Math.max(Date.now() + 1000, this.hideEndTime - 10000);
+      this.io.to(this.code).emit('toast', { text: '⚡ 미션 완료! 숨바꼭질 남은 시간 -10초!', tone: 'good' });
+    } else if (!wasAllDone && nowAllDone) {
       this.io.to(this.code).emit('toast', { text: '✅ 시민 1명이 모든 미션을 완료했습니다! (+1칸)', tone: 'good' });
     }
     this.broadcastTaskProgress();
@@ -454,12 +505,13 @@ class GameRoom {
     const killer = this.players.get(killerId);
     if (!killer || !killer.alive || killer.role !== 'impostor' || killer.inVent || killer.watchingCCTV) return false;
     const now = Date.now();
+    if (this.isHideAndSeek() && now < this.hideStartReleaseAt) return false;
     if (now < killer.killCooldownEnd) return false;
 
     let victim = null;
     if (targetId) {
       const candidate = this.players.get(targetId);
-      if (candidate && candidate.alive && candidate.role !== 'impostor') {
+      if (candidate && candidate.alive && !candidate.inVent && candidate.role !== 'impostor') {
         const d = Math.hypot(candidate.x - killer.x, candidate.z - killer.z);
         if (d <= 3.45 && MAP.hasLineOfSight(killer.x, killer.z, candidate.x, candidate.z, this.lockedDoors)) {
           victim = candidate;
@@ -468,7 +520,7 @@ class GameRoom {
     } else {
       let bestDist = 3.45;
       for (const p of this.players.values()) {
-        if (!p.alive || p.role === 'impostor' || p.id === killer.id) continue;
+        if (!p.alive || p.inVent || p.role === 'impostor' || p.id === killer.id) continue;
         const d = Math.hypot(p.x - killer.x, p.z - killer.z);
         if (d <= bestDist && MAP.hasLineOfSight(killer.x, killer.z, p.x, p.z, this.lockedDoors)) {
           bestDist = d;
@@ -483,7 +535,9 @@ class GameRoom {
     victim.watchingCCTV = false;
     victim.scanning = false;
     this.clearReactorHoldFor(victim.id);
-    killer.killCooldownEnd = now + this.settings.killCooldown * 1000;
+    killer.killCooldownEnd = this.isHideAndSeek()
+      ? (now + 3000)
+      : (now + this.settings.killCooldown * 1000);
 
     // Step killer slightly toward victim (strict collision against walls, diagonal walls, doors & furniture)
     const midX = killer.x + (victim.x - killer.x) * 0.45;
@@ -551,7 +605,15 @@ class GameRoom {
   handleVent(playerId, action, targetVentId = null) {
     if (this.phase !== 'playing') return;
     const p = this.players.get(playerId);
-    if (!p || !p.alive || p.role !== 'impostor') return;
+    if (!p || !p.alive) return;
+
+    const hideMode = this.isHideAndSeek();
+    // Classic: Impostors only. Hide & Seek: Survivors (Crewmates) only (up to 3 hides, 8s max, no switching)!
+    if (hideMode) {
+      if (p.role !== 'crewmate') return;
+    } else {
+      if (p.role !== 'impostor') return;
+    }
 
     if (action === 'toggle') {
       if (p.inVent) {
@@ -561,6 +623,7 @@ class GameRoom {
           p.z = curVent.pos.z;
         }
         p.inVent = null;
+        p.ventExitAt = 0;
         if (curVent) {
           this.io.to(this.code).emit('vent_fx', {
             playerId: p.id,
@@ -572,6 +635,10 @@ class GameRoom {
           });
         }
       } else {
+        if (hideMode && (p.ventUsesLeft || 0) <= 0) {
+          if (!p.isAI) this.io.to(p.id).emit('toast', { text: '벤트 숨기 횟수(3회)를 모두 사용했습니다!', tone: 'warn' });
+          return;
+        }
         let nearest = null;
         let minD = 2.4;
         for (const v of MAP.VENTS) {
@@ -585,6 +652,10 @@ class GameRoom {
           p.inVent = nearest.id;
           p.x = nearest.pos.x;
           p.z = nearest.pos.z;
+          if (hideMode) {
+            p.ventUsesLeft = Math.max(0, (p.ventUsesLeft || 0) - 1);
+            p.ventExitAt = Date.now() + 8000; // Max 8s hide in Hide & Seek!
+          }
           this.io.to(this.code).emit('vent_fx', {
             playerId: p.id,
             ventId: nearest.id,
@@ -595,7 +666,7 @@ class GameRoom {
           });
         }
       }
-    } else if (action === 'switch' && p.inVent) {
+    } else if (action === 'switch' && p.inVent && !hideMode) {
       const curVent = MAP.VENTS.find(v => v.id === p.inVent);
       if (!curVent) return;
       const networkVents = MAP.VENTS.filter(v => v.network === curVent.network);
@@ -614,7 +685,14 @@ class GameRoom {
     }
 
     if (!p.isAI) {
-      this.io.to(p.id).emit('vent_state', { inVent: p.inVent, x: p.x, z: p.z, killCooldownEnd: p.killCooldownEnd });
+      this.io.to(p.id).emit('vent_state', {
+        inVent: p.inVent,
+        x: p.x,
+        z: p.z,
+        killCooldownEnd: p.killCooldownEnd,
+        ventUsesLeft: p.ventUsesLeft ?? 0,
+        ventExitAt: p.ventExitAt || 0
+      });
     }
   }
 
@@ -635,7 +713,7 @@ class GameRoom {
   }
 
   lockDoor(playerId, roomId) {
-    if (this.phase !== 'playing') return false;
+    if (this.phase !== 'playing' || this.isHideAndSeek()) return false;
     const p = this.players.get(playerId);
     // Both living Impostors AND Ghost Impostors can lock doors from the minimap!
     if (!p || p.role !== 'impostor') return false;
@@ -738,7 +816,7 @@ class GameRoom {
   }
 
   triggerSabotage(playerId, type) {
-    if (this.phase !== 'playing') return false;
+    if (this.phase !== 'playing' || this.isHideAndSeek()) return false;
     const p = this.players.get(playerId);
     // Both living Impostors AND Ghost Impostors can trigger major sabotages!
     if (!p || p.role !== 'impostor') return false;
@@ -850,7 +928,7 @@ class GameRoom {
 
   // ================= REPORT, EMERGENCY & NO-TIMER HOST-DRIVEN VOTING =================
   attemptReportOrEmergency(playerId, mode) {
-    if (this.phase !== 'playing') return;
+    if (this.phase !== 'playing' || this.isHideAndSeek()) return;
     const p = this.players.get(playerId);
     if (!p || !p.alive || p.inVent) return;
 
@@ -890,7 +968,7 @@ class GameRoom {
   }
 
   triggerMeeting(callerId, reason, body) {
-    if (this.phase !== 'playing') return;
+    if (this.phase !== 'playing' || this.isHideAndSeek()) return;
     const caller = this.players.get(callerId);
     if (!caller) return;
 
@@ -1124,7 +1202,22 @@ class GameRoom {
     let winner = null;
     let reason = '';
 
-    if (aliveImps.length === 0) {
+    if (this.isHideAndSeek()) {
+      const now = Date.now();
+      if (aliveImps.length === 0) {
+        winner = 'crewmate';
+        reason = '술래가 게임을 떠나 생존자들이 승리했습니다!';
+      } else if (aliveCrew.length === 0) {
+        winner = 'impostor';
+        reason = '술래가 제한 시간 안에 모든 생존자를 찾아냈습니다!';
+      } else if (this.hideEndTime > 0 && now >= this.hideEndTime) {
+        winner = 'crewmate';
+        reason = '제한 시간 종료! 생존자들이 끝까지 살아남았습니다!';
+      } else if (taskProg.crewTotal > 0 && taskProg.crewCompleted >= taskProg.crewTotal) {
+        winner = 'crewmate';
+        reason = '생존자들이 모든 미션을 완료해 탈출했습니다!';
+      }
+    } else if (aliveImps.length === 0) {
       winner = 'crewmate';
       reason = '모든 임포스터를 찾아 추방했습니다!';
     } else if (taskProg.crewTotal > 0 && taskProg.crewCompleted >= taskProg.crewTotal) {
@@ -1217,6 +1310,25 @@ class GameRoom {
         if (p.alive && p.role === 'impostor' && p.inVent && p.killCooldownEnd > now) {
           p.killCooldownEnd += Math.round(dt * 1000);
         }
+        // Hide & Seek: auto-eject survivor from vent after 8s hide limit!
+        if (this.isHideAndSeek() && p.alive && p.role === 'crewmate' && p.inVent && p.ventExitAt && now >= p.ventExitAt) {
+          this.handleVent(p.id, 'toggle');
+        }
+      }
+
+      // Hide & Seek timer: Seeker release, Final Hide (45s), and Survival Victory!
+      if (this.isHideAndSeek() && this.hideEndTime > 0) {
+        if (!this.seekerReleasedAnnounced && now >= this.hideStartReleaseAt) {
+          this.seekerReleasedAnnounced = true;
+          this.io.to(this.code).emit('toast', { text: '🔪 술래 출발!! 모두 도망치세요!', tone: 'danger' });
+        }
+        if (!this.finalHideAnnounced && this.hideEndTime - now <= 45000 && now >= this.hideStartReleaseAt) {
+          this.finalHideAnnounced = true;
+          this.io.to(this.code).emit('toast', { text: '🔥 파이널 하이드 (마지막 45초)! 술래 속도 증가 + 생존자 레이더 발동!', tone: 'danger' });
+        }
+        if (now >= this.hideEndTime) {
+          if (this.checkWinCondition()) return;
+        }
       }
     }
 
@@ -1248,7 +1360,10 @@ class GameRoom {
         players: positions,
         sabotage: this.serializeSabotage(),
         lockedDoors: this.lockedDoors,
-        adminCounts
+        adminCounts,
+        hideState: this.isHideAndSeek()
+          ? { releaseAt: this.hideStartReleaseAt, endTime: this.hideEndTime, finalHide: this.finalHideAnnounced }
+          : null
       });
     }
   }
@@ -1257,8 +1372,8 @@ class GameRoom {
     const viewer = this.players.get(viewerId);
     const isImpostor = viewer && viewer.role === 'impostor';
     const isGhost = viewer && !viewer.alive;
-    // Ghosts CAN see who the Impostor(s) are!
-    const revealAllRoles = this.phase === 'gameover' || isGhost;
+    // Ghosts CAN see who the Impostor(s) are; in Hide & Seek, EVERYONE sees who the Seeker is!
+    const revealAllRoles = this.phase === 'gameover' || isGhost || this.isHideAndSeek();
 
     const players = Array.from(this.players.values()).map(p => ({
       id: p.id,
@@ -1294,6 +1409,11 @@ class GameRoom {
       myKillCooldownEnd: viewer ? viewer.killCooldownEnd : 0,
       myEmergencyUsed: viewer ? viewer.emergencyUsed : false,
       myInVent: viewer ? viewer.inVent : null,
+      myVentUsesLeft: viewer ? (viewer.ventUsesLeft ?? 0) : 0,
+      myVentExitAt: viewer ? (viewer.ventExitAt || 0) : 0,
+      hideState: this.isHideAndSeek()
+        ? { releaseAt: this.hideStartReleaseAt, endTime: this.hideEndTime, finalHide: this.finalHideAnnounced }
+        : null,
       meetingInfo: this.meetingInfo,
       votedIds: Array.from(this.votes.keys()),
       voteResult: this.voteResult,
