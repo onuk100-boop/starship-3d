@@ -1,7 +1,7 @@
 const MAP = require('../shared/mapData');
 const AIBotManager = require('./AIBotManager');
 
-const MAX_PLAYERS = 6;
+const MAX_PLAYERS = 8;
 const BASE_SPEED = 5.0; // meters per second
 
 class GameRoom {

@@ -598,13 +598,13 @@
     radius: 2.8
   };
 
-  // Spawn ring around Cafeteria central booth table (r = 3.15m, clear of central 1.9m booth & 4 outer tables!)
+  // Spawn ring around Cafeteria central booth table (8 players evenly spaced, r = 3.2m, clear of central 1.9m booth & 4 outer tables!)
   const SPAWN_POINTS = [];
-  for (let i = 0; i < 6; i++) {
-    const angle = (i / 6) * Math.PI * 2 - Math.PI / 2;
+  for (let i = 0; i < 8; i++) {
+    const angle = (i / 8) * Math.PI * 2 - Math.PI / 2;
     SPAWN_POINTS.push({
-      x: EMERGENCY_BUTTON.x + Math.cos(angle) * 3.15,
-      z: EMERGENCY_BUTTON.z + Math.sin(angle) * 3.15,
+      x: EMERGENCY_BUTTON.x + Math.cos(angle) * 3.2,
+      z: EMERGENCY_BUTTON.z + Math.sin(angle) * 3.2,
       yaw: Math.atan2(-Math.cos(angle), -Math.sin(angle))
     });
   }

@@ -107,7 +107,7 @@
 
       <div class="logo-badge">🚀 The Skeld 1인칭 3D 멀티플레이어</div>
       <h1 class="game-title">STARSHIP <span>3D</span></h1>
-      <p class="game-sub">모바일 &amp; PC 함께하는 1인칭 어몽어스 (최대 6명 + AI 봇)</p>
+      <p class="game-sub">모바일 &amp; PC 함께하는 1인칭 어몽어스 (최대 8명 + AI 봇)</p>
 
       <div class="form-group">
         <label for="inputNickname">닉네임</label>
@@ -149,7 +149,7 @@
         <!-- Players + AI controls -->
         <div class="panel">
           <div class="panel-head">
-            <h2>참가자 <span id="lobbyPlayerCount">0 / 6</span></h2>
+            <h2>참가자 <span id="lobbyPlayerCount">0 / 8</span></h2>
             <div id="hostAiControls" class="ai-controls hidden">
               <button id="btnAddAI" class="btn small accent">+ AI 추가</button>
               <button id="btnRemoveAI" class="btn small secondary">- AI 제거</button>
@@ -205,7 +205,7 @@
               <span>🔪 임포스터 수</span>
               <select id="setImpostorCount">
                 <option value="1">1명</option>
-                <option value="2">2명 (5~6명일 때)</option>
+                <option value="2">2명 (5~8명일 때)</option>
               </select>
             </div>
             <div class="setting-row">
@@ -598,7 +598,7 @@
 
   <!-- Scripts -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/shared/mapData.js?v=20261225m"></script>
+  <script src="/shared/mapData.js?v=20261225n"></script>
   <script type="module" src="/js/app.js?v=20261225m"></script>
 </body>
 </html>
