@@ -892,11 +892,11 @@ class AIBotManager {
         this.room.triggerSabotage(bot.id, pick(['lights', 'reactor', 'o2']));
       }
     }
-    if (now >= this.room.doorCooldownEnd && now >= brain.nextDoorCheck) {
+    if (now >= brain.nextDoorCheck) {
       brain.nextDoorCheck = now + 18000 + Math.random() * 14000;
       if (Math.random() < 0.3) {
-        const roomIds = Object.keys(MAP.DOOR_ROOMS);
-        this.room.lockDoor(bot.id, pick(roomIds));
+        const readyRooms = Object.keys(MAP.DOOR_ROOMS).filter(rid => now >= (this.room.doorCooldowns?.[rid] || 0));
+        if (readyRooms.length > 0) this.room.lockDoor(bot.id, pick(readyRooms));
       }
     }
   }
@@ -957,7 +957,7 @@ class AIBotManager {
 
         // Smart door lock: isolate victim inside a lockable room before killing!
         const vicRoom = MAP.getRoomAtWorld(bestVictim.x, bestVictim.z);
-        if (MAP.DOOR_ROOMS[vicRoom.id] && now >= this.room.doorCooldownEnd && now >= brain.nextDoorCheck && Math.random() < 0.35) {
+        if (MAP.DOOR_ROOMS[vicRoom.id] && now >= (this.room.doorCooldowns?.[vicRoom.id] || 0) && now >= brain.nextDoorCheck && Math.random() < 0.35) {
           brain.nextDoorCheck = now + 15000;
           this.room.lockDoor(bot.id, vicRoom.id);
         }
@@ -967,7 +967,7 @@ class AIBotManager {
           if (killed) {
             // Try locking room door behind kill to delay discovery
             const killRoom = MAP.getRoomAtWorld(bot.x, bot.z);
-            if (MAP.DOOR_ROOMS[killRoom.id] && now >= this.room.doorCooldownEnd && Math.random() < 0.45) {
+            if (MAP.DOOR_ROOMS[killRoom.id] && now >= (this.room.doorCooldowns?.[killRoom.id] || 0) && Math.random() < 0.45) {
               this.room.lockDoor(bot.id, killRoom.id);
             }
 

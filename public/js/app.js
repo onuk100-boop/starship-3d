@@ -1,6 +1,6 @@
 import { SpaceshipEngine3D } from './engine3d.js?v=20261225m';
-import { PlayerControls } from './controls.js?v=20261225m';
-import { MinimapRenderer } from './minimap.js?v=20261225m';
+import { PlayerControls } from './controls.js?v=20261225p';
+import { MinimapRenderer } from './minimap.js?v=20261225p';
 import { TaskMiniGame } from './tasks.js?v=20261225k';
 import { SoundFX } from './audio.js';
 
@@ -144,7 +144,7 @@ function isInActive3D() {
   if (!$('modalMinimap').classList.contains('hidden')) return false;
   if (!$('modalAdminMap').classList.contains('hidden')) return false;
   if (!$('modalSettings').classList.contains('hidden')) return false;
-  if (!$('modalSabotage').classList.contains('hidden')) return false;
+  // NOTE: #modalSabotage is non-blocking so Impostors can keep walking & turning freely while it is open!
   if (isWatchingCCTV) return false;
   return true;
 }
@@ -893,19 +893,17 @@ bindInstantTap($('btnVentPrev'), () => switchVent(-1));
 bindInstantTap($('btnVentNext'), () => switchVent(1));
 bindInstantTap($('btnVentExit'), () => handleVentAction());
 
-$('btnCloseSabotage').onclick = () => {
+bindInstantTap($('btnCloseSabotage'), () => {
   $('modalSabotage').classList.add('hidden');
-  updateControlsEnabled();
-};
-$('btnSabLights').onclick = () => { triggerSab('lights'); };
-$('btnSabReactor').onclick = () => { triggerSab('reactor'); };
-$('btnSabO2').onclick = () => { triggerSab('o2'); };
+});
+bindInstantTap($('btnSabLights'), () => triggerSab('lights'));
+bindInstantTap($('btnSabReactor'), () => triggerSab('reactor'));
+bindInstantTap($('btnSabO2'), () => triggerSab('o2'));
 
 function triggerSab(type) {
   sound.playClick();
   socket.emit('trigger_sabotage', { type });
   $('modalSabotage').classList.add('hidden');
-  updateControlsEnabled();
 }
 
 // 4-Channel Simultaneous CCTV Monitor (All 4 cameras rendered live in 2x2 grid + HUD buttons hidden!)
@@ -1130,20 +1128,42 @@ function switchVent(dir) {
   }
 }
 
+function getMaxDoorLockEnd() {
+  let maxEnd = 0;
+  for (const exp of Object.values(roomState?.lockedDoors || {})) {
+    if (exp > maxEnd) maxEnd = exp;
+  }
+  return maxEnd;
+}
+
 function openSabotageModal() {
   if (!isInActive3D() || myRole !== 'impostor') return;
+  const panel = $('modalSabotage');
+  // Toggle closed if already open!
+  if (!panel.classList.contains('hidden')) {
+    sound.playClick();
+    panel.classList.add('hidden');
+    return;
+  }
   if (roomState.sabotage) {
     showToast('이미 사보타지가 진행 중입니다!', 'warn');
     return;
   }
-  if (serverNow() < (roomState.sabotageCooldownEnd || 0)) {
-    const left = Math.ceil((roomState.sabotageCooldownEnd - serverNow()) / 1000);
+  const now = serverNow();
+  const doorLockEnd = getMaxDoorLockEnd();
+  if (now < doorLockEnd) {
+    const left = Math.ceil((doorLockEnd - now) / 1000);
+    showToast(`문 잠금 중에는 사보타지를 사용할 수 없습니다! (${left}초 후 가능)`, 'warn');
+    return;
+  }
+  if (now < (roomState.sabotageCooldownEnd || 0)) {
+    const left = Math.ceil((roomState.sabotageCooldownEnd - now) / 1000);
     showToast(`사보타지 쿨타임: ${left}초 남음`, 'warn');
     return;
   }
   sound.playClick();
-  $('modalSabotage').classList.remove('hidden');
-  updateControlsEnabled();
+  // Non-blocking floating panel: do NOT disable controls so Impostor keeps walking smoothly!
+  panel.classList.remove('hidden');
 }
 
 // ================= SOCKET EVENTS =================
@@ -1274,11 +1294,13 @@ socket.on('vent_fx', ({ playerId, ventId, action, color, x, z }) => {
   }
 });
 
-socket.on('doors_update', ({ lockedDoors, doorCooldownEnd, justLockedRoom }) => {
+socket.on('doors_update', ({ lockedDoors, doorCooldowns, justLockedRoom }) => {
   if (!roomState) return;
   roomState.lockedDoors = lockedDoors || {};
-  if (doorCooldownEnd !== undefined) roomState.doorCooldownEnd = doorCooldownEnd;
+  if (doorCooldowns !== undefined) roomState.doorCooldowns = doorCooldowns;
   if (justLockedRoom) {
+    // Auto-close sabotage quick panel if a door just slammed shut (sabotage unavailable while door is locked!)
+    $('modalSabotage').classList.add('hidden');
     sound.playDoorSlam();
     // Immediately push local player cleanly out of the closing doorway if standing inside it!
     if (!myInVent && MAP.ejectFromDoor) {
@@ -1832,7 +1854,7 @@ function gameLoop(now) {
       sabotage: roomState.sabotage,
       sabotageCooldownEnd: roomState.sabotageCooldownEnd || 0,
       lockedDoors: roomState.lockedDoors || {},
-      doorCooldownEnd: roomState.doorCooldownEnd || 0,
+      doorCooldowns: roomState.doorCooldowns || {},
       role: myRole,
       nowMs: srvNow
     };
@@ -1853,15 +1875,28 @@ function gameLoop(now) {
     const body = findReportableBody();
     $('btnReport').classList.toggle('disabled', !body);
 
-    // KILL & VENT buttons
-    if (myRole === 'impostor' && me?.alive) {
-      const cdLeft = Math.max(0, Math.ceil((myKillCooldownEnd - serverNow()) / 1000));
-      const target = findKillableTarget();
-      $('btnKill').classList.toggle('disabled', cdLeft > 0 || !target);
-      $('btnKillLabel').textContent = cdLeft > 0 ? `${cdLeft}초` : '킬';
+    // KILL, VENT & SABOTAGE buttons
+    if (myRole === 'impostor') {
+      const sabCdLeft = Math.max(0, Math.ceil(((roomState.sabotageCooldownEnd || 0) - srvNow) / 1000));
+      const doorLockLeft = Math.max(0, Math.ceil((getMaxDoorLockEnd() - srvNow) / 1000));
+      const sabBlocked = Boolean(roomState.sabotage) || sabCdLeft > 0 || doorLockLeft > 0;
+      $('btnSabotage').classList.toggle('disabled', sabBlocked);
+      const sabLbl = $('btnSabotageLabel');
+      if (sabLbl) {
+        if (doorLockLeft > 0) sabLbl.textContent = `🔒${doorLockLeft}초`;
+        else if (sabCdLeft > 0) sabLbl.textContent = `${sabCdLeft}초`;
+        else sabLbl.textContent = '사보타지';
+      }
 
-      const nearVent = findNearestVent();
-      $('btnVent').classList.toggle('disabled', !myInVent && !nearVent);
+      if (me?.alive) {
+        const cdLeft = Math.max(0, Math.ceil((myKillCooldownEnd - srvNow) / 1000));
+        const target = findKillableTarget();
+        $('btnKill').classList.toggle('disabled', cdLeft > 0 || !target);
+        $('btnKillLabel').textContent = cdLeft > 0 ? `${cdLeft}초` : '킬';
+
+        const nearVent = findNearestVent();
+        $('btnVent').classList.toggle('disabled', !myInVent && !nearVent);
+      }
     }
 
     // Sabotage alert banner

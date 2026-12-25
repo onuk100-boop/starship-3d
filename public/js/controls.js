@@ -68,7 +68,7 @@ export class PlayerControls {
 
   isInteractiveUI(target) {
     if (!target || !target.closest) return false;
-    return Boolean(target.closest('button, input, select, .hud-minimap-wrap, .modal, .full-overlay, .cctv-overlay, .vent-nav-bar'));
+    return Boolean(target.closest('button, input, select, .hud-minimap-wrap, .modal, .sabotage-card, .full-overlay, .cctv-overlay, .vent-nav-bar'));
   }
 
   isInJoystickArea(target, clientX, clientY) {

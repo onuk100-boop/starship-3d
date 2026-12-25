@@ -42,7 +42,7 @@ export class MinimapRenderer {
     sabotage,
     sabotageCooldownEnd = 0,
     lockedDoors = {},
-    doorCooldownEnd = 0,
+    doorCooldowns = {},
     role,
     nowMs = Date.now(),
     adminCounts = null // when non-null, draws Admin Table anonymous room occupancy!
@@ -523,11 +523,16 @@ export class MinimapRenderer {
       }
     }
 
-    // 7. IMPOSTOR INTERACTIVE MINIMAP BUTTONS (Works for BOTH living Impostor & Ghost Impostor, even WITHOUT expanding!)
+    // 7. IMPOSTOR INTERACTIVE MINIMAP BUTTONS (Independent per-room door timers + Sabotage blocked while any door is locked!)
     if (role === 'impostor') {
       const sabCdLeft = Math.max(0, Math.ceil((sabotageCooldownEnd - nowMs) / 1000));
-      const doorCdLeft = Math.max(0, Math.ceil((doorCooldownEnd - nowMs) / 1000));
-      const sabReady = !sabotage && sabCdLeft <= 0;
+      let maxDoorUnlock = 0;
+      for (const exp of Object.values(lockedDoors || {})) {
+        if (exp > maxDoorUnlock) maxDoorUnlock = exp;
+      }
+      const doorLockLeft = Math.max(0, Math.ceil((maxDoorUnlock - nowMs) / 1000));
+      const anyDoorLocked = doorLockLeft > 0;
+      const sabReady = !sabotage && sabCdLeft <= 0 && !anyDoorLocked;
 
       // 7a. 3 Major Sabotage Buttons (💡 Lights, ☢️ Reactor, 🫧 O2)
       const sabR = this.compact ? 13 : 18;
@@ -543,7 +548,10 @@ export class MinimapRenderer {
         ctx.stroke();
 
         ctx.fillStyle = '#fff';
-        if (!sabReady && !isActive && sabCdLeft > 0) {
+        if (!sabReady && !isActive && anyDoorLocked) {
+          ctx.font = this.compact ? '900 9.5px sans-serif' : '900 12px sans-serif';
+          ctx.fillText(`🔒${doorLockLeft}`, p.x, p.y + 0.5);
+        } else if (!sabReady && !isActive && sabCdLeft > 0) {
           ctx.font = this.compact ? '900 10px sans-serif' : '900 13px sans-serif';
           ctx.fillText(`${sabCdLeft}`, p.x, p.y + 0.5);
         } else {
@@ -553,7 +561,7 @@ export class MinimapRenderer {
         this.hitTargets.push({ kind: 'sabotage', id: sDef.id, x: p.x, y: p.y, r: sabR });
       }
 
-      // 7b. 7 Lockable Room Door Buttons (🚪)
+      // 7b. 7 Lockable Room Door Buttons (🚪) — EACH ROOM HAS ITS OWN INDEPENDENT TIMER!
       const doorR = this.compact ? 11.5 : 15;
       for (const dDef of Object.values(MAP.DOOR_ROOMS)) {
         const p = worldToMap(dDef.iconPos.x, dDef.iconPos.z);
@@ -563,8 +571,9 @@ export class MinimapRenderer {
         const by = p.y + dy;
 
         const lockLeft = Math.max(0, Math.ceil(((lockedDoors?.[dDef.id] || 0) - nowMs) / 1000));
+        const roomCdLeft = Math.max(0, Math.ceil(((doorCooldowns?.[dDef.id] || 0) - nowMs) / 1000));
         const isLocked = lockLeft > 0;
-        const ready = !isLocked && doorCdLeft <= 0;
+        const ready = !isLocked && roomCdLeft <= 0;
 
         ctx.fillStyle = isLocked ? '#b91c1c' : (ready ? 'rgba(234, 88, 12, 0.92)' : 'rgba(30, 41, 59, 0.85)');
         ctx.strokeStyle = isLocked ? '#fca5a5' : (ready ? '#fed7aa' : '#64748b');
@@ -576,11 +585,11 @@ export class MinimapRenderer {
 
         ctx.fillStyle = '#fff';
         if (isLocked) {
-          ctx.font = this.compact ? '900 10px sans-serif' : '900 12px sans-serif';
+          ctx.font = this.compact ? '900 9.5px sans-serif' : '900 12px sans-serif';
           ctx.fillText(`🔒${lockLeft}`, bx, by + 0.5);
-        } else if (doorCdLeft > 0) {
+        } else if (roomCdLeft > 0) {
           ctx.font = this.compact ? '900 10px sans-serif' : '900 12px sans-serif';
-          ctx.fillText(`${doorCdLeft}`, bx, by + 0.5);
+          ctx.fillText(`${roomCdLeft}`, bx, by + 0.5);
         } else {
           ctx.font = this.compact ? '12px sans-serif' : '15px sans-serif';
           ctx.fillText('🚪', bx, by + 1);

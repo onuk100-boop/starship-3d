@@ -9,7 +9,7 @@
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
   <link rel="manifest" href="/manifest.json" />
   <title>STARSHIP 3D - 1인칭 어몽어스 (The Skeld)</title>
-  <link rel="stylesheet" href="/css/style.css?v=20261225o" />
+  <link rel="stylesheet" href="/css/style.css?v=20261225p" />
 </head>
 <body>
   <!-- Toast notification -->
@@ -312,7 +312,7 @@
 
     <!-- Bottom-Right: Action Buttons -->
     <div class="action-buttons">
-      <button id="btnSabotage" class="act-btn sabotage hidden">⚡<span>사보타지</span></button>
+      <button id="btnSabotage" class="act-btn sabotage hidden">⚡<span id="btnSabotageLabel">사보타지</span></button>
       <button id="btnVent" class="act-btn vent hidden">🕳️<span>벤트</span></button>
       <button id="btnKill" class="act-btn kill hidden">🔪<span id="btnKillLabel">킬</span></button>
       <button id="btnReport" class="act-btn report disabled">📢<span>신고</span></button>
@@ -523,18 +523,17 @@
     </div>
   </div>
 
-  <!-- Impostor Sabotage Picker Modal (3 Authentic Skeld Sabotages!) -->
-  <div id="modalSabotage" class="modal hidden">
-    <div class="modal-card">
+  <!-- Impostor Non-Blocking Floating Sabotage Panel (Walk freely while open!) -->
+  <div id="modalSabotage" class="sabotage-panel-float hidden">
+    <div class="sabotage-card">
       <div class="modal-head">
-        <h3>⚡ 사보타지 발동</h3>
-        <button id="btnCloseSabotage" class="btn small secondary">닫기</button>
+        <h3>⚡ 사보타지 (이동 가능)</h3>
+        <button id="btnCloseSabotage" class="btn small secondary">✕</button>
       </div>
-      <p class="task-hint">발동할 원작 Skeld 방해 공작을 선택하세요!</p>
       <div class="sabotage-choices">
-        <button id="btnSabLights" class="btn danger full big">💡 정전 (전기실 1곳 수리 · 시야 차단)</button>
-        <button id="btnSabReactor" class="btn danger full big">☢️ 원자로 융해 (원자로 상·하단 2곳 동시 · 45초)</button>
-        <button id="btnSabO2" class="btn danger full big">🫧 산소 고갈 (산소실 + 관리실 2곳 수리 · 45초)</button>
+        <button id="btnSabLights" class="btn danger full">💡 정전 (전기실 · 시야 차단)</button>
+        <button id="btnSabReactor" class="btn danger full">☢️ 원자로 융해 (상·하단 2곳 · 45초)</button>
+        <button id="btnSabO2" class="btn danger full">🫧 산소 고갈 (산소·관리실 · 45초)</button>
       </div>
     </div>
   </div>
@@ -599,6 +598,6 @@
   <!-- Scripts -->
   <script src="/socket.io/socket.io.js"></script>
   <script src="/shared/mapData.js?v=20261225n"></script>
-  <script type="module" src="/js/app.js?v=20261225m"></script>
+  <script type="module" src="/js/app.js?v=20261225p"></script>
 </body>
 </html>

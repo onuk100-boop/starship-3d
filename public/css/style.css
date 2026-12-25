@@ -835,7 +835,32 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 .keypad-display { font-size: 26px; font-weight: 900; letter-spacing: 6px; text-align: center; background: #020617; padding: 10px; border-radius: 10px; color: #4ade80; }
 .keypad-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .kp-btn { padding: 14px; font-size: 20px; font-weight: 800; border-radius: 10px; border: 1px solid #475569; background: #1e293b; color: #fff; cursor: pointer; }
-.sabotage-choices { display: flex; flex-direction: column; gap: 10px; }
+.sabotage-choices { display: flex; flex-direction: column; gap: 7px; }
+
+/* Non-Blocking Floating Sabotage Panel (Allows walking & camera look while open!) */
+.sabotage-panel-float {
+  position: fixed;
+  top: max(54px, env(safe-area-inset-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 44;
+  pointer-events: none;
+}
+.sabotage-card {
+  pointer-events: auto;
+  width: min(82vw, 310px);
+  background: rgba(15, 23, 42, 0.9);
+  border: 1.5px solid rgba(239, 68, 68, 0.85);
+  border-radius: 14px;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  touch-action: none;
+}
+.sabotage-card .modal-head h3 { font-size: 14px; color: #fca5a5; }
+.sabotage-card .btn { padding: 8px 10px; font-size: 12.5px; border-radius: 10px; }
 
 .reactor-hand-box {
   background: rgba(22, 101, 52, 0.35);

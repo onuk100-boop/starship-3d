@@ -30,7 +30,7 @@ class GameRoom {
     this.soloHoldSince = 0;
     this.sabotageCooldownEnd = 0;
     this.lockedDoors = {}; // roomId -> unlockTimestampMs (10s lock!)
-    this.doorCooldownEnd = 0; // 10s cooldown between door locks!
+    this.doorCooldowns = {}; // roomId -> independent cooldownEndTimestampMs per room!
     this.emergencyCooldownEnd = 0;
 
     this.meetingInfo = null;
@@ -295,7 +295,10 @@ class GameRoom {
     this.sabotage = null;
     this.clearAllReactorHolds();
     this.lockedDoors = {};
-    this.doorCooldownEnd = now + 10000;
+    this.doorCooldowns = {};
+    for (const rid of Object.keys(MAP.DOOR_ROOMS)) {
+      this.doorCooldowns[rid] = now + 10000;
+    }
     this.sabotageCooldownEnd = now + 15000;
     this.emergencyCooldownEnd = now + 15000;
     this.chatLog = [];
@@ -360,6 +363,7 @@ class GameRoom {
     this.sabotage = null;
     this.clearAllReactorHolds();
     this.lockedDoors = {};
+    this.doorCooldowns = {};
     this.meetingInfo = null;
     this.voteResult = null;
     this.gameOverInfo = null;
@@ -622,6 +626,14 @@ class GameRoom {
     p.scanning = Boolean(active && this.settings.visualTasks);
   }
 
+  getMaxDoorUnlockTime(now = Date.now()) {
+    let maxEnd = 0;
+    for (const unlockAt of Object.values(this.lockedDoors)) {
+      if (unlockAt > now && unlockAt > maxEnd) maxEnd = unlockAt;
+    }
+    return maxEnd;
+  }
+
   lockDoor(playerId, roomId) {
     if (this.phase !== 'playing') return false;
     const p = this.players.get(playerId);
@@ -630,17 +642,20 @@ class GameRoom {
     if (!MAP.DOOR_ROOMS[roomId]) return false;
 
     const now = Date.now();
-    if (now < this.doorCooldownEnd) {
-      const left = Math.ceil((this.doorCooldownEnd - now) / 1000);
-      if (!p.isAI) this.io.to(p.id).emit('toast', { text: `문 잠그기 쿨타임: ${left}초 남음`, tone: 'warn' });
-      return false;
-    }
     if (this.lockedDoors[roomId] && this.lockedDoors[roomId] > now) {
       return false;
     }
+    const roomCdEnd = this.doorCooldowns[roomId] || 0;
+    if (now < roomCdEnd) {
+      const left = Math.ceil((roomCdEnd - now) / 1000);
+      if (!p.isAI) {
+        this.io.to(p.id).emit('toast', { text: `${MAP.DOOR_ROOMS[roomId].name} 문 쿨타임: ${left}초 남음`, tone: 'warn' });
+      }
+      return false;
+    }
 
-    this.lockedDoors[roomId] = now + 10000; // Locked for 10 seconds!
-    this.doorCooldownEnd = now + 10000;     // 10s cooldown before locking another room!
+    this.lockedDoors[roomId] = now + 10000;   // This room's doors lock for 10 seconds!
+    this.doorCooldowns[roomId] = now + 30000; // Independent per-room 30s timer (10s locked + 20s cooldown, authentic Skeld!)
 
     // Safely push any player/AI currently standing inside the closing doorway out to the nearest open side!
     for (const pl of this.players.values()) {
@@ -654,7 +669,7 @@ class GameRoom {
 
     this.io.to(this.code).emit('doors_update', {
       lockedDoors: this.lockedDoors,
-      doorCooldownEnd: this.doorCooldownEnd,
+      doorCooldowns: this.doorCooldowns,
       justLockedRoom: roomId
     });
     return true;
@@ -724,6 +739,15 @@ class GameRoom {
     if (!p || p.role !== 'impostor') return false;
     if (this.sabotage) return false;
     const now = Date.now();
+    // Cannot trigger Sabotage while ANY door lock is currently active!
+    const doorUnlockAt = this.getMaxDoorUnlockTime(now);
+    if (doorUnlockAt > now) {
+      const left = Math.ceil((doorUnlockAt - now) / 1000);
+      if (!p.isAI) {
+        this.io.to(p.id).emit('toast', { text: `문 잠금 중에는 사보타지를 사용할 수 없습니다! (${left}초 후 가능)`, tone: 'warn' });
+      }
+      return false;
+    }
     if (now < this.sabotageCooldownEnd) {
       const left = Math.ceil((this.sabotageCooldownEnd - now) / 1000);
       if (!p.isAI) this.io.to(p.id).emit('toast', { text: `사보타지 쿨타임: ${left}초 남음`, tone: 'warn' });
@@ -1030,8 +1054,11 @@ class GameRoom {
       this.phase = 'playing';
       this.emergencyCooldownEnd = now + 15000;
       this.sabotageCooldownEnd = now + 15000;
-      this.doorCooldownEnd = now + 10000;
       this.lockedDoors = {};
+      this.doorCooldowns = {};
+      for (const rid of Object.keys(MAP.DOOR_ROOMS)) {
+        this.doorCooldowns[rid] = now + 10000;
+      }
       for (const p of this.players.values()) {
         if (p.role === 'impostor') {
           p.killCooldownEnd = now + this.settings.killCooldown * 1000;
@@ -1171,7 +1198,7 @@ class GameRoom {
       if (doorsChanged) {
         this.io.to(this.code).emit('doors_update', {
           lockedDoors: this.lockedDoors,
-          doorCooldownEnd: this.doorCooldownEnd
+          doorCooldowns: this.doorCooldowns
         });
       }
       for (const p of this.players.values()) {
@@ -1248,7 +1275,7 @@ class GameRoom {
       sabotage: this.serializeSabotage(),
       sabotageCooldownEnd: this.sabotageCooldownEnd,
       lockedDoors: this.lockedDoors,
-      doorCooldownEnd: this.doorCooldownEnd,
+      doorCooldowns: this.doorCooldowns,
       emergencyCooldownEnd: this.emergencyCooldownEnd,
       taskProgress: this.getTaskProgress(),
       myTasks: viewer ? viewer.tasks : [],
