@@ -6,6 +6,8 @@ export class SoundFX {
     this.ctx = null;
     this.muted = false;
     this.lastStepTime = 0;
+    this.jawsNextAt = 0;
+    this.jawsStep = 0;
   }
 
   unlock() {
@@ -93,6 +95,87 @@ export class SoundFX {
     const vol = Math.min(0.24, 0.08 + intensity * 0.15);
     this.tone(72, 0.11, 'sine', vol, 40, 0);
     this.tone(60, 0.14, 'sine', vol * 0.85, 34, 0.13);
+  }
+
+  // Procedural Bowed Contrabass/Cello Note for Jaws-style Rising Chase BGM (works clearly on mobile & PC!)
+  playJawsBassNote(freq, dur, vol, cutoff = 360) {
+    if (this.muted || !this.ctx) return;
+    const now = this.ctx.currentTime;
+
+    const filter = this.ctx.createBiquadFilter();
+    filter.type = 'lowpass';
+    filter.frequency.setValueAtTime(cutoff * 1.45, now);
+    filter.frequency.exponentialRampToValueAtTime(Math.max(120, cutoff * 0.55), now + dur);
+    filter.Q.value = 2.2;
+
+    const gain = this.ctx.createGain();
+    gain.gain.setValueAtTime(0.001, now);
+    gain.gain.linearRampToValueAtTime(vol, now + 0.022);
+    gain.gain.setValueAtTime(vol * 0.88, now + dur * 0.65);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+    // Layer fundamental (E2/F2 audible on phone speakers) + deep cello sub-octave + gritty bow harmonic
+    const oscMain = this.ctx.createOscillator();
+    oscMain.type = 'sawtooth';
+    oscMain.frequency.setValueAtTime(freq, now);
+
+    const oscSub = this.ctx.createOscillator();
+    oscSub.type = 'triangle';
+    oscSub.frequency.setValueAtTime(freq * 0.5, now);
+
+    const subGain = this.ctx.createGain();
+    subGain.gain.value = 0.7;
+
+    oscMain.connect(filter);
+    oscSub.connect(subGain);
+    subGain.connect(filter);
+    filter.connect(gain);
+    gain.connect(this.ctx.destination);
+
+    oscMain.start(now);
+    oscSub.start(now);
+    oscMain.stop(now + dur + 0.03);
+    oscSub.stop(now + dur + 0.03);
+  }
+
+  // Jaws-style Semitone Chase Ostinato ("두-둠... 두-둠... 두둠두둠두둠!!") that accelerates as Seeker gets closer!
+  tickJawsBGM(intensity, nowMs) {
+    if (this.muted) return;
+    this.unlock();
+    if (!this.ctx) return;
+    if (nowMs < this.jawsNextAt) return;
+
+    const clamped = Math.max(0, Math.min(1, intensity));
+    const isSecond = (this.jawsStep % 2) === 1;
+    // Iconic E2 (82.41Hz) -> F2 (87.31Hz) half-step suspense ostinato!
+    const freq = isSecond ? 87.31 : 82.41;
+
+    // Tempo accelerates dramatically from creeping dread to frantic chase!
+    const shortGap = Math.round(390 - clamped * 260); // 390ms far -> 130ms right behind you!
+    const longGap = clamped > 0.72
+      ? shortGap // Continuous frantic "두둠두둠두둠!" when Seeker is right on top of you!
+      : Math.round(860 - clamped * 680); // 860ms ominous pause far -> 180ms tense!
+
+    const dur = Math.min(0.36, (isSecond ? longGap : shortGap) * 0.00085 + 0.06);
+    const vol = 0.11 + clamped * 0.19 + (isSecond ? 0.03 : 0);
+    const cutoff = 260 + clamped * 520;
+
+    this.playJawsBassNote(freq, dur, vol, cutoff);
+
+    // High suspense orchestral dissonant stab when Seeker is super close (> 0.68)!
+    if (clamped > 0.68 && (this.jawsStep % 4 === 1)) {
+      const stabVol = (clamped - 0.65) * 0.16;
+      this.tone(329.63, 0.14, 'sawtooth', stabVol, 318, 0); // E4
+      this.tone(349.23, 0.14, 'sawtooth', stabVol, 340, 0); // F4 minor-2nd clash!
+    }
+
+    this.jawsNextAt = nowMs + (isSecond ? longGap : shortGap);
+    this.jawsStep++;
+  }
+
+  resetJawsBGM() {
+    this.jawsStep = 0;
+    this.jawsNextAt = 0;
   }
 
   playRoleReveal(isImpostor) {

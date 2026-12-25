@@ -2,7 +2,7 @@ import { SpaceshipEngine3D } from './engine3d.js?v=20261225r';
 import { PlayerControls } from './controls.js?v=20261225p';
 import { MinimapRenderer } from './minimap.js?v=20261225r';
 import { TaskMiniGame } from './tasks.js?v=20261225q';
-import { SoundFX } from './audio.js?v=20261225r';
+import { SoundFX } from './audio.js?v=20261225s';
 
 const MAP = window.MAP_DATA;
 const socket = io({ reconnection: true, reconnectionDelay: 800 });
@@ -766,8 +766,9 @@ document.addEventListener('fullscreenchange', updateFullscreenButton);
 document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
 window.addEventListener('orientationchange', () => setTimeout(() => engine.onResize(), 180));
 
-// Auto-enter fullscreen on first touch during gameplay (Android Chrome / Samsung Internet / etc.)
+// Auto-enter fullscreen & unlock mobile Web Audio on first touch during gameplay!
 $('screenGame').addEventListener('touchstart', () => {
+  sound.unlock();
   if (!autoFsTried && roomState && roomState.phase === 'playing' && !isFullscreenActive()) {
     autoFsTried = true;
     enterFullscreen();
@@ -2052,32 +2053,32 @@ function gameLoop(now) {
         hideBanner.className = 'hide-timer-banner' + (hideState.finalHide ? ' final-hide' : '');
       }
 
-      // Heartbeat Proximity Danger Indicator for living Survivors!
+      // Jaws-style Rising Chase BGM + Red Proximity Danger Vignette for living Survivors!
       if (myRole === 'crewmate' && me?.alive && srvNow >= hideState.releaseAt) {
         const seeker = roomState.players.find(p => p.alive && p.role === 'impostor');
         const distSeeker = seeker ? Math.hypot(seeker.x - myPos.x, seeker.z - myPos.z) : 999;
-        if (distSeeker < 15.0) {
-          const intensity = Math.max(0, Math.min(1, 1 - (distSeeker - 2.5) / 12.5));
-          const pulse = 0.55 + 0.45 * Math.sin(now * (0.008 + intensity * 0.016));
+        if (distSeeker < 16.5) {
+          const intensity = Math.max(0, Math.min(1, 1 - (distSeeker - 2.5) / 14.0));
+          const pulse = 0.55 + 0.45 * Math.sin(now * (0.008 + intensity * 0.018));
           dangerVig.style.opacity = String((0.15 + intensity * 0.72) * pulse);
           dangerVig.classList.remove('hidden');
-          dangerMeter.textContent = distSeeker < 6.5 ? '💓 술래 코앞!! 도망치세요!!' : '💓 술래가 가까워지고 있습니다!';
+          dangerMeter.textContent = distSeeker < 6.5 ? '🦈 술래 코앞!! 도망치세요!!' : '🦈 술래가 가까워지고 있습니다!';
           dangerMeter.classList.remove('hidden');
 
-          const beatInterval = 980 - intensity * 620; // 980ms far -> 360ms right behind you!
-          if (now - lastHeartbeatAt >= beatInterval) {
-            lastHeartbeatAt = now;
-            sound.playHeartbeat(intensity);
-          }
+          // Play accelerating Jaws-style rising tension BGM ("두-둠... 두-둠... 두둠두둠!!")
+          sound.tickJawsBGM(intensity, now);
         } else {
+          sound.resetJawsBGM();
           dangerVig.classList.add('hidden');
           dangerMeter.classList.add('hidden');
         }
       } else {
+        sound.resetJawsBGM();
         dangerVig.classList.add('hidden');
         dangerMeter.classList.add('hidden');
       }
     } else {
+      sound.resetJawsBGM();
       hideBanner.classList.add('hidden');
       dangerMeter.classList.add('hidden');
       dangerVig.classList.add('hidden');
