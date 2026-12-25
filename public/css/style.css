@@ -22,12 +22,14 @@ html, body {
   padding: 0;
   width: 100%;
   height: 100%;
+  height: 100dvh;
   background: var(--bg);
   color: var(--text);
   font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", "Malgun Gothic", sans-serif;
   overflow: hidden;
   user-select: none;
   -webkit-user-select: none;
+  overscroll-behavior: none;
 }
 
 input, select, button { font-family: inherit; }
@@ -435,73 +437,80 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 }
 .pc-hint { background: rgba(15, 23, 42, 0.72); padding: 4px 12px; border-radius: 999px; font-size: 11px; color: #cbd5e1; }
 
-/* Top-Right Larger Always-Visible Interactive Minimap + Settings */
+/* Top-Right Compact Interactive Minimap + Fullscreen & Settings */
 .hud-top-right {
   position: fixed;
-  top: max(10px, env(safe-area-inset-top));
-  right: max(10px, env(safe-area-inset-right));
+  top: max(8px, env(safe-area-inset-top));
+  right: max(8px, env(safe-area-inset-right));
   z-index: 32;
   display: flex;
   flex-direction: column;
   align-items: flex-end;
-  gap: 6px;
+  gap: 5px;
   pointer-events: none;
 }
 .hud-top-right > * { pointer-events: auto; }
 .hud-minimap-wrap {
   position: relative;
-  width: 280px;
-  height: 202px;
+  width: 210px;
+  height: 152px;
   background: rgba(7, 13, 26, 0.9);
   border: 2px solid rgba(56, 189, 248, 0.65);
-  border-radius: 14px;
+  border-radius: 12px;
   overflow: hidden;
   cursor: pointer;
-  box-shadow: 0 10px 26px rgba(0,0,0,0.55);
-  touch-action: manipulation;
+  box-shadow: 0 8px 22px rgba(0,0,0,0.55);
+  touch-action: none;
 }
 #hudMiniMapCanvas {
   width: 100%;
   height: 100%;
   display: block;
+  touch-action: none;
 }
 .minimap-expand-btn {
   position: absolute;
-  bottom: 5px;
-  right: 6px;
-  background: rgba(15, 23, 42, 0.9);
+  bottom: 4px;
+  right: 4px;
+  background: rgba(15, 23, 42, 0.92);
   border: 1px solid rgba(56, 189, 248, 0.6);
   color: #bae6fd;
   font-size: 11px;
   font-weight: 800;
-  padding: 3px 8px;
-  border-radius: 8px;
+  padding: 2px 6px;
+  border-radius: 7px;
   cursor: pointer;
+}
+
+.hud-right-tools {
+  display: flex;
+  align-items: center;
+  gap: 5px;
 }
 
 .hud-icon-btn {
   background: rgba(15, 23, 42, 0.84);
   border: 1px solid rgba(148,163,184,0.35);
   color: #fff;
-  border-radius: 10px;
-  padding: 5px 10px;
+  border-radius: 9px;
+  padding: 4px 8px;
   display: flex;
   align-items: center;
-  gap: 5px;
-  font-size: 14px;
+  gap: 4px;
+  font-size: 13px;
   cursor: pointer;
 }
-.hud-icon-btn span { font-size: 12px; font-weight: 700; }
+.hud-icon-btn span { font-size: 11px; font-weight: 700; }
 
 /* Virtual Joystick */
-.joystick-zone { position: fixed; bottom: max(22px, env(safe-area-inset-bottom)); left: max(22px, env(safe-area-inset-left)); z-index: 35; touch-action: none; }
+.joystick-zone { position: fixed; bottom: max(16px, env(safe-area-inset-bottom)); left: max(16px, env(safe-area-inset-left)); z-index: 35; touch-action: none; }
 .joystick-base {
-  width: 126px; height: 126px; border-radius: 50%;
-  background: rgba(15, 23, 42, 0.5); border: 2px solid rgba(255,255,255,0.3);
+  width: 116px; height: 116px; border-radius: 50%;
+  background: rgba(15, 23, 42, 0.48); border: 2px solid rgba(255,255,255,0.28);
   display: flex; align-items: center; justify-content: center; touch-action: none;
 }
 .joystick-knob {
-  width: 54px; height: 54px; border-radius: 50%;
+  width: 48px; height: 48px; border-radius: 50%;
   background: rgba(56, 189, 248, 0.78); border: 2px solid #fff; pointer-events: none;
   box-shadow: 0 4px 12px rgba(0,0,0,0.4);
 }
@@ -509,24 +518,25 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 /* Action Buttons (pointer-events:none on grid container so gaps never block mobile touch look!) */
 .action-buttons {
   position: fixed;
-  bottom: max(18px, env(safe-area-inset-bottom));
-  right: max(18px, env(safe-area-inset-right));
+  bottom: max(14px, env(safe-area-inset-bottom));
+  right: max(14px, env(safe-area-inset-right));
   z-index: 35;
   display: grid;
-  grid-template-columns: repeat(2, 74px);
-  gap: 10px;
+  grid-template-columns: repeat(2, 62px);
+  gap: 8px;
   justify-items: end;
   pointer-events: none;
 }
 .action-buttons > * { pointer-events: auto; }
 .act-btn {
-  width: 74px; height: 74px; border-radius: 50%;
-  border: 3px solid rgba(255,255,255,0.78); color: #fff;
-  font-size: 22px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center;
-  cursor: pointer; box-shadow: 0 6px 18px rgba(0,0,0,0.45);
+  width: 62px; height: 62px; border-radius: 50%;
+  border: 2.5px solid rgba(255,255,255,0.78); color: #fff;
+  font-size: 19px; font-weight: 800; display: flex; flex-direction: column; align-items: center; justify-content: center;
+  cursor: pointer; box-shadow: 0 5px 14px rgba(0,0,0,0.45);
   transition: transform 0.08s ease, opacity 0.15s ease;
+  touch-action: none;
 }
-.act-btn span { font-size: 11px; margin-top: 2px; }
+.act-btn span { font-size: 10px; margin-top: 1px; line-height: 1; }
 .act-btn:active { transform: scale(0.92); }
 .act-btn.disabled { opacity: 0.32; border-color: rgba(255,255,255,0.22); }
 .act-btn.use { background: rgba(14, 165, 233, 0.92); }
@@ -535,6 +545,20 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
 .act-btn.kill { background: rgba(220, 38, 38, 0.94); }
 .act-btn.vent { background: rgba(99, 102, 241, 0.92); }
 .act-btn.sabotage { background: rgba(185, 28, 28, 0.88); }
+
+/* Clean HUD Hiding when inside Vent or watching 4-Cam CCTV! */
+#screenGame.in-vent .action-buttons,
+#screenGame.in-vent #joystickZone,
+#screenGame.in-vent #crosshair {
+  display: none !important;
+}
+#screenGame.in-cctv .action-buttons,
+#screenGame.in-cctv #joystickZone,
+#screenGame.in-cctv .hud-top-left,
+#screenGame.in-cctv .hud-top-right,
+#screenGame.in-cctv #crosshair {
+  display: none !important;
+}
 
 .vent-nav-bar {
   position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); z-index: 45;
@@ -595,18 +619,77 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
   100% { opacity: 0; }
 }
 
-/* CCTV Overlay */
+/* 4-Channel Simultaneous CCTV Quad Monitor Overlay */
 .cctv-overlay {
-  position: fixed; inset: 0; z-index: 50; pointer-events: none;
-  border: 6px solid rgba(99, 102, 241, 0.6);
-  display: flex; flex-direction: column; justify-content: space-between; padding: 16px;
+  position: fixed;
+  inset: 0;
+  z-index: 50;
+  pointer-events: none;
 }
-.cctv-top, .cctv-controls {
-  pointer-events: auto; display: flex; align-items: center; justify-content: space-between; gap: 8px;
-  background: rgba(15, 23, 42, 0.86); padding: 10px 14px; border-radius: 12px; flex-wrap: wrap;
+.cctv-grid-4 {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  grid-template-rows: 1fr 1fr;
+  pointer-events: none;
 }
-.rec-dot { color: #ef4444; font-weight: 900; }
-.cctv-controls { justify-content: center; }
+.cctv-cell {
+  position: relative;
+  border: 3px solid #1e293b;
+  box-shadow: inset 0 0 28px rgba(0, 0, 0, 0.55);
+  background: repeating-linear-gradient(
+    to bottom,
+    rgba(255, 255, 255, 0.025) 0px,
+    rgba(255, 255, 255, 0.025) 1px,
+    transparent 1px,
+    transparent 4px
+  );
+}
+.cctv-cell-label {
+  position: absolute;
+  top: 8px;
+  left: 8px;
+  background: rgba(2, 6, 23, 0.78);
+  border: 1px solid rgba(148, 163, 184, 0.35);
+  color: #e2e8f0;
+  font-size: 11px;
+  font-weight: 800;
+  padding: 3px 8px;
+  border-radius: 6px;
+  letter-spacing: 0.3px;
+}
+.cctv-floating-bar {
+  position: fixed;
+  bottom: max(10px, env(safe-area-inset-bottom));
+  left: 50%;
+  transform: translateX(-50%);
+  pointer-events: auto;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  background: rgba(15, 23, 42, 0.92);
+  border: 1.5px solid rgba(99, 102, 241, 0.75);
+  padding: 6px 12px;
+  border-radius: 12px;
+  box-shadow: 0 8px 24px rgba(0,0,0,0.6);
+}
+.cctv-live-title {
+  font-size: 12px;
+  font-weight: 800;
+  color: #c7d2fe;
+  white-space: nowrap;
+}
+.rec-dot {
+  color: #ef4444;
+  font-weight: 900;
+  margin-right: 4px;
+  animation: recBlink 1s infinite steps(2);
+}
+@keyframes recBlink {
+  0% { opacity: 1; }
+  50% { opacity: 0.2; }
+}
 
 /* ================= MODALS & OVERLAYS ================= */
 .modal, .full-overlay {
@@ -840,14 +923,50 @@ input[type="text"]:disabled, input[type="password"]:disabled { opacity: 0.5; cur
   border: 1px solid #ef4444; padding: 8px 14px; border-radius: 999px; font-weight: 800;
 }
 
-/* Mobile Responsive */
+/* Mobile Portrait & Landscape Responsive Optimization (catches horizontal phones too!) */
+@media (max-width: 960px), (max-height: 540px) {
+  .hud-top-left { max-width: 152px; gap: 4px; }
+  .task-bar-box { padding: 5px 8px; }
+  .task-bar-label { font-size: 10px; margin-bottom: 4px; }
+  .task-segments { height: 10px; gap: 3px; }
+  .role-pill, .mini-pill-btn { padding: 3px 8px; font-size: 10.5px; }
+  .task-list { padding: 6px 8px; font-size: 10.5px; gap: 3px; }
+
+  .hud-minimap-wrap { width: min(34vw, 158px); height: min(24.5vw, 114px); border-radius: 10px; }
+  .minimap-expand-btn { font-size: 10px; padding: 1px 5px; }
+  .hud-icon-btn { padding: 3px 7px; font-size: 12px; }
+  .hud-icon-btn span { font-size: 10px; }
+
+  .action-buttons {
+    bottom: max(10px, env(safe-area-inset-bottom));
+    right: max(10px, env(safe-area-inset-right));
+    grid-template-columns: repeat(2, 48px);
+    gap: 6px;
+  }
+  .act-btn { width: 48px; height: 48px; font-size: 16px; border-width: 2px; }
+  .act-btn span { font-size: 9px; margin-top: 1px; }
+
+  .joystick-zone { bottom: max(12px, env(safe-area-inset-bottom)); left: max(12px, env(safe-area-inset-left)); }
+  .joystick-base { width: 96px; height: 96px; }
+  .joystick-knob { width: 40px; height: 40px; }
+
+  .vent-nav-bar { bottom: max(10px, env(safe-area-inset-bottom)); padding: 6px 10px; gap: 6px; }
+  .vent-nav-bar .btn { padding: 6px 10px; font-size: 12px; }
+  .vent-label { font-size: 12px; padding: 0 4px; }
+  .vent-peek-badge { bottom: 62px; font-size: 10.5px; padding: 4px 10px; }
+  .cctv-cell-label { font-size: 9.5px; padding: 2px 6px; top: 5px; left: 5px; }
+}
+
 @media (max-width: 720px) {
   .meeting-body { grid-template-columns: 1fr; }
   .vote-list { grid-template-columns: 1fr; }
-  .hud-top-left { max-width: 158px; }
-  .hud-minimap-wrap { width: min(47vw, 224px); height: min(34vw, 162px); }
-  .action-buttons { grid-template-columns: repeat(2, 64px); gap: 8px; }
-  .act-btn { width: 64px; height: 64px; font-size: 19px; }
-  .joystick-base { width: 112px; height: 112px; }
-  .joystick-knob { width: 48px; height: 48px; }
+}
+
+@media (max-height: 430px) {
+  .hud-minimap-wrap { width: 142px; height: 102px; }
+  .action-buttons { grid-template-columns: repeat(2, 44px); gap: 5px; }
+  .act-btn { width: 44px; height: 44px; font-size: 15px; }
+  .act-btn span { font-size: 8.5px; }
+  .joystick-base { width: 88px; height: 88px; }
+  .joystick-knob { width: 36px; height: 36px; }
 }

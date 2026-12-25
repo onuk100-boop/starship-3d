@@ -1,6 +1,6 @@
-import { SpaceshipEngine3D } from './engine3d.js?v=20261225j';
-import { PlayerControls } from './controls.js';
-import { MinimapRenderer } from './minimap.js?v=20261225j';
+import { SpaceshipEngine3D } from './engine3d.js?v=20261225m';
+import { PlayerControls } from './controls.js?v=20261225m';
+import { MinimapRenderer } from './minimap.js?v=20261225m';
 import { TaskMiniGame } from './tasks.js?v=20261225k';
 import { SoundFX } from './audio.js';
 
@@ -694,6 +694,7 @@ bindSetting('setTasksPerCrew', 'tasksPerCrew');
 $('btnStartGame').onclick = () => {
   sound.unlock();
   sound.playClick();
+  enterFullscreen();
   socket.emit('start_game', {}, (res) => {
     if (res && !res.ok) showToast(res.error, 'warn');
   });
@@ -704,13 +705,90 @@ $('btnReturnLobby').onclick = () => {
   socket.emit('return_lobby');
 };
 
+// ================= FULLSCREEN (HIDE MOBILE ADDRESS BAR LIKE REAL AMONG US!) =================
+let autoFsTried = false;
+
+function isFullscreenActive() {
+  return Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+}
+
+function enterFullscreen() {
+  const el = document.documentElement;
+  const req = el.requestFullscreen || el.webkitRequestFullscreen || el.msRequestFullscreen;
+  if (!req || isFullscreenActive()) return false;
+  try {
+    const p = req.call(el, { navigationUI: 'hide' });
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+function exitFullscreen() {
+  const ex = document.exitFullscreen || document.webkitExitFullscreen || document.msExitFullscreen;
+  if (!ex || !isFullscreenActive()) return;
+  try {
+    const p = ex.call(document);
+    if (p && typeof p.catch === 'function') p.catch(() => {});
+  } catch {}
+}
+
+function toggleFullscreen() {
+  sound.playClick();
+  if (isFullscreenActive()) {
+    exitFullscreen();
+    return;
+  }
+  const ok = enterFullscreen();
+  if (!ok) {
+    // iOS Safari in-tab fallback guidance
+    showToast('아이폰 Safari는 공유(⬆️) → [홈 화면에 추가]로 실행하면 주소창 없이 전체화면으로 플레이됩니다!', 'warn');
+  }
+}
+
+function updateFullscreenButton() {
+  const lbl = $('btnFullscreenLabel');
+  if (lbl) lbl.textContent = isFullscreenActive() ? '축소' : '전체화면';
+  engine.onResize();
+}
+
+document.addEventListener('fullscreenchange', updateFullscreenButton);
+document.addEventListener('webkitfullscreenchange', updateFullscreenButton);
+window.addEventListener('orientationchange', () => setTimeout(() => engine.onResize(), 180));
+
+// Auto-enter fullscreen on first touch during gameplay (Android Chrome / Samsung Internet / etc.)
+$('screenGame').addEventListener('touchstart', () => {
+  if (!autoFsTried && roomState && roomState.phase === 'playing' && !isFullscreenActive()) {
+    autoFsTried = true;
+    enterFullscreen();
+  }
+}, { passive: true });
+
+// ================= MULTI-TOUCH INSTANT TAP HELPER (WALK WHILE KILLING / SABOTAGING!) =================
+function bindInstantTap(el, handler) {
+  if (!el) return;
+  let lastTouchTs = 0;
+  el.addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastTouchTs = Date.now();
+    handler(e);
+  }, { passive: false });
+  el.addEventListener('click', (e) => {
+    if (Date.now() - lastTouchTs < 420) return;
+    e.stopPropagation();
+    handler(e);
+  });
+}
+
 // ================= IN-GAME UI EVENTS =================
-$('btnToggleTaskList').onclick = () => {
+bindInstantTap($('btnToggleTaskList'), () => {
   taskListCollapsed = !taskListCollapsed;
   $('hudTaskList').classList.toggle('hidden', taskListCollapsed);
-};
+});
 
-// Direct Interactive Minimap Tap/Click (Impostors—alive OR ghost!—can trigger Sabotage & Lock Doors WITHOUT expanding!)
+// Direct Interactive Minimap Tap/Click (Impostors—alive OR ghost!—can trigger Sabotage & Lock Doors WHILE WALKING!)
 function handleMinimapInteraction(renderer, clientX, clientY, allowExpandFallback) {
   if (!roomState || roomState.phase !== 'playing') return;
   if (myRole === 'impostor') {
@@ -724,24 +802,48 @@ function handleMinimapInteraction(renderer, clientX, clientY, allowExpandFallbac
       }
       return;
     }
+    // For Impostors tapping the compact top-right minimap while running, never pop open a blocking modal on a slight miss!
+    return;
   }
   if (allowExpandFallback) {
     toggleMinimap();
   }
 }
 
-$('hudMiniMapCanvas').addEventListener('click', (e) => {
-  e.stopPropagation();
-  handleMinimapInteraction(hudMiniMap, e.clientX, e.clientY, true);
-});
-$('minimapCanvas').addEventListener('click', (e) => {
-  e.stopPropagation();
-  handleMinimapInteraction(expandedMiniMap, e.clientX, e.clientY, false);
-});
-$('btnExpandMap').onclick = (e) => {
-  e.stopPropagation();
-  toggleMinimap();
-};
+{
+  let lastMiniTouch = 0;
+  $('hudMiniMapCanvas').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastMiniTouch = Date.now();
+    const t = e.changedTouches[0];
+    if (t) handleMinimapInteraction(hudMiniMap, t.clientX, t.clientY, true);
+  }, { passive: false });
+  $('hudMiniMapCanvas').addEventListener('click', (e) => {
+    if (Date.now() - lastMiniTouch < 420) return;
+    e.stopPropagation();
+    handleMinimapInteraction(hudMiniMap, e.clientX, e.clientY, true);
+  });
+}
+
+{
+  let lastExpTouch = 0;
+  $('minimapCanvas').addEventListener('touchstart', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    lastExpTouch = Date.now();
+    const t = e.changedTouches[0];
+    if (t) handleMinimapInteraction(expandedMiniMap, t.clientX, t.clientY, false);
+  }, { passive: false });
+  $('minimapCanvas').addEventListener('click', (e) => {
+    if (Date.now() - lastExpTouch < 420) return;
+    e.stopPropagation();
+    handleMinimapInteraction(expandedMiniMap, e.clientX, e.clientY, false);
+  });
+}
+
+bindInstantTap($('btnExpandMap'), () => toggleMinimap());
+bindInstantTap($('btnFullscreen'), () => toggleFullscreen());
 $('btnCloseMap').onclick = () => {
   $('modalMinimap').classList.add('hidden');
   updateControlsEnabled();
@@ -758,11 +860,11 @@ function toggleMinimap() {
   updateControlsEnabled();
 }
 
-$('btnOpenSettings').onclick = () => {
+bindInstantTap($('btnOpenSettings'), () => {
   sound.playClick();
   $('modalSettings').classList.remove('hidden');
   updateControlsEnabled();
-};
+});
 $('btnCloseSettings').onclick = () => {
   $('modalSettings').classList.add('hidden');
   updateControlsEnabled();
@@ -780,16 +882,16 @@ $('btnCloseTask').onclick = () => {
   updateControlsEnabled();
 };
 
-// Action Buttons
-$('btnUse').onclick = () => handleUseAction();
-$('btnReport').onclick = () => handleReportAction();
-$('btnKill').onclick = () => handleKillAction();
-$('btnVent').onclick = () => handleVentAction();
-$('btnSabotage').onclick = () => openSabotageModal();
+// Action Buttons (Instant Multi-Touch so Impostor can KILL / VENT / SABOTAGE while walking with left thumb!)
+bindInstantTap($('btnUse'), () => handleUseAction());
+bindInstantTap($('btnReport'), () => handleReportAction());
+bindInstantTap($('btnKill'), () => handleKillAction());
+bindInstantTap($('btnVent'), () => handleVentAction());
+bindInstantTap($('btnSabotage'), () => openSabotageModal());
 
-$('btnVentPrev').onclick = () => switchVent(-1);
-$('btnVentNext').onclick = () => switchVent(1);
-$('btnVentExit').onclick = () => handleVentAction();
+bindInstantTap($('btnVentPrev'), () => switchVent(-1));
+bindInstantTap($('btnVentNext'), () => switchVent(1));
+bindInstantTap($('btnVentExit'), () => handleVentAction());
 
 $('btnCloseSabotage').onclick = () => {
   $('modalSabotage').classList.add('hidden');
@@ -806,23 +908,20 @@ function triggerSab(type) {
   updateControlsEnabled();
 }
 
-// CCTV
-$('btnCloseCctv').onclick = () => closeCCTV();
-document.querySelectorAll('.cctv-switch').forEach(btn => {
-  btn.onclick = () => {
-    sound.playClick();
-    currentCCTVCam = Number(btn.dataset.idx);
-    engine.setCCTVViewIndex(currentCCTVCam);
-    $('cctvCamName').textContent = MAP.CCTV_CAMERAS[currentCCTVCam].name;
-  };
+// 4-Channel Simultaneous CCTV Monitor (All 4 cameras rendered live in 2x2 grid + HUD buttons hidden!)
+bindInstantTap($('btnCloseCctv'), () => closeCCTV());
+window.addEventListener('keydown', (e) => {
+  if (isWatchingCCTV && (e.code === 'Escape' || e.code === 'KeyE')) {
+    closeCCTV();
+  }
 });
 
 function openCCTV() {
   isWatchingCCTV = true;
   currentCCTVCam = 0;
   engine.setCCTVViewIndex(0);
-  $('cctvCamName').textContent = MAP.CCTV_CAMERAS[0].name;
   $('cctvOverlay').classList.remove('hidden');
+  $('screenGame').classList.add('in-cctv');
   socket.emit('set_cctv', { active: true });
   updateControlsEnabled();
 }
@@ -832,6 +931,7 @@ function closeCCTV() {
   isWatchingCCTV = false;
   engine.setCCTVViewIndex(-1);
   $('cctvOverlay').classList.add('hidden');
+  $('screenGame').classList.remove('in-cctv');
   socket.emit('set_cctv', { active: false });
   updateControlsEnabled();
 }
@@ -930,7 +1030,7 @@ function findKillableTarget() {
   if (serverNow() < myKillCooldownEnd) return null;
 
   let best = null;
-  let bestD = 2.9;
+  let bestD = 3.05;
   for (const p of roomState.players) {
     if (p.id === myId || !p.alive || p.role === 'impostor') continue;
     const d = Math.hypot(p.x - myPos.x, p.z - myPos.z);
@@ -983,6 +1083,13 @@ function handleKillAction() {
   if (!isInActive3D()) return;
   const target = findKillableTarget();
   if (!target) return;
+  // Flush latest walking position to server immediately so sprinting kills never miss due to network lag!
+  socket.emit('player_move', {
+    x: myPos.x,
+    z: myPos.z,
+    yaw: myPos.yaw + Math.PI,
+    pitch: myPos.pitch
+  });
   sound.playKill();
   triggerSlashFlash();
   socket.emit('attempt_kill', { targetId: target.id });
@@ -1140,6 +1247,7 @@ socket.on('vent_state', ({ inVent, x, z, killCooldownEnd }) => {
   if (killCooldownEnd) myKillCooldownEnd = killCooldownEnd;
   const bar = $('ventNavBar');
   const peek = $('ventPeekOverlay');
+  $('screenGame').classList.toggle('in-vent', Boolean(inVent));
   if (inVent) {
     const v = MAP.VENTS.find(item => item.id === inVent);
     $('ventCurrentLabel').textContent = v ? v.label : '벤트 내부';
@@ -1264,8 +1372,10 @@ socket.on('room_state', (state) => {
     $('modalSabotage').classList.add('hidden');
     $('ventNavBar').classList.add('hidden');
     $('ventPeekOverlay').classList.add('hidden');
+    $('screenGame').classList.remove('in-vent', 'in-cctv');
     myRole = null;
     myInVent = null;
+    autoFsTried = false;
     controls.setEnabled(false);
     showScreen('lobby');
     renderLobby();
@@ -1306,6 +1416,8 @@ socket.on('room_state', (state) => {
     $('modalSabotage').classList.add('hidden');
     $('ventNavBar').classList.add('hidden');
     $('ventPeekOverlay').classList.add('hidden');
+    $('screenGame').classList.remove('in-vent', 'in-cctv');
+    myInVent = null;
     controls.setEnabled(false);
 
     const enteringMeeting = prevPhase !== 'meeting_discuss' && prevPhase !== 'meeting_vote' && prevPhase !== 'voteResult';

@@ -26,8 +26,8 @@ export class MinimapRenderer {
     let bestDist = Infinity;
     for (const t of this.hitTargets) {
       const d = Math.hypot(cx - t.x, cy - t.y);
-      // Generous touch hit radius around each button!
-      const hitR = t.r + (this.compact ? 14 : 18);
+      // Generous touch hit radius around each button (easy to tap while walking on mobile!)
+      const hitR = t.r + (this.compact ? 20 : 22);
       if (d <= hitR && d < bestDist) {
         bestDist = d;
         best = t;

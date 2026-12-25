@@ -457,12 +457,12 @@ class GameRoom {
       const candidate = this.players.get(targetId);
       if (candidate && candidate.alive && candidate.role !== 'impostor') {
         const d = Math.hypot(candidate.x - killer.x, candidate.z - killer.z);
-        if (d <= 3.0 && MAP.hasLineOfSight(killer.x, killer.z, candidate.x, candidate.z, this.lockedDoors)) {
+        if (d <= 3.45 && MAP.hasLineOfSight(killer.x, killer.z, candidate.x, candidate.z, this.lockedDoors)) {
           victim = candidate;
         }
       }
     } else {
-      let bestDist = 3.0;
+      let bestDist = 3.45;
       for (const p of this.players.values()) {
         if (!p.alive || p.role === 'impostor' || p.id === killer.id) continue;
         const d = Math.hypot(p.x - killer.x, p.z - killer.z);

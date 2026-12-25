@@ -4,8 +4,12 @@
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
   <meta name="theme-color" content="#0b1222" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <link rel="manifest" href="/manifest.json" />
   <title>STARSHIP 3D - 1인칭 어몽어스 (The Skeld)</title>
-  <link rel="stylesheet" href="/css/style.css?v=20261224" />
+  <link rel="stylesheet" href="/css/style.css?v=20261225m" />
 </head>
 <body>
   <!-- Toast notification -->
@@ -279,13 +283,16 @@
       <div id="pcLookHint" class="pc-hint hidden">화면을 클릭하면 마우스로 시점 회전 (ESC로 해제)</div>
     </div>
 
-    <!-- Top-Right HUD: Larger Always-Visible Interactive Skeld Minimap + Settings Button -->
+    <!-- Top-Right HUD: Compact Interactive Skeld Minimap + Fullscreen & Settings Buttons -->
     <div class="hud-top-right">
       <div id="hudMinimapWrap" class="hud-minimap-wrap">
         <canvas id="hudMiniMapCanvas" width="420" height="304"></canvas>
-        <button id="btnExpandMap" class="minimap-expand-btn" title="지도 크게 보기 (M)">🔍 확대</button>
+        <button id="btnExpandMap" class="minimap-expand-btn" title="지도 크게 보기 (M)">🔍</button>
       </div>
-      <button id="btnOpenSettings" class="hud-icon-btn" title="조작 설정">⚙️<span>설정</span></button>
+      <div class="hud-right-tools">
+        <button id="btnFullscreen" class="hud-icon-btn" title="전체 화면 (주소창 숨기기)">⛶<span id="btnFullscreenLabel">전체화면</span></button>
+        <button id="btnOpenSettings" class="hud-icon-btn" title="조작 설정">⚙️<span>설정</span></button>
+      </div>
     </div>
 
     <!-- Bottom-Left: Touch Virtual Joystick -->
@@ -312,18 +319,25 @@
       <button id="btnUse" class="act-btn use disabled">🖐️<span id="btnUseLabel">사용</span></button>
     </div>
 
-    <!-- CCTV Overlay -->
+    <!-- 4-Channel Simultaneous CCTV Quad Monitor Overlay (Authentic Among Us!) -->
     <div id="cctvOverlay" class="cctv-overlay hidden">
-      <div class="cctv-top">
-        <span class="rec-dot">● REC</span>
-        <span id="cctvCamName">CAM 1</span>
-        <button id="btnCloseCctv" class="btn small danger">CCTV 닫기</button>
+      <div class="cctv-grid-4">
+        <div class="cctv-cell">
+          <div class="cctv-cell-label"><span class="rec-dot">● REC</span> CAM 1 · 보안/원자로</div>
+        </div>
+        <div class="cctv-cell">
+          <div class="cctv-cell-label"><span class="rec-dot">● REC</span> CAM 2 · 의무/식당</div>
+        </div>
+        <div class="cctv-cell">
+          <div class="cctv-cell-label"><span class="rec-dot">● REC</span> CAM 3 · 항해/산소</div>
+        </div>
+        <div class="cctv-cell">
+          <div class="cctv-cell-label"><span class="rec-dot">● REC</span> CAM 4 · 관리/창고</div>
+        </div>
       </div>
-      <div class="cctv-controls">
-        <button class="btn small secondary cctv-switch" data-idx="0">CAM 1 보안/원자로</button>
-        <button class="btn small secondary cctv-switch" data-idx="1">CAM 2 의무/식당</button>
-        <button class="btn small secondary cctv-switch" data-idx="2">CAM 3 항해/산소</button>
-        <button class="btn small secondary cctv-switch" data-idx="3">CAM 4 관리/창고</button>
+      <div class="cctv-floating-bar">
+        <span class="cctv-live-title">📹 보안실 4채널 CCTV 실시간 감시</span>
+        <button id="btnCloseCctv" class="btn small danger">✕ CCTV 닫기</button>
       </div>
     </div>
   </section>
@@ -584,7 +598,7 @@
 
   <!-- Scripts -->
   <script src="/socket.io/socket.io.js"></script>
-  <script src="/shared/mapData.js?v=20261225l"></script>
-  <script type="module" src="/js/app.js?v=20261225l"></script>
+  <script src="/shared/mapData.js?v=20261225m"></script>
+  <script type="module" src="/js/app.js?v=20261225m"></script>
 </body>
 </html>

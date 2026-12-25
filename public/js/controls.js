@@ -217,13 +217,14 @@ export class PlayerControls {
   updateJoystick(cx, cy) {
     let dx = cx - this.joyOrigin.x;
     let dy = cy - this.joyOrigin.y;
+    const maxR = Math.max(26, (this.joystickBase?.offsetWidth || 116) * 0.39);
     const dist = Math.hypot(dx, dy);
-    if (dist > this.joyMaxR) {
-      dx = (dx / dist) * this.joyMaxR;
-      dy = (dy / dist) * this.joyMaxR;
+    if (dist > maxR) {
+      dx = (dx / dist) * maxR;
+      dy = (dy / dist) * maxR;
     }
-    this.joyVec.x = dx / this.joyMaxR;
-    this.joyVec.y = -dy / this.joyMaxR;
+    this.joyVec.x = dx / maxR;
+    this.joyVec.y = -dy / maxR;
     if (this.joystickKnob) {
       this.joystickKnob.style.transform = `translate(${dx.toFixed(1)}px, ${dy.toFixed(1)}px)`;
     }

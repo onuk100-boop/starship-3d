@@ -2213,13 +2213,49 @@ export class SpaceshipEngine3D {
       this.scene.fog.color.setHex(0x0c1426);
     }
 
-    if (this.activeCCTVIndex >= 0 && this.activeCCTVIndex < this.MAP.CCTV_CAMERAS.length) {
-      const camDef = this.MAP.CCTV_CAMERAS[this.activeCCTVIndex];
-      this.cctvCamera.position.set(camDef.pos.x, camDef.pos.y, camDef.pos.z);
-      const sway = Math.sin(now * 0.0012) * 1.4;
-      this.cctvCamera.lookAt(camDef.lookAt.x + sway, camDef.lookAt.y, camDef.lookAt.z);
-      this.renderer.render(this.scene, this.cctvCamera);
+    if (this.activeCCTVIndex >= 0 && this.MAP.CCTV_CAMERAS.length >= 4) {
+      // Authentic Among Us 4-Camera Simultaneous 2x2 Quad-View Monitor!
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      const halfW = Math.floor(w / 2);
+      const halfH = Math.floor(h / 2);
+      const topH = h - halfH;
+      const rightW = w - halfW;
+
+      // WebGL viewport origin (0,0) is bottom-left:
+      // 0: Top-Left (CAM 1), 1: Top-Right (CAM 2), 2: Bottom-Left (CAM 3), 3: Bottom-Right (CAM 4)
+      const viewports = [
+        [0, halfH, halfW, topH],
+        [halfW, halfH, rightW, topH],
+        [0, 0, halfW, halfH],
+        [halfW, 0, rightW, halfH]
+      ];
+
+      this.renderer.setScissorTest(true);
+      this.renderer.autoClear = false;
+      this.renderer.clear();
+
+      for (let i = 0; i < 4; i++) {
+        const camDef = this.MAP.CCTV_CAMERAS[i];
+        const [vx, vy, vw, vh] = viewports[i];
+        this.cctvCamera.aspect = Math.max(0.2, vw / Math.max(1, vh));
+        this.cctvCamera.updateProjectionMatrix();
+        this.cctvCamera.position.set(camDef.pos.x, camDef.pos.y, camDef.pos.z);
+        const sway = Math.sin(now * 0.0011 + i * 1.55) * 1.3;
+        this.cctvCamera.lookAt(camDef.lookAt.x + sway, camDef.lookAt.y, camDef.lookAt.z);
+
+        this.renderer.setViewport(vx, vy, vw, vh);
+        this.renderer.setScissor(vx, vy, vw, vh);
+        this.renderer.clearDepth();
+        this.renderer.render(this.scene, this.cctvCamera);
+      }
+
+      this.renderer.setScissorTest(false);
+      this.renderer.autoClear = true;
+      this.renderer.setViewport(0, 0, w, h);
     } else {
+      this.renderer.setScissorTest(false);
+      this.renderer.setViewport(0, 0, window.innerWidth, window.innerHeight);
       this.renderer.render(this.scene, this.camera);
     }
   }

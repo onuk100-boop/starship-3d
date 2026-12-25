@@ -1,0 +1,9 @@
+{
+  "name": "STARSHIP 3D - 1인칭 어몽어스",
+  "short_name": "STARSHIP 3D",
+  "start_url": "/",
+  "display": "fullscreen",
+  "background_color": "#070c18",
+  "theme_color": "#0b1222",
+  "orientation": "any"
+}
