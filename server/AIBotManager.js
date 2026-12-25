@@ -455,7 +455,7 @@ class AIBotManager {
     }
 
     // PRIORITY 3: NEARBY DEAD BODY DISCOVERY
-    if (!bot.watchingCCTV && this.checkNearbyDeadBody(bot, brain, now)) {
+    if (!bot.watchingCCTV && this.checkNearbyDeadBody(bot, brain, dt, now)) {
       return;
     }
 
@@ -492,9 +492,8 @@ class AIBotManager {
     }
 
     if (target) {
-      if (bestDist <= 2.6 && now >= bot.killCooldownEnd) {
-        this.room.attemptKill(bot.id, target.id);
-        return;
+      if (bestDist <= 2.6 && now >= bot.killCooldownEnd && MAP.hasLineOfSight(bot.x, bot.z, target.x, target.z, this.room.lockedDoors)) {
+        if (this.room.attemptKill(bot.id, target.id)) return;
       }
       this.moveToward(bot, brain, target.x, target.z, dt, now, speedMult);
       return;
@@ -639,7 +638,7 @@ class AIBotManager {
     }
   }
 
-  checkNearbyDeadBody(bot, brain, now) {
+  checkNearbyDeadBody(bot, brain, dt, now) {
     for (const body of this.room.deadBodies) {
       const d = Math.hypot(body.x - bot.x, body.z - bot.z);
       if (d < 6.8 && MAP.hasLineOfSight(bot.x, bot.z, body.x, body.z, this.room.lockedDoors)) {
@@ -666,7 +665,7 @@ class AIBotManager {
         }
         // Step closer to the body while reacting
         if (d > 3.6) {
-          this.moveToward(bot, brain, body.x, body.z, 0.05, now, 1.0);
+          this.moveToward(bot, brain, body.x, body.z, dt, now, 1.0);
         }
         return true;
       }

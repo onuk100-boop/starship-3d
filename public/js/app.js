@@ -1,4 +1,4 @@
-import { SpaceshipEngine3D } from './engine3d.js?v=20261225r';
+import { SpaceshipEngine3D } from './engine3d.js?v=20261225u';
 import { PlayerControls } from './controls.js?v=20261225p';
 import { MinimapRenderer } from './minimap.js?v=20261225r';
 import { TaskMiniGame } from './tasks.js?v=20261225q';
@@ -917,11 +917,29 @@ function triggerSab(type) {
   $('modalSabotage').classList.add('hidden');
 }
 
-// 4-Channel Simultaneous CCTV Monitor (All 4 cameras rendered live in 2x2 grid + HUD buttons hidden!)
+// 4-Channel Simultaneous CCTV Monitor + Universal ESC close + Sabotage PC Quick Keys (1-4)!
 bindInstantTap($('btnCloseCctv'), () => closeCCTV());
 window.addEventListener('keydown', (e) => {
+  if (e.target && (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA')) return;
   if (isWatchingCCTV && (e.code === 'Escape' || e.code === 'KeyE')) {
     closeCCTV();
+    return;
+  }
+  if (e.code === 'Escape') {
+    let closedAny = false;
+    if (!$('modalTask').classList.contains('hidden')) { taskMiniGame.close(); closedAny = true; }
+    if (!$('modalMinimap').classList.contains('hidden')) { $('modalMinimap').classList.add('hidden'); closedAny = true; }
+    if (!$('modalAdminMap').classList.contains('hidden')) { $('modalAdminMap').classList.add('hidden'); closedAny = true; }
+    if (!$('modalSettings').classList.contains('hidden')) { $('modalSettings').classList.add('hidden'); closedAny = true; }
+    if (!$('modalSabotage').classList.contains('hidden')) { $('modalSabotage').classList.add('hidden'); closedAny = true; }
+    if (closedAny) updateControlsEnabled();
+    return;
+  }
+  if (!$('modalSabotage').classList.contains('hidden') && myRole === 'impostor') {
+    if (e.code === 'Digit1') triggerSab('lights');
+    else if (e.code === 'Digit2') triggerSab('reactor');
+    else if (e.code === 'Digit3') triggerSab('o2');
+    else if (e.code === 'Digit4') triggerSab('comms');
   }
 });
 
@@ -1010,13 +1028,14 @@ function findContextTarget() {
   }
 
   // 4. Security CCTV console (alive only)
+  const commsDown = roomState.sabotage?.type === 'comms';
   if (me.alive && Math.hypot(MAP.CCTV_CONSOLE.pos.x - myPos.x, MAP.CCTV_CONSOLE.pos.z - myPos.z) < 2.6) {
-    return { kind: 'cctv', label: 'CCTV' };
+    return { kind: 'cctv', label: commsDown ? 'CCTV(차단)' : 'CCTV' };
   }
 
   // 5. Admin Map Table (alive only — anonymous live room occupancy!)
   if (me.alive && MAP.ADMIN_CONSOLE && Math.hypot(MAP.ADMIN_CONSOLE.pos.x - myPos.x, MAP.ADMIN_CONSOLE.pos.z - myPos.z) < 2.6) {
-    return { kind: 'admin_map', label: '인원지도' };
+    return { kind: 'admin_map', label: commsDown ? '지도(차단)' : '인원지도' };
   }
 
   return null;
@@ -1192,6 +1211,10 @@ function openSabotageModal() {
     return;
   }
   sound.playClick();
+  // On PC with Pointer Lock, release mouse cursor so player can click sabotage while keeping WASD walking active!
+  if (!controls.isTouchDevice && controls.pointerLocked) {
+    document.exitPointerLock?.();
+  }
   // Non-blocking floating panel: do NOT disable controls so Impostor keeps walking smoothly!
   panel.classList.remove('hidden');
 }
@@ -1283,8 +1306,19 @@ socket.on('kill_event', (ev) => {
 // Dramatic Slicing Cutscene + Killer Reveal for the victim!
 socket.on('you_died', ({ killerName, killerColor, victimColor }) => {
   sound.playKill();
+  sound.resetJawsBGM();
   closeCCTV();
   taskMiniGame.close();
+  $('modalMinimap').classList.add('hidden');
+  $('modalAdminMap').classList.add('hidden');
+  $('modalSabotage').classList.add('hidden');
+  $('ventNavBar').classList.add('hidden');
+  $('ventPeekOverlay').classList.add('hidden');
+  $('hideDangerVignette').classList.add('hidden');
+  $('hideDangerMeter').classList.add('hidden');
+  $('screenGame').classList.remove('in-vent', 'in-cctv');
+  myInVent = null;
+  updateControlsEnabled();
 
   const kCol = (MAP.COLORS.find(c => c.id === killerColor) || MAP.COLORS[0]).hex;
   const vCol = (MAP.COLORS.find(c => c.id === victimColor) || MAP.COLORS[1]).hex;
@@ -1292,7 +1326,15 @@ socket.on('you_died', ({ killerName, killerColor, victimColor }) => {
   $('sliceKillerAvatar').style.background = kCol;
   $('sliceVictimTop').style.background = vCol;
   $('sliceVictimBot').style.background = vCol;
-  $('deathKillerText').textContent = `🔪 ${killerName} 님에게 살해당했습니다!`;
+  $('deathKillerText').textContent = isHideAndSeek()
+    ? `🔪 술래 ${killerName} 님에게 잡혔습니다!`
+    : `🔪 ${killerName} 님에게 살해당했습니다!`;
+  const noteEl = $('deathNoteText');
+  if (noteEl) {
+    noteEl.textContent = isHideAndSeek()
+      ? '유령이 되었습니다! 남은 미션을 완료하면 생존자들의 남은 시간을 줄여줄 수 있습니다.'
+      : '이제 유령이 됩니다. 임포스터 정체를 확인할 수 있으며 남은 미션을 계속 수행할 수 있습니다.';
+  }
 
   const overlay = $('overlayDeathFlash');
   overlay.classList.remove('hidden');
@@ -1531,8 +1573,19 @@ socket.on('room_state', (state) => {
     $('overlayMeeting').classList.remove('hidden');
     renderMeetingPanel();
   } else if (state.phase === 'gameover') {
+    sound.resetJawsBGM();
     closeCCTV();
     taskMiniGame.close();
+    $('modalMinimap').classList.add('hidden');
+    $('modalAdminMap').classList.add('hidden');
+    $('modalSabotage').classList.add('hidden');
+    $('ventNavBar').classList.add('hidden');
+    $('ventPeekOverlay').classList.add('hidden');
+    $('hideTimerBanner').classList.add('hidden');
+    $('hideDangerMeter').classList.add('hidden');
+    $('hideDangerVignette').classList.add('hidden');
+    $('screenGame').classList.remove('in-vent', 'in-cctv');
+    myInVent = null;
     $('overlayMeeting').classList.add('hidden');
     controls.setEnabled(false);
     renderGameOver();

@@ -93,6 +93,10 @@ class GameRoom {
         for (const [vid, tid] of this.votes.entries()) {
           if (tid === oldId) this.votes.set(vid, socket.id);
         }
+        this.clearReactorHoldFor(oldId);
+        if (this.meetingInfo && this.meetingInfo.callerId === oldId) {
+          this.meetingInfo.callerId = socket.id;
+        }
 
         socket.join(this.code);
         this.broadcastRoomState();
@@ -650,6 +654,7 @@ class GameRoom {
         }
         if (nearest) {
           p.inVent = nearest.id;
+          p.scanning = false;
           p.x = nearest.pos.x;
           p.z = nearest.pos.z;
           if (hideMode) {

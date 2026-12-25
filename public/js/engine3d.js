@@ -2089,7 +2089,11 @@ export class SpaceshipEngine3D {
 
       if (sabotage && sabotage.type === 'lights' && role !== 'impostor' && me?.alive) {
         const dist = Math.hypot(entry.group.position.x - me.x, entry.group.position.z - me.z);
-        entry.label.visible = dist < 5.5;
+        entry.label.visible = dist < 5.5 && this.MAP.hasLineOfSight(me.x, me.z, entry.group.position.x, entry.group.position.z, lockedDoors);
+      } else if (hideMode && me?.alive) {
+        // In Hide & Seek, hide nametags through walls & beyond dark fog so hiding actually works!
+        const dist = Math.hypot(entry.group.position.x - me.x, entry.group.position.z - me.z);
+        entry.label.visible = dist < 11.5 && this.MAP.hasLineOfSight(me.x, me.z, entry.group.position.x, entry.group.position.z, lockedDoors);
       } else {
         entry.label.visible = true;
       }
